@@ -58,6 +58,18 @@ function Get-PhaseStateKey {
     return ''
 }
 
+# Why the notes of the steps cannot be used, as a sentence without its full stop, or '' when they can, or when there
+# are none yet. Who marks a step without having run it asks this first: a save writes over a file that cannot be read.
+function Get-PhaseStateDoubt {
+    $path = Get-PhaseStatePath
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return '' }
+    try { $saved = Get-Content -LiteralPath $path -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
+    catch { $saved = $null }
+    if (-not "$($saved._computer)") { return "the notes of the steps $path cannot be read" }
+    if ("$($saved._computer)" -eq "$env:COMPUTERNAME") { return '' }
+    return "the notes of the steps $path were written by another server ($($saved._computer)): they are not used"
+}
+
 # Reads the notes. Returns a table by the number of the step: chapter 1 ('1' to '6') and chapter 2 ('7' to
 # '18'). It is empty when there is no file, when it cannot be read, or when another server wrote it. A note under
 # a number of today wins over a note that an earlier version kept under an old number (Get-PhaseStateKey): the

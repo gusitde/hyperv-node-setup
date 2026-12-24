@@ -1,7 +1,8 @@
 # Task 14.3 for real: the server that is installed is switched off, through its iDRAC. It is the last moment of
 # the server's old life: a node that step 11 paused reads as down in its old cluster from here on, and stays a
 # member of it. Before the question the task reads the server once more, under the name it had when step 13 read
-# it. A server that the guard refuses (Guard/Guard.ps1) or that still has VMs, and a node of a running cluster that this wizard
+# it, or else under the name that its iDRAC gives the system that runs there. A server that the guard refuses
+# (Guard/Guard.ps1) or that still has VMs, and a node of a running cluster that this wizard
 # has neither paused nor released, are never switched off from here; a name that reaches another server fails the task. A system is asked to shut down, and
 # is never cut off: not when it was read, and not when it does not answer, because a server that cannot be read
 # may still carry VMs that need their time. A system that was read and carries nothing, and that has not shut
@@ -31,19 +32,32 @@ function Get-InstallStepLeftOut {
     return 'task 14.1 has not signed in to the iDRAC in this run: this task works through that sign-in'
 }
 
+# The name that the iDRAC gives the system that runs on the server, or '' when it gives none that a computer can have. The system told it to
+# the iDRAC, and it can be an old one: it counts only when the system that answers under it has the service tag.
+function Get-InstallSaidName {
+    param($Ctx)
+    $said = "$($Ctx.Idrac.Session.System.HostName)".Trim()
+    if ($said -match '\A[a-z0-9][a-z0-9_-]{0,62}(\.[a-z0-9_-]{1,63}){0,9}\z') { return $said }
+    return ''
+}
+
 # What the system that runs on the server says of itself, read under its name of today; $null when no name of
 # today is known, or the system does not answer. @{ Name; Stop; Disk }: Stop is why the server is never taken as
 # it is; Disk is the number of its boot mirror, which the install needs (-1 when the system shows no single one).
 # A name that reaches a server with another service tag throws: the read worked, and proved the wrong server. A server
-# that step 17 released is known by its name in the old cluster too. The number of the server and its name are read while
+# that step 17 released is known by its name in the old cluster too. A server that no file names is read under the name that its iDRAC
+# gives it; when that one reaches another server, nobody knows the system. The number of the server and its name are read while
 # no other window changes the list. $Guard: what the guard said of this server.
 function Get-InstallServerNow {
     param($Ctx, $Guard)
     $name = Invoke-ChapterTwoAlone { "$((Read-ChapterTwoParameters).prepare.namesToday."$(Get-IdracServerNumber -Ctx $Ctx)")" }
     if (-not $name -and $Guard.Released) { $name = (Get-GuardRelease -Tag "$($Ctx.Idrac.Plan.serviceTag)").Name }
+    $noted = [bool]$name
+    if (-not $noted) { $name = Get-InstallSaidName -Ctx $Ctx }
     if (-not $name) { return $null }
     try { $facts = Get-ChapterTwoServerFacts -Server $name } catch { return $null }
     $tag = "$($Ctx.Idrac.Plan.serviceTag)"
+    if (-not $noted -and "$($facts.Tag)" -ne $tag) { return $null }
     $other = "the name $name, under which step 13 read this server, now reaches a server with the service tag $($facts.Tag), not $tag"
     if ("$($facts.Tag)" -ne $tag) { throw "$other. Nothing is switched off" }
     $disk = -1
@@ -83,6 +97,7 @@ function Set-InstallShutBlind {
     $Step.Ask = "Shut down $($plan.name) (service tag $($plan.serviceTag)) now? Nobody could read what runs on it."
     $read = 'Now: its system does not answer, so nobody read whether it still carries workloads. It is asked to shut down, and'
     $read = "$read nothing is forced. The service tag that you type is your word that it carries nothing."
+    if (Get-InstallSaidName -Ctx $Ctx) { $read = "$read Its iDRAC calls the system $(Get-InstallSaidName -Ctx $Ctx)." }
     if ($started) {
         $Step.Ask = "Switch off $($plan.name) (service tag $($plan.serviceTag)) now? An install of this wizard has not ended there."
         $read = "Now: its system does not answer. An install of this wizard began on this server ($started) and has not ended:"

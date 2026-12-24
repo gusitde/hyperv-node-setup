@@ -24,17 +24,28 @@ function Get-ServerStepLeftOut {
     return 'task 9.2 has not named the servers of the new cluster yet: one of them is what this step prepares'
 }
 
+# Stops when the parameters do not have the name or the address of a server: nothing can be prepared without them. The
+# catch-up leaves them open when a server of the cluster has taken the planned ones.
+function Assert-ServerPlan {
+    param($Plan)
+    $open = @('name', 'address' | Where-Object { -not "$($Plan.$_)" })
+    if ($open.Count -eq 0) { return }
+    throw "the parameters have no $($open -join ' and no ') for the server with the service tag $($Plan.serviceTag): task 9.2 asks it"
+}
+
 # Which server of the parameters is meant: with one server it is told ($One: the words before it), with more it is
 # chosen from the list. Returns its place in the list, from 1.
 function Read-ServerChoice {
     param([object[]]$Servers, [string]$Question = 'Which server of the parameters is prepared now?', [string]$One = 'The parameters name one server')
     if ($Servers.Count -eq 1) {
         Write-Line 'INFO' "${One}: $($Servers[0].name), service tag $($Servers[0].serviceTag)."
+        Assert-ServerPlan -Plan $Servers[0]
         return 1
     }
     $options = @($Servers | ForEach-Object { "$($_.name), service tag $($_.serviceTag), iDRAC $($_.idrac)" })
     $pick = Read-Choice -Question $Question -Options $options
     if ($pick -lt 0) { throw 'no server was chosen' }
+    Assert-ServerPlan -Plan $Servers[$pick]
     return ($pick + 1)
 }
 

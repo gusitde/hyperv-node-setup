@@ -200,6 +200,7 @@ Describe 'The rules of the guard, one by one' {
     It 'S-GRD-6: a server with the database of a cluster, whose cluster service does not run, is prepared only when step 11 paused it' {
         $global:HVGuard.There = $false
         foreach ($n in 1, 2) { $global:HVServers["OLD-N$n"].Facts.Cluster = 'Stopped'; $global:HVServers["OLD-N$n"].Facts.Database = $true }
+        foreach ($n in 1, 2) { $global:HVGuard.Nodes["OLD-N$n"].On = $false }
         [System.IO.File]::Delete((Get-ChapterTwoDrainRecordPath))
         $row = @((Invoke-HVEntryRun -Key 13 -Ids '13.1' -Answers '2', 'OLD-N2').Rows)[0]
         $row.Result | Should -Be 'STOP'

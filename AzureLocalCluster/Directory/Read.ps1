@@ -115,7 +115,7 @@ function Get-ChapterTwoUnitPlaces {
     $places = @()
     try {
         $own = "$((Get-ADComputer -Identity $env:COMPUTERNAME -ErrorAction Stop).DistinguishedName)"
-        $parent = $own.Substring($own.IndexOf(',') + 1)
+        $parent = $own.Substring($own.IndexOf([char]',') + 1)
         if ($parent -like 'OU=*') { $places += $parent }
     }
     catch { $null = $_ }

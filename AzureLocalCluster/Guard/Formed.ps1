@@ -59,37 +59,55 @@ function Get-GuardFormedWhy {
 }
 
 # The service tags of the nodes of the new cluster, read now through one of them. Throws when no server of the plan answers as its
-# node, or when the tag of a node is not known. A node that is down is in the list as well. The tag that the plan names for a
-# server with the name of a node counts too.
+# node, or when the tag of a node is not known. A node that is down is in the list as well. A node that does not say its tag has the
+# one that the plan names for a server of that name.
 function Get-GuardNewTags {
     param($Place)
     $servers = @((Read-ChapterTwoParameters).servers | Where-Object { $_ })
     $door = Find-ChapterTwoClusterNode -Cluster $Place.Cluster -Guesses @($servers | ForEach-Object { "$($_.name)" })
-    if (-not $door) { throw 'no server of the plan answers as a node of it' }
+    if (-not $door) { throw 'no server of the plan answers as a node of it; letter C of the first page reads its servers into the plan' }
     $all = @()
     foreach ($node in @((Get-ChapterTwoClusterBase -Node $door).Nodes)) {
-        $tags = @("$($node.Serial)") + @($servers | Where-Object { "$($_.name)" -eq "$($node.Name)" } | ForEach-Object { "$($_.serviceTag)" })
-        $tags = @($tags | Where-Object { $_ })
+        $tags = @("$($node.Serial)" | Where-Object { $_ })
+        $plan = @($servers | Where-Object { "$($_.name)" -eq "$($node.Name)" -and "$($_.serviceTag)" })
+        if ($tags.Count -eq 0) { $tags = @($plan | ForEach-Object { "$($_.serviceTag)" }) }
         if ($tags.Count -eq 0) { throw "the service tag of its node $($node.Name) is not known" }
         $all += $tags
     }
     return $all
 }
 
-# Rule 1: a node of the new cluster is refused, and every server while the nodes of the new cluster cannot be read. What was found
-# stays in $Ask for the rules after it: Formed (why it counts as formed) and NewTags.
-function Get-GuardNewStop {
-    param($Ask)
-    $place = Get-FormPlace
-    $Ask.Formed = Get-GuardFormedWhy -Place $place
-    if (-not $Ask.Formed) { return '' }
-    $name = "the new cluster $($place.Cluster)"
-    try { $Ask.NewTags = @(Get-GuardNewTags -Place $place) }
+# Rule 1 for one cluster that counts as new ($Place.Cluster): a node of it is refused, and every server while its nodes cannot be read.
+# What was found is added to $Ask for the rules after it: Formed (why it counts as formed) and NewTags.
+function Get-GuardPlaceStop {
+    param($Ask, $Place)
+    $formed = Get-GuardFormedWhy -Place $Place
+    if (-not $formed) { return '' }
+    $Ask.Formed = $formed
+    $name = "the new cluster $($Place.Cluster)"
+    try { $tags = @(Get-GuardNewTags -Place $Place) }
     catch {
-        $why = "$name counts as formed ($($Ask.Formed)), and its nodes could not be read now ($(Get-GuardProblem -Problem $_))"
+        $why = "$name counts as formed ($formed), and its nodes could not be read now ($(Get-GuardProblem -Problem $_))"
         $do = 'Its nodes must answer first. If it was never formed, sign in to Azure in this window (task 7.2): Azure says so'
         return "$($why): nobody knows whether $($Ask.Who) is one of them. $do"
     }
-    if ($Ask.NewTags -notcontains $Ask.Tag) { return '' }
+    $Ask.NewTags = @(@($Ask.NewTags | Where-Object { $_ }) + $tags)
+    if ($tags -notcontains $Ask.Tag) { return '' }
     return "$($Ask.Who) is a node of $name, which carries the VMs. The repair of a node is work with Microsoft Support"
+}
+
+# Rule 1: the new cluster. Two names count: the one that is noted as formed, and the one of the plan. Most often they are the same; a plan
+# that has got another name since does not free the servers of the cluster that stands.
+function Get-GuardNewStop {
+    param($Ask)
+    $plan = Get-FormPlace
+    $Ask.Formed = ''
+    $Ask.NewTags = @()
+    foreach ($name in @("$((Read-ChapterTwoParameters).formed.cluster)", "$($plan.Cluster)" | Where-Object { $_ } | Sort-Object -Unique)) {
+        $place = @{} + $plan
+        $place.Cluster = $name
+        $stop = Get-GuardPlaceStop -Ask $Ask -Place $place
+        if ($stop) { return $stop }
+    }
+    return ''
 }

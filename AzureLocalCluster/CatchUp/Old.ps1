@@ -1,16 +1,7 @@
-# Task CU.3: the old cluster. It asks which one it is, or takes the answer that there is none any more, and reads every one of its
-# servers and every VM on them, also on a server that its cluster shows as paused. Azure Local's own VMs are not counted: nobody
-# moves them. A server that is down is explained when step 11 took it out, or when it is a server of the new cluster by now. What
-# could not be read is said, and never counts as empty. Everything here reads.
-
-$script:CatchUpOldTexts = @{ 'K-1' = 'Every server of the old cluster is up, or its absence is explained'
-    'K-2' = 'Every VM of the old cluster is read' }
-
-# One line of the catch-up with its result.
-function Get-CatchUpLine {
-    param([string]$Id, [string]$Text, [string]$Result, [string]$Found, [string]$Do = '')
-    return (New-ChapterTwoLine -Id $Id -Text $Text -Result $Result -Found $Found -Do $Do)
-}
+# Task CU.3: the old cluster. It asks which one it is, or takes the answer that there is none any more (CatchUp/Gone.ps1), and reads
+# every one of its servers and every VM on them, also on a server that its cluster shows as paused. A VM that no server shows is found
+# by its role in the cluster. Azure Local's own VMs are not counted: nobody moves them. The two lines of the task are made in
+# CatchUp/OldLines.ps1. What could not be read is said, and never counts as empty. Everything here reads.
 
 # Which cluster is the old one: @{ Name; Place }, Name '' when there is none any more. The new cluster is not in the list.
 function Read-CatchUpOldChoice {
@@ -23,133 +14,110 @@ function Read-CatchUpOldChoice {
     return $choice
 }
 
-# "There is no old cluster any more" is an answer that frees its servers for the steps after it. A cluster that this wizard knows as the
-# old one, and that still answers, is therefore not gone: the task says so and asks again.
-function Assert-CatchUpOldGone {
-    param($Own)
-    $name = "$($Own.Old.Name)"
-    if (-not $name -or -not $Own.Old.Sure) { return }
-    $guesses = @("$($Own.Sections.oldCluster.node)" | Where-Object { $_ })
-    try {
-        $place = "$(@(Get-ChapterTwoClusterNames | Where-Object { "$($_.Name)" -eq $name })[0].Place)"
-        if ($place) { $guesses += @(Get-ChapterTwoClusterNodeGuesses -Place $place) }
+# Every role of a VM in the cluster of a server: @{ Role; State; Owner; Id } each. The role knows its VM by the id, also while it is
+# stopped and no server shows the VM.
+function Get-CatchUpRoleVms {
+    param([string]$Node)
+    $read = {
+        $groups = @{}
+        foreach ($group in @(Get-ClusterGroup -ErrorAction Stop)) { $groups["$($group.Name)"] = $group }
+        foreach ($one in @(Get-ClusterResource -ErrorAction Stop | Where-Object { "$($_.ResourceType)" -eq 'Virtual Machine' })) {
+            $group = $groups["$($one.OwnerGroup)"]
+            $id = "$((Get-ClusterParameter -InputObject $one -Name VmID -ErrorAction Stop).Value)"
+            @{ Role = "$($one.OwnerGroup)"; State = "$($group.State)"; Owner = "$($group.OwnerNode)"; Id = $id }
+        }
     }
-    catch { Write-ChapterTwoWrapped -Status 'WARN' -Text "The directory could not be asked for the servers of ${name}: $(Get-CatchUpWhy -Problem $_)." }
-    $door = Find-ChapterTwoClusterNode -Cluster $name -Guesses @($guesses | Select-Object -Unique)
-    if ($door) { throw "$name still answers, through its server ${door}: it is not gone. Name it here, or take it down first (step 17)" }
+    return @(Get-ChapterTwoFromNode -Node $Node -Script $read)
 }
 
-# What one server of the old cluster (Door) says of the whole cluster: the service tag of each server (Tags, by its name), and the
-# roles of VMs that are stopped (Stopped): such a role hides its VM from Hyper-V. Why: it could not be read.
+# What one server of the old cluster (Door) says of the whole cluster: the service tag of each server (Tags, by its name), and the roles
+# of its VMs (Roles). The two are read apart: TagsWhy and Why say why one of them could not be read.
 function Get-CatchUpOldInside {
     param($Cluster)
-    $inside = @{ Tags = @{}; Stopped = @(); Why = ''; Door = '' }
-    try {
-        $names = @($Cluster.Nodes | Where-Object { "$($_.State)" -ne 'Down' } | ForEach-Object { "$($_.Name)" })
-        $door = Find-ChapterTwoClusterNode -Cluster "$($Cluster.Name)" -Guesses $names
-        if (-not $door) { throw 'no server of it takes a remote session' }
-        $inside.Door = $door
-        foreach ($node in @((Get-ChapterTwoClusterBase -Node $door).Nodes)) { $inside.Tags["$($node.Name)"] = "$($node.Serial)" }
-        $roles = @((Get-ChapterTwoDrainCluster -Node $door).Roles | Where-Object { "$($_.Kind)" -eq 'VirtualMachine' -and "$($_.State)" -eq 'Offline' })
-        $inside.Stopped = @($roles | ForEach-Object { "$($_.Name)" })
-    }
+    $inside = @{ Door = ''; Tags = @{}; TagsWhy = ''; Roles = @(); Why = 'no server of it takes a remote session' }
+    $names = @($Cluster.Nodes | Where-Object { "$($_.State)" -ne 'Down' } | ForEach-Object { "$($_.Name)" })
+    try { $inside.Door = "$(Find-ChapterTwoClusterNode -Cluster "$($Cluster.Name)" -Guesses $names)" } catch { $inside.Why = Get-CatchUpWhy -Problem $_ }
+    if (-not $inside.Door) { $inside.TagsWhy = $inside.Why; return $inside }
+    $inside.Why = ''
+    try { foreach ($node in @((Get-ChapterTwoClusterBase -Node $inside.Door).Nodes)) { $inside.Tags["$($node.Name)"] = "$($node.Serial)" } }
+    catch { $inside.TagsWhy = Get-CatchUpWhy -Problem $_ }
+    try { $inside.Roles = @(Get-CatchUpRoleVms -Node $inside.Door | Where-Object { $_ }) }
     catch { $inside.Why = Get-CatchUpWhy -Problem $_ }
     return $inside
 }
 
-# The VMs of every server of the old cluster that is not down, without Azure Local's own. A server whose VMs cannot be read stands in
-# $Problems with the reason.
+# The VMs of every server of the old cluster that is not down. A server whose VMs cannot be read stands in $Problems with the reason.
 function Get-CatchUpOldRows {
     param($Cluster, [hashtable]$Problems)
-    $rows = @()
     foreach ($node in @($Cluster.Nodes | Where-Object { "$($_.State)" -ne 'Down' })) {
-        try { $rows += @(Get-MoveRows -Fqdn "$($node.Fqdn)" -Side 'cluster' -Label "$($node.Name)") }
+        try { Get-MoveRows -Fqdn "$($node.Fqdn)" -Side 'cluster' -Label "$($node.Name)" }
         catch { $Problems["$($node.Name)"] = Get-CatchUpWhy -Problem $_ }
     }
-    return @($rows | Where-Object { -not (Test-AcrossOwnVm -Row $_) })
 }
 
-# Why a server of the old cluster is down, when this is known, or ''.
-function Get-CatchUpGoneWhy {
-    param($Ctx, [string]$Name, [string]$Tag)
-    $new = $Ctx.CatchUp.New
-    foreach ($node in @($new.Base.Nodes)) {
-        if (($Tag -and "$($node.Serial)" -eq $Tag) -or "$($node.Name)" -eq $Name) { return "it is the server $($node.Name) of $($new.Name) now" }
+# The roles whose VM no server shows, each with its state: "PAYROLL-01 (Failed)". A role is matched to its VM by the id, for two VMs can
+# have one name. $All: every VM that was read, Azure Local's own too. The role on a server whose VMs could not be read is not judged:
+# that server is named itself.
+function Get-CatchUpHidden {
+    param($Old, [object[]]$All)
+    $shown = @($All | Where-Object { $_ } | ForEach-Object { ConvertTo-MoveId -Id "$($_.id)" })
+    foreach ($role in @($Old.Inside.Roles)) {
+        if ($Old.Problems["$($role.Owner)"] -or (Test-AcrossOwnVm -Row @{ name = "$($role.Role)" })) { continue }
+        $id = ConvertTo-MoveId -Id "$($role.Id)"
+        if (-not $id -or $shown -notcontains $id) { "$($role.Role) ($($role.State))" }
     }
-    $paused = $Ctx.CatchUp.Own.Paused
-    if ($paused -and (Get-CatchUpShort "$($paused.Node)") -eq $Name) { return "step 11 took it out on $($paused.PausedAt)" }
+}
+
+# Whether a server that is known by a service tag and a name is this one of a cluster: the tags decide when both are known, else the names.
+function Test-CatchUpSame {
+    param([string]$Tag, [string]$Name, $Node)
+    if ($Tag -and "$($Node.Serial)") { return ($Tag -eq "$($Node.Serial)") }
+    return ([bool]$Name -and $Name -eq "$($Node.Name)")
+}
+
+# The service tag of a server of the old cluster: as the cluster says it, or as this wizard noted it when it read the server, or ''.
+function Get-CatchUpOldTag {
+    param($Old, [string]$Name)
+    if ("$($Old.Inside.Tags[$Name])") { return "$($Old.Inside.Tags[$Name])" }
+    return "$(Get-GuardTagOfName -Name $Name)"
+}
+
+# Why a server of the old cluster is not up, when this is known, or ''.
+function Get-CatchUpGoneWhy {
+    param($Seen, $Old, [string]$Name)
+    $tag = Get-CatchUpOldTag -Old $Old -Name $Name
+    foreach ($node in @($Seen.New.Base.Nodes)) {
+        if (Test-CatchUpSame -Tag $tag -Name $Name -Node $node) { return "it is the server $($node.Name) of $($Seen.New.Name) now" }
+    }
+    foreach ($pause in @($Seen.Own.Pauses | Where-Object { $_ })) {
+        $same = ((Get-CatchUpShort "$($pause.Node)") -eq $Name -and (Get-CatchUpDrainCluster -Record $pause) -eq $Old.Name)
+        if ($same) { return "step 11 took it out on $($pause.PausedAt)" }
+    }
     return ''
 }
 
-# K-1: every server is up, or it is known why it is not.
-function Get-CatchUpServersLine {
-    param($Ctx, $Old)
-    $line = @{ Id = 'K-1'; Text = $script:CatchUpOldTexts['K-1'] }
-    if ($Old.Why) {
-        $do = 'Set right what the reason says, then choose C again: until then nobody knows what is left on it.'
-        return (Get-CatchUpLine @line -Result 'NOT CHECKED' -Found "$($Old.Name) could not be read: $($Old.Why)" -Do $do)
-    }
-    $said = @(); $bad = 0
-    foreach ($node in @($Old.Cluster.Nodes)) {
-        $state = "$("$($node.State)".ToLower())"
-        $why = ''
-        if ($state -eq 'down') { $why = Get-CatchUpGoneWhy -Ctx $Ctx -Name "$($node.Name)" -Tag "$($Old.Inside.Tags["$($node.Name)"])" }
-        if ($state -ne 'up' -and -not $why) { $bad++ }
-        if ($why) { $said += "$($node.Name) is ${state}: $why" } else { $said += "$($node.Name) is $state" }
-    }
-    if ($bad -eq 0) { return (Get-CatchUpLine @line -Result 'OK' -Found ($said -join '; ')) }
-    $do = 'Bring it up again, or find out why it is not: a VM that has its files or its role there is not in this list.'
-    return (Get-CatchUpLine @line -Result 'MISSING' -Found ($said -join '; ') -Do $do)
-}
-
-# What a list of VMs comes to, in words: how many, how many of them run, the memory of those, and their files on disk.
-function Get-CatchUpSumText {
-    param([object[]]$Rows)
-    $all = @($Rows | Where-Object { $_ })
-    $run = @($all | Where-Object { $_.running })
-    $memory = Format-GB (Get-CatchUpSum -Rows $run -Key 'memNeedGB')
-    return "$($all.Count) VM(s), $($run.Count) of them run with $memory of memory; $(Format-GB (Get-CatchUpSum -Rows $all -Key 'usedGB')) on disk"
-}
-
-# The sum of one figure over a list of VMs.
-function Get-CatchUpSum {
-    param([object[]]$Rows, [string]$Key)
-    $sum = [double]0
-    foreach ($row in @($Rows | Where-Object { $_ })) { $sum += [double]$row.$Key }
-    return [math]::Round($sum, 1)
-}
-
-# K-2: every VM is read. A role that is stopped, and whose VM no server shows, stands here with its name.
-function Get-CatchUpVmsLine {
-    param($Old)
-    $line = @{ Id = 'K-2'; Text = $script:CatchUpOldTexts['K-2'] }
-    if ($Old.Why) { return (Get-CatchUpLine @line -Result 'NOT CHECKED' -Found "$($Old.Name) could not be read" -Do 'Read line K-1.') }
-    $said = Get-CatchUpSumText -Rows $Old.Rows
-    $unread = @($Old.Problems.Keys | Sort-Object | ForEach-Object { "the VMs of $_ could not be read ($($Old.Problems[$_]))" })
-    if ($Old.Inside.Why) { $unread += "whether a stopped role hides a VM could not be read ($($Old.Inside.Why))" }
-    $again = 'Set right what the reason says, then choose C again.'
-    if ($unread.Count -gt 0) { return (Get-CatchUpLine @line -Result 'NOT CHECKED' -Found "${said}; $($unread -join '; ')" -Do $again) }
-    if (@($Old.Hidden).Count -eq 0) { return (Get-CatchUpLine @line -Result 'OK' -Found $said) }
-    $found = "${said}; and $(@($Old.Hidden).Count) role(s) of a VM are stopped, and no server shows the VM: $(@($Old.Hidden) -join ', ')"
-    $do = "Start each of these roles on $($Old.Name), so that its VM shows again, then choose C again. A VM that nobody sees is not moved."
-    return (Get-CatchUpLine @line -Result 'MISSING' -Found $found -Do $do)
-}
-
-# The old cluster, read: @{ None; Name; Sure; Why; Cluster; Rows; Problems; Inside; Hidden }. None: there is no old cluster any more. Why:
-# it could not be read at all. Sure: a cluster of that name exists: the directory lists it, or it answered.
+# The old cluster, read: @{ None; Name; Sure; Why; Cluster; Rows; Problems; Inside; Hidden; Dark }. None: there is no old cluster any more.
+# Why: it could not be read at all. Sure: a cluster of that name exists: the directory lists it, or it answered. Dark: the servers that
+# are down for no known reason. When its servers had to be named and no name was typed, the task ends: another cluster can be meant.
 function Get-CatchUpOld {
-    param($Choice)
-    $old = @{ None = (-not "$($Choice.Name)"); Name = (Get-CatchUpShort "$($Choice.Name)"); Why = ''; Cluster = $null; Rows = @()
-        Sure = [bool]"$($Choice.Place)"; Problems = @{}; Inside = @{ Tags = @{}; Stopped = @(); Why = ''; Door = '' }; Hidden = @() }
+    param($Choice, $Seen)
+    $old = @{ None = (-not "$($Choice.Name)"); Name = (Get-CatchUpShort "$($Choice.Name)"); Why = ''; Cluster = $null; Rows = @(); Hidden = @(); Dark = @()
+        Sure = [bool]"$($Choice.Place)"; Problems = @{}; Inside = @{ Door = ''; Tags = @{}; TagsWhy = ''; Roles = @(); Why = '' } }
     if ($old.None) { return $old }
     try { $old.Cluster = Get-AcrossCluster -Name "$($Choice.Name)" -Place "$($Choice.Place)" }
-    catch { $old.Why = Get-CatchUpWhy -Problem $_; return $old }
+    catch {
+        if ("$($_.Exception.Message)" -eq $script:ClusterNoName) { throw }
+        $old.Why = Get-CatchUpWhy -Problem $_
+        return $old
+    }
     $old.Name = "$($old.Cluster.Name)"
     $old.Sure = $true
-    $old.Rows = @(Get-CatchUpOldRows -Cluster $old.Cluster -Problems $old.Problems)
+    $all = @(Get-CatchUpOldRows -Cluster $old.Cluster -Problems $old.Problems)
+    $old.Rows = @($all | Where-Object { $_ -and -not (Test-AcrossOwnVm -Row $_) })
     $old.Inside = Get-CatchUpOldInside -Cluster $old.Cluster
-    $names = @($old.Rows | ForEach-Object { "$($_.name)" })
-    $old.Hidden = @($old.Inside.Stopped | Where-Object { $names -notcontains $_ })
+    $old.Hidden = @(Get-CatchUpHidden -Old $old -All $all)
+    $down = @($old.Cluster.Nodes | Where-Object { "$($_.State)" -eq 'Down' } | ForEach-Object { "$($_.Name)" })
+    $old.Dark = @($down | Where-Object { -not (Get-CatchUpGoneWhy -Seen $Seen -Old $old -Name $_) })
     return $old
 }
 
@@ -162,21 +130,22 @@ function Get-CatchUpOldTable {
         $vms = "$($rows.Count), $(Format-GB (Get-CatchUpSum -Rows @($rows | Where-Object { $_.running }) -Key 'memNeedGB')) of memory"
         if ("$($node.State)" -eq 'Down' -or $Old.Problems[$name]) { $vms = 'not read' }
         [pscustomobject][ordered]@{ Server = $name; State = "$($node.State)"; Windows = "$($node.Facts.Os) $($node.Facts.Build)".Trim()
-            'Service tag' = "$($Old.Inside.Tags[$name])"; VMs = $vms }
+            'Service tag' = (Get-CatchUpOldTag -Old $Old -Name $name); VMs = $vms }
     }
 }
 
 # The work of the task: the choice, everything that is read of the old cluster, its table and its lines.
 function Read-CatchUpOld {
     param($Ctx, $Step)
+    $seen = $Ctx.CatchUp
     $choice = Read-CatchUpOldChoice -Ctx $Ctx
-    if (-not "$($choice.Name)") { Assert-CatchUpOldGone -Own $Ctx.CatchUp.Own }
-    $old = Get-CatchUpOld -Choice $choice
-    $Ctx.CatchUp.Old = $old
+    if (-not "$($choice.Name)") { Assert-CatchUpOldGone -Own $seen.Own -New "$($seen.New.Name)" }
+    $old = Get-CatchUpOld -Choice $choice -Seen $seen
+    $seen.Old = $old
     $Step.Data.Said = 'there is no old cluster any more: no VM is left there'
     if ($old.None) { return }
     if ($old.Cluster) { Write-Table @(Get-CatchUpOldTable -Old $old) }
-    $lines = @((Get-CatchUpServersLine -Ctx $Ctx -Old $old), (Get-CatchUpVmsLine -Old $old))
+    $lines = @((Get-CatchUpServersLine -Seen $seen -Old $old), (Get-CatchUpVmsLine -Old $old))
     Write-CatchUpLines -Ctx $Ctx -Step $Step -Lines $lines
     $Step.Data.Said = "$($old.Name) could not be read"
     if ($old.Cluster) { $Step.Data.Said = "$($old.Name) with $(@($old.Cluster.Nodes).Count) server(s): $(Get-CatchUpSumText -Rows $old.Rows)" }

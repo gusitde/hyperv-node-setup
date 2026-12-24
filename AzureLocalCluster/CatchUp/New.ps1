@@ -4,18 +4,55 @@
 # Server cluster, and it is never taken for the new one. Everything here reads.
 
 # Which cluster is the new one. The one that is noted or planned stands first, and Enter takes it. A cluster that this wizard knows
-# for sure as the old one is not in the list, and is refused when its name is typed.
+# for sure as an old one is not in the list.
 function Read-CatchUpNewChoice {
-    param($Own)
+    param($Own, $Cfg)
     $names = @("$($Own.Sections.formed.cluster)", "$($Own.Sections.cluster.name)" | Where-Object { $_ })
-    $old = ''
-    if ($Own.Old.Sure) { $old = $Own.Old.Name }
+    $old = @($Own.Olds | Where-Object { $_ -and $_.Sure } | ForEach-Object { $_.Name })
     $asked = @{ Question = 'Which cluster is the new one?'; Ask = 'The name of the new cluster'; First = (Get-CatchUpShort "$($names[0])") }
-    $choice = Read-ClusterChoice @asked -Without @($old | Where-Object { $_ })
-    if ($old -and (Get-CatchUpShort "$($choice.Name)") -eq $old) {
-        throw "$($choice.Name) is the old cluster ($($Own.Old.From) names it): the new one is asked here"
-    }
+    $choice = Read-ClusterChoice @asked -Without $old
+    Assert-CatchUpNewChoice -Own $Own -Cfg $Cfg -Name "$($choice.Name)"
     return $choice
+}
+
+# The newest copy of the parameters file that an earlier catch-up kept (CatchUp/Take.ps1) and that does not note the cluster $Noted as
+# formed: the name of the file, or ''.
+function Get-CatchUpKeptFile {
+    param([string]$Noted)
+    $path = Get-ChapterTwoParametersPath
+    $like = [System.IO.Path]::GetFileName($path) -replace '(?i)\.json\z', '.before-catchup-*.json'
+    $all = @(Get-ChildItem -LiteralPath ([System.IO.Path]::GetDirectoryName($path)) -Filter $like -File -ErrorAction SilentlyContinue)
+    foreach ($copy in @($all | Sort-Object Name -Descending)) {
+        try { $was = [System.IO.File]::ReadAllText($copy.FullName) | ConvertFrom-Json -ErrorAction Stop } catch { continue }
+        if ((Get-CatchUpShort "$($was.formed.cluster)") -ne $Noted) { return $copy.Name }
+    }
+    return ''
+}
+
+# Why another cluster than the noted one is refused, with the way back when the note itself is wrong.
+function Get-CatchUpSecondText {
+    param([string]$Noted, [string]$Name)
+    $said = "$Noted is noted as the new cluster of this work, and $Name is another one"
+    $kept = Get-CatchUpKeptFile -Noted $Noted
+    if (-not $kept) { return $said }
+    $file = [System.IO.Path]::GetFileName((Get-ChapterTwoParametersPath))
+    return "$said. If $Noted was taken over by mistake, put the kept file $kept back as $file, then choose C again"
+}
+
+# Refuses a cluster that cannot be the new one: one that the files name for sure as an old one, and every other cluster while one is
+# noted as formed. The cluster of the settings is most often the old one: when nobody planned it as the new one, it is asked about.
+function Assert-CatchUpNewChoice {
+    param($Own, $Cfg, [string]$Name)
+    $short = Get-CatchUpShort $Name
+    $old = @($Own.Olds | Where-Object { $_ -and $_.Sure -and $_.Name -eq $short })[0]
+    if ($old) { throw "$Name is the old cluster ($($old.From) names it): the new one is asked here" }
+    $noted = Get-CatchUpShort "$($Own.Sections.formed.cluster)"
+    if ($noted -and $noted -ne $short) { throw (Get-CatchUpSecondText -Noted $noted -Name $Name) }
+    $plan = Get-CatchUpShort "$($Own.Sections.cluster.name)"
+    if ($short -in $noted, $plan -or $short -ne (Get-CatchUpShort "$($Cfg.ClusterName)")) { return }
+    $why = "The settings name $short as the cluster of the steps 2 to 5. Most often that is the old cluster, which the VMs leave."
+    Write-ChapterTwoWrapped -Status 'WARN' -Text $why
+    if (-not (Read-YesNo -Question "Is $short the new cluster, to which the VMs move?")) { throw "$short was not taken: the new cluster is asked here" }
 }
 
 # The server through which the new cluster is read: one that the plan or an earlier run names, else one that lies next to the name of
@@ -39,11 +76,11 @@ function Get-CatchUpMore {
         $all = @(Get-ClusterResource -ErrorAction Stop)
         $witness = @($all | Where-Object { "$($_.ResourceType)" -eq 'Cloud Witness' })[0]
         $account = ''
-        if ($witness) { $account = "$(($witness | Get-ClusterParameter -Name AccountName -ErrorAction Stop).Value)" }
+        if ($witness) { $account = "$((Get-ClusterParameter -InputObject $witness -Name AccountName -ErrorAction Stop).Value)" }
         $core = @(Get-ClusterGroup -ErrorAction Stop | Where-Object { "$($_.GroupType)" -eq 'Cluster' })[0]
         $own = @($all | Where-Object { "$($_.ResourceType)" -eq 'IP Address' -and "$($_.OwnerGroup)" -eq "$($core.Name)" })[0]
         $address = ''
-        if ($own) { $address = "$(($own | Get-ClusterParameter -Name Address -ErrorAction Stop).Value)" }
+        if ($own) { $address = "$((Get-ClusterParameter -InputObject $own -Name Address -ErrorAction Stop).Value)" }
         $time = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Services\W32Time\Parameters' -ErrorAction Stop
         @{ Witness = $account; Address = $address; TimeType = "$($time.Type)"; TimeList = "$($time.NtpServer)" }
     }
@@ -100,7 +137,7 @@ function Get-CatchUpExtraRows {
 function Read-CatchUpNew {
     param($Ctx, $Step)
     $own = $Ctx.CatchUp.Own
-    $choice = Read-CatchUpNewChoice -Own $own
+    $choice = Read-CatchUpNewChoice -Own $own -Cfg $Ctx.Cfg
     $node = Read-CatchUpNewNode -Choice $choice -Own $own
     Write-Line 'INFO' "$($choice.Name) is read through its server $node. Nothing is changed."
     $cluster = Get-ChapterTwoClusterFacts -Name "$($choice.Name)" -Node $node
@@ -109,6 +146,7 @@ function Read-CatchUpNew {
     }
     Read-CatchUpExtra -Cluster $cluster -Choice $choice
     $Ctx.CatchUp.New = $cluster
+    $own.Old = Select-CatchUpOld -Names $own.Olds -New "$($cluster.Name)"
     Write-Table @(@(Get-ClusterRows -Cluster $cluster) + @(Get-CatchUpExtraRows -Cluster $cluster))
     $lines = @((Get-ClusterSystemLine -Cluster $cluster), (Get-ClusterNodesLine -Cluster $cluster), (Get-ClusterAzureLine -Cluster $cluster),
         (Get-ClusterStorageLine -Cluster $cluster))
