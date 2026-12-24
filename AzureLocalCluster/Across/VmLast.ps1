@@ -108,10 +108,28 @@ function Get-AcrossOldRisk {
     "Afterwards the copy on $($Ctx.Scan.Node.Name) of $($Ctx.Scan.To.Name) is the only copy of $($Ctx.Name), apart from your backups."
 }
 
+# Why the old disk files of a VM ($Paths) are not deleted now: @{ Stop; Dark }, read now. Stop: the VM is not on one node of its new
+# cluster alone (they may be its only other copy then), a VM of the old cluster still uses one of them (as its disk, or as a disk
+# that its own stands on), or that cluster has a role whose VM nobody shows. Dark: a node of the old cluster that did not say what
+# its VMs use, as sentences: the question names it as a risk.
+function Get-AcrossOldStop {
+    param($Ctx, [string[]]$Paths)
+    $where = Find-AcrossVm -Scan $Ctx.Scan -Id $Ctx.Id
+    $places = @(Get-MovePlaces -Where $where)
+    $new = @($Ctx.Scan.To.Nodes | ForEach-Object { "$($_.Name)" })
+    if ($places.Count -ne 1 -or $new -notcontains "$($places[0])") {
+        $at = "$($Ctx.Name) is $(Get-MoveWhereText -Where $where)$(Get-AcrossMuteEnd -Where $where)"
+        return @{ Stop = "$at, not on one node of $($Ctx.Scan.To.Name) alone: these files may be its only other copy"; Dark = @() }
+    }
+    $use = Read-AcrossUsers -Cluster $Ctx.Scan.From -Where $where -Places $Paths
+    $stop = "$($use.Held)"
+    if ($use.Vms.Count -gt 0) { $stop = "$(Get-AcrossUserText -Vms $use.Vms) still uses one of them" }
+    return @{ Stop = $stop; Dark = @($use.Dark) }
+}
+
 # Completes task V.7 before its head is shown: each old file as it is now, with its size, the risk and the command.
 # Returns why the task is left out, or ''. The files of a VM that was not moved are no old files: they are the VM. A file
-# that a VM of the old cluster still uses is not old either: another VM can have it as its disk, or a disk that stands on it.
-# A node of that cluster that did not say what its VMs use is a risk of the task.
+# that a VM of the old cluster still uses, or may use, is not old either (Get-AcrossOldStop).
 function Set-AcrossOldText {
     param($Ctx, $Step)
     $left = Get-AcrossAfterLeftOut -Ctx $Ctx
@@ -125,15 +143,17 @@ function Set-AcrossOldText {
     $Step.What = @("deletes the $($there.Count) old disk file(s) of $($Ctx.Name) on $($Ctx.Node.Name) that its move kept:") +
         @($there | ForEach-Object { "$($_.Path) ($(Format-MoveFileSize $_.Bytes))" }) +
         @("Then the folders of $($Ctx.Name) there that they leave empty. Nothing else is touched.")
-    $use = Read-AcrossUsers -Cluster $Ctx.Scan.From -Where (Find-AcrossVm -Scan $Ctx.Scan -Id $Ctx.Id) -Places @($there | ForEach-Object { "$($_.Path)" })
-    if ($use.Vms.Count -gt 0) { return "$(Get-AcrossUserText -Vms $use.Vms) still uses one of them: the old disk files stay on $($Ctx.Node.Name)" }
-    $Step.Risk = @(Get-AcrossOldRisk -Ctx $Ctx) + @($use.Dark | ForEach-Object { "${_}: a VM there may still use these files." })
+    $look = Get-AcrossOldStop -Ctx $Ctx -Paths @($there | ForEach-Object { "$($_.Path)" })
+    if ($look.Stop) { return "$($look.Stop): the old disk files stay on $($Ctx.Node.Name)" }
+    $Ctx.OldDark = @($look.Dark)
+    $Step.Risk = @(Get-AcrossOldRisk -Ctx $Ctx) + @($look.Dark | ForEach-Object { "${_}: a VM there may still use these files." })
     $Step.Command = @($there | ForEach-Object { "Remove-Item -LiteralPath $(ConvertTo-QuotedLiteral "$($_.Open)") -Force" }) -join '; '
     return ''
 }
 
-# The work of task V.7: every kept file is looked at again right before it is deleted; when one cannot be looked at,
-# nothing is deleted. Then the folders of the VM that are left empty (Remove-AcrossEmptyFolders). However it ends,
+# The work of task V.7: every kept file is looked at again right before it is deleted, and so is who uses it and where the VM is: the
+# question can have waited for hours. When one of these stops it now, or is not known and the question did not say so, nothing is
+# deleted. Then the folders of the VM that are left empty (Remove-AcrossEmptyFolders). However it ends,
 # the files that are still named afterwards are those that were there and were not deleted: a delete that fails
 # halfway never leaves a record that names a file as kept which is gone.
 function Remove-AcrossOldFiles {
@@ -142,6 +162,9 @@ function Remove-AcrossOldFiles {
     $blind = @($now | Where-Object { $_.State -eq 'unread' } | ForEach-Object { "$($_.Path)" })
     if ($blind.Count -gt 0) { throw "$($blind -join '; ') could not be looked at now. Nothing was deleted." }
     $there = @($now | Where-Object { $_.State -eq 'there' })
+    $look = Get-AcrossOldStop -Ctx $Ctx -Paths @($there | ForEach-Object { "$($_.Path)" })
+    $stop = @(@($look.Stop) + @($look.Dark | Where-Object { @($Ctx.OldDark) -notcontains $_ }) | Where-Object { $_ })
+    if ($stop.Count -gt 0) { throw "looked at again right before the delete: $($stop -join '; '). Nothing was deleted." }
     $done = @()
     try {
         foreach ($file in $there) { Remove-Item -LiteralPath $file.Open -Force -ErrorAction Stop; $done += "$($file.Path)" }

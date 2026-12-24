@@ -141,8 +141,10 @@ Describe 'A planned VM that a move by copy leaves at the destination' {
         Get-MoveBrokenLine -Now $now | Should -BeLike ('*Read now: it is registered on this server, Off (it was Running before the move); no VM of ' +
             'its id is on AZL-N1, but a planned VM of its id is (the copy, read by Hyper-V and never imported); no file of the copy is left in*')
         Mock Get-VM { @() }
+        Mock Get-ClusterResource { @() }
         Mock Remove-MoveBrokenFiles { $global:HVOrder += 'files' }
-        $run = @{ Cfg = $script:Cfg; Nodes = @(@{ Name = 'AZL-N1'; Fqdn = $script:Node }); Others = @() }
+        $run = @{ Cfg = $script:Cfg; Cluster = 'AZL-CLUSTER'; ClusterAddress = $script:Node; Others = @()
+            Nodes = @(@{ Name = 'AZL-N1'; Fqdn = $script:Node }) }
         Set-HVAnswers @('yes')
         Request-MoveBrokenRemove -Run $run -Now $now | Should -BeTrue
         @(Get-HVConsoleMatch 'Discard the planned VM and remove the files of the broken copy of APP-COPY03 on AZL-N1\?').Count | Should -Be 1

@@ -1,16 +1,19 @@
 # Whose files lie in the folder that a VM of step 16 is to fill, and who still uses the old disk files that a move kept. Every
 # node of a cluster sees the same volumes: a folder that was looked at on AZN-01 can be that of a VM that is registered on AZN-02.
-# So every node of that cluster is asked which of its VMs has something there. Files are called a part of a copy only when each
-# of them answered and none has: whoever reads that deletes them. While one node is not asked, whose files these are is not
-# known, and that is what the step says.
+# So every node of that cluster is asked which of its VMs has something there, and the cluster whether it has a role whose VM no
+# node shows. Files are called a part of a copy only when each of them answered and none has: whoever reads that deletes them.
+# While one node is not asked, or one VM is hidden, whose files these are is not known, and that is what the step says.
+
+# How many names of the files in a folder are read. There may be more: then the rest is named as files that nobody knows.
+$script:AcrossFolderMax = 200
 
 # The VMs that are registered on one node, each with every place that it uses (Paths): its folder, those of its checkpoints and of
-# its paging file, its disk files, and the disks that these stand on. An error goes to the caller.
+# its paging file, its disk files and those of its checkpoints, and the disks that these stand on. An error goes to the caller.
 function Get-AcrossNodeVms {
     param([string]$Fqdn)
     foreach ($vm in @(Get-VM -ComputerName $Fqdn -ErrorAction Stop)) {
         $paths = @("$($vm.Path)", "$($vm.SnapshotFileLocation)", "$($vm.SmartPagingFilePath)")
-        foreach ($disk in @(Get-MoveDiskFiles -Vm $vm -Fqdn $Fqdn)) { $paths += @("$($disk.Path)") + @($disk.Parents) }
+        foreach ($disk in @(Get-MoveUsedFiles -Vm $vm -Fqdn $Fqdn)) { $paths += @("$($disk.Path)") + @($disk.Parents) }
         @{ Id = "$($vm.VMId)"; Name = "$($vm.Name)"; Paths = @($paths | Where-Object { $_ }) }
     }
 }
@@ -26,26 +29,41 @@ function Test-AcrossPathIn {
     return $false
 }
 
-# Who uses these places of a cluster now: @{ Vms; Dark }. Vms: each VM that has something there, with the node that it is on (On).
-# Dark: the nodes of which that is not known, as sentences: they were not asked for the VM ($Where: Find-AcrossVm), or their VMs
-# could not be read.
+# The roles of a cluster whose VM none of its nodes shows, as a sentence without its full stop, or ''. $Seen: the ids of the VMs that
+# its nodes showed. $Mute: the nodes that did not say theirs; a role on one of them is said with that node. Which files the VM of
+# such a role uses, nobody sees until the role is started again.
+function Get-AcrossHiddenSaid {
+    param($Cluster, [string[]]$Seen, [string[]]$Mute)
+    try { $all = @(Get-ClusterHiddenVMs -Cluster "$($Cluster.Address)" -Seen $Seen | Where-Object { $Mute -notcontains "$($_.Owner)" }) }
+    catch { return "the roles of $($Cluster.Name) could not be read ($((Get-MoveErrorLine $_).TrimEnd('.')))" }
+    if ($all.Count -eq 0) { return '' }
+    $names = @($all | ForEach-Object { "'$($_.Role)'" }) -join ', '
+    return "$($Cluster.Name) has $($all.Count) role(s) whose VM none of its nodes shows: $names (a role that is stopped hides its VM)"
+}
+
+# Who uses these places of a cluster now: @{ Vms; Dark; Held }. Vms: each VM that has something there, with the node that it is on
+# (On). Dark: the nodes of which that is not known, as sentences: they were not asked for the VM ($Where: Find-AcrossVm), or their
+# VMs could not be read. Held: the roles whose VM no node shows, or that the roles could not be read (Get-AcrossHiddenSaid), or ''.
 function Read-AcrossUsers {
     param($Cluster, $Where, [string[]]$Places)
-    $out = @{ Vms = @(); Dark = @() }
+    Write-Line 'INFO' "Reading which files the VMs of $($Cluster.Name) use: every disk of every VM, which takes some time ..."
+    $out = @{ Vms = @(); Dark = @(); Held = '' }
     $mute = @{}
+    $seen = @()
     foreach ($one in @($Where.Unasked | Where-Object { $_ })) { $mute["$($one.Name)"] = "$($one.Why)" }
     foreach ($name in @($Where.Unread | Where-Object { $_ })) { $mute["$name"] = 'no answer' }
     foreach ($node in @($Cluster.Nodes | Where-Object { $_ })) {
         $name = "$($node.Name)"
         if ($mute.ContainsKey($name)) { $out.Dark += "$name did not say which VMs it has ($($mute[$name]))"; continue }
         try { $vms = @(Get-AcrossNodeVms -Fqdn "$($node.Fqdn)") }
-        catch { $out.Dark += "the VMs of $name could not be read ($((Get-MoveErrorLine $_).TrimEnd('.')))"; continue }
-        foreach ($vm in $vms) {
-            if (@($vm.Paths | Where-Object { Test-AcrossPathIn -Path $_ -Places $Places }).Count -eq 0) { continue }
+        catch { $mute[$name] = 'unread'; $out.Dark += "the VMs of $name could not be read ($((Get-MoveErrorLine $_).TrimEnd('.')))"; continue }
+        $seen += @($vms | ForEach-Object { "$($_.Id)" })
+        foreach ($vm in @($vms | Where-Object { @($_.Paths | Where-Object { Test-AcrossPathIn -Path $_ -Places $Places }).Count -gt 0 })) {
             $vm.On = $name
             $out.Vms += $vm
         }
     }
+    $out.Held = Get-AcrossHiddenSaid -Cluster $Cluster -Seen $seen -Mute @($mute.Keys)
     return $out
 }
 
@@ -56,14 +74,14 @@ function Get-AcrossUserText {
 }
 
 # Whose the files in a folder of a cluster are, seen from one VM ($Id): @{ Of; Say }. Of: own (the VM itself has its folder or a
-# disk there), other (another VM has: Say names it), unknown (Say: why), or nobody.
+# disk there), other (another VM has: Say names it), unknown (Say: why: a node did not answer, or a role hides its VM, which can
+# be this one), or nobody.
 function Get-AcrossFolderOwner {
     param($Cluster, $Where, [string]$Folder, [string]$Id)
     $use = Read-AcrossUsers -Cluster $Cluster -Where $Where -Places @($Folder)
     if (@($use.Vms | Where-Object { "$($_.Id)" -eq $Id }).Count -gt 0) { return @{ Of = 'own'; Say = '' } }
     if ($use.Vms.Count -gt 0) { return @{ Of = 'other'; Say = (Get-AcrossUserText -Vms $use.Vms) } }
-    $held = @($Where.Held | Where-Object { $_ -and "$($_.Cluster)" -eq "$($Cluster.Name)" })
-    $dark = @($use.Dark) + @(Get-AcrossHeldSaid -Held $held)
+    $dark = @(@($use.Dark) + @($use.Held) | Where-Object { $_ })
     if ($dark.Count -gt 0) { return @{ Of = 'unknown'; Say = ($dark -join '; ') } }
     return @{ Of = 'nobody'; Say = '' }
 }
@@ -81,10 +99,26 @@ function Get-AcrossKeptNames {
     return @($paths | Where-Object { Test-AcrossPathIn -Path "$_" -Places @($Folder) } | ForEach-Object { ("$_" -split '\\')[-1] })
 }
 
+# The files of a folder that no VM uses, by what the records say of them: @{ Kept; Copy; Other }. Kept: an old disk file that an
+# earlier move of the VM left there ($Kept: their names). Copy: a file that the copy of the VM brings there: its disks by their
+# names ($Disks), its configuration by its id. Other: nobody knows it: it is never to be deleted with the others.
+function Split-AcrossFolder {
+    param([string[]]$Files, [string[]]$Kept, [string[]]$Disks, [string]$Id)
+    $out = @{ Kept = @(); Copy = @(); Other = @() }
+    foreach ($file in @($Files | Where-Object { $_ })) {
+        $of = 'Other'
+        if ($Disks -contains $file -or $file -like "$Id.*") { $of = 'Copy' }
+        if ($Kept -contains $file) { $of = 'Kept' }
+        $out[$of] += $file
+    }
+    if (@($Files).Count -ge $script:AcrossFolderMax) { $out.Other += "whatever lies there beyond the first $script:AcrossFolderMax files" }
+    return $out
+}
+
 # Whose files stop the move of a VM into its folder, as the end of that reason. A VM that has something there is named, and so is
 # a node that did not say it: then nothing there is to be deleted. Else, when a record of the wizard knows them: the part of a copy
 # that a run of this step left when it was cut off, or the old disk files that an earlier move of this VM kept there. '' when neither
-# knows them. A file in the folder that is not one of these is named: it is not to be deleted with them.
+# knows them. A file in the folder that is not one of these is named. The scan sorts them alike (Across/LeftRead.ps1).
 function Get-AcrossFolderHint {
     param($Ctx, $Plan, $Where)
     $folder = "$($Plan.Folder)".TrimEnd('\')
@@ -94,17 +128,26 @@ function Get-AcrossFolderHint {
     if ($owner.Of -eq 'own') { return 'They are its own: delete nothing there' }
     $cut = @($Ctx.Scan.Left | Where-Object { $_ -and "$($_.Entry.id)" -eq $Ctx.Id -and "$($_.Entry.toCluster)" -eq "$($Ctx.Scan.To.Name)" } |
             Where-Object { "$($_.Entry.toFolder)".TrimEnd('\') -eq $folder })[-1]
-    $mine = @(Get-AcrossKeptNames -Cluster $Ctx.Scan.To -Id $Ctx.Id -Folder $folder -After "$($cut.Entry.startedAt)")
-    $who = 'They are old disk files that an earlier move of it kept there'
-    if ($cut -and $mine.Count -eq 0) {
+    $kept = @(Get-AcrossKeptNames -Cluster $Ctx.Scan.To -Id $Ctx.Id -Folder $folder -After "$($cut.Entry.startedAt)")
+    $disks = @()
+    if ($cut) { $disks = @($Ctx.Row.files | ForEach-Object { ("$($_.Path)" -split '\\')[-1] }) }
+    $all = @((Get-NodeFolderFiles -Fqdn "$($Ctx.Scan.Node.Fqdn)" -Path $folder -Max $script:AcrossFolderMax).Files)
+    $sort = Split-AcrossFolder -Files $all -Kept $kept -Disks $disks -Id $Ctx.Id
+    if ($cut -and $sort.Copy.Count -gt 0) {
         $who = "They are the part of its copy that the run of $($cut.Entry.startedAt) left when it was cut off"
-        $mine = @($Ctx.Row.files | ForEach-Object { ("$($_.Path)" -split '\\')[-1] })
+        return "$who$(Get-AcrossDeleteEnd -Other (@($sort.Other) + @($sort.Kept)))"
     }
-    if ($mine.Count -eq 0) { return '' }
-    $all = @((Get-NodeFolderFiles -Fqdn "$($Ctx.Scan.Node.Fqdn)" -Path $folder -Max 200).Files)
-    $other = @($all | Where-Object { $mine -notcontains "$_" -and "$_" -notlike "$($Ctx.Id).*" })
-    if ($other.Count -gt 0) { return "$who, but not $($other -join ', '): delete only what is no longer needed, then run this step again" }
-    return "${who}: delete them there, then run this step again"
+    if ($sort.Kept.Count -eq 0) { return '' }
+    return "They are old disk files that an earlier move of it kept there$(Get-AcrossDeleteEnd -Other $sort.Other)"
+}
+
+# What is to be done with files that are not needed any more, as the end of a sentence that says whose they are: the others in that
+# folder, which are not theirs, stay ($Other: their names).
+function Get-AcrossDeleteEnd {
+    param([string[]]$Other)
+    $names = @($Other | Where-Object { $_ })
+    if ($names.Count -eq 0) { return ': delete them there, then run this step again' }
+    return ", but not $(Get-FirewallFew -Items $names): delete only what is no longer needed, then run this step again"
 }
 
 # The reasons of task V.1 with that hint at the end of the one that names the files in the folder.

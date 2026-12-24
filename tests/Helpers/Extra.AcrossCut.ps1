@@ -47,6 +47,24 @@ function global:Get-HVAcrossUsers {
     }
 }
 
+# The roles of a cluster whose VM none of its nodes showed (Get-ClusterHiddenVMs; $Seen: the ids that they showed), or the error of a
+# cluster whose roles cannot be read (RolesFail).
+function global:Get-HVAcrossHidden {
+    param([string]$Cluster, [string[]]$Seen)
+    $key = Get-HVAcrossKey -Cluster $Cluster
+    if (@($global:HVAcross.RolesFail) -contains $key) { throw 'Access is denied.' }
+    foreach ($id in @($global:HVAcross.Roles[$key].Keys | Where-Object { @($Seen) -notcontains "$_" } | Sort-Object)) {
+        $role = (Get-HVAcrossRole -Cluster $key -Id $id).Group
+        @{ Role = "$($role.Name)"; State = "$($role.State)"; Owner = "$($role.Owner)" }
+    }
+}
+
+# What tells whose files a folder holds: the roles whose VM no node shows, and the disks of a VM as Hyper-V names them.
+function global:Install-HVAcrossUse {
+    Mock Get-ClusterHiddenVMs { Get-HVAcrossHidden -Cluster $Cluster -Seen $Seen }
+    Mock Get-MoveDiskFiles { @(@($global:HVAcross.Rows | Where-Object { "$($_.id)" -eq "$($Vm.VMId)" })[0].files) }
+}
+
 # Writes the record of step 16 with these entries.
 function global:Save-HVAcrossMoves {
     param([object[]]$Moves)

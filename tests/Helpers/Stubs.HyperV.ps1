@@ -50,7 +50,7 @@ function global:Get-VMDvdDrive { [CmdletBinding()] param([string]$VMName) }
 function global:Set-VMDvdDrive { [CmdletBinding()] param([string]$VMName, [int]$ControllerNumber, [int]$ControllerLocation, [string]$Path) }
 function global:Set-VMFirmware { [CmdletBinding()] param([string]$VMName, [string]$EnableSecureBoot, [string]$SecureBootTemplate, $FirstBootDevice) }
 function global:Get-VMFirmware { [CmdletBinding()] param([string]$VMName) }
-function global:Get-VMHardDiskDrive { [CmdletBinding()] param([string]$VMName, $VM) }
+function global:Get-VMHardDiskDrive { [CmdletBinding()] param([string]$VMName, $VM, $VMSnapshot) }
 function global:Get-VMSnapshot { [CmdletBinding()] param([string]$VMName, $VM) }
 function global:Get-VMAssignableDevice { [CmdletBinding()] param([string]$VMName, $VM) }
 function global:Get-VMGpuPartitionAdapter { [CmdletBinding()] param([string]$VMName, $VM) }
