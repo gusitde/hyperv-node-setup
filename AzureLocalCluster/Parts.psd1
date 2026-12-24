@@ -43,6 +43,7 @@
         'Directory/Read.ps1',
         'Directory/Rights.ps1',
         'Directory/Seen.ps1',
+        'Down/File.ps1',
         'Drain/Change.ps1',
         'Drain/CheckStep.ps1',
         'Drain/HandStep.ps1',

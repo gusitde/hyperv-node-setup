@@ -57,7 +57,7 @@ Describe 'The first page in three groups' {
     }
 
     It 'S-CHAP-3: a number of chapter 2 gives that step, and choosing it runs the step in this run' {
-        # Step 17 is the last step that will get real tasks: until then it shows what a dry run of a whole step is.
+        Install-HVDryMocks
         Set-HVAnswers @('17')
         $entry = Read-FirstPageChoice -Cfg $script:Cfg
         $entry.Action | Should -Be 'chapter2'
@@ -65,7 +65,7 @@ Describe 'The first page in three groups' {
         Set-HVCanAsk $false
         Invoke-FirstPageEntry -Entry $entry -Cfg $script:Cfg | Should -Be 0
         ($global:HVConsole -join "`n") | Should -Match 'Step 17 - Take down the old cluster \(dry run\)'
-        ($global:HVConsole -join "`n") | Should -Match 'totals: 0 done, 0 failed, 0 not done; 8 shown as a dry run: nothing was changed'
+        ($global:HVConsole -join "`n") | Should -Match 'totals: 0 done, 0 failed, 0 not done; 9 shown as a dry run: nothing was changed'
     }
 
     It 'S-CHAP-4: Enter takes the next step of chapter 1 or nothing, and never a step of chapter 2' {

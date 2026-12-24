@@ -18,8 +18,8 @@ BeforeAll {
         return ($global:HVConsole -join "`n")
     }
     $script:StepSeven = @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 7 }
-    # Step 17 is the last step that will get real tasks: until then it is the step whose tasks are all a dry run. Every
-    # task of step 7 does its work since task 7.7 does: its reads are not stood in here, so it ends as not complete.
+    # Step 17 stands for a step whose tasks are all a dry run (Install-HVDryMocks makes it one). Every task of step 7 does
+    # its work: its reads are not stood in here, so it ends as not complete.
     $script:StepLast = @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 17 }
 }
 AfterAll { Restore-HVEnvironment }
@@ -28,6 +28,7 @@ Describe 'The marks of the first page' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
+        Install-HVDryMocks -Like '17.*', '18.8'
     }
 
     It 'S-MARK-1: a step that is done carries the check mark, one that ended any other way carries !, and no other line has a sign' {
@@ -52,7 +53,7 @@ Describe 'The marks of the first page' {
     }
 
     It 'S-MARK-3: a step of chapter 2 that has dry-run tasks carries ~, never the check mark, and its line and the status say so' {
-        Set-HVAnswers @('AZL-OLD', 'AZL-OLD', 'yes', 'yes')
+        Set-HVAnswers @('AZL-N1', 'AZL-OLD', 'AZL-OLD', 'AZL-OLD', 'AZL-OLD')
         Invoke-FirstPageEntry -Entry $script:StepLast -Cfg $script:Cfg | Should -Be 0
         $note = (Read-PhaseState)['17']
         $note.code | Should -Be 0
@@ -61,7 +62,7 @@ Describe 'The marks of the first page' {
         $text | Should -Match '(?m)^ ~  17\) Step 17 - Take down the old cluster\s+has dry-run tasks \(step ended '
         $text | Should -Not -Match "(?m)^ $($script:Check) +([7-9]|1[0-7])\) "
         $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 steps done; chapter 2: 0 of 12 steps done, 1 with dry-run tasks$'
-        # a step with real tasks and dry ones is noted the same way: step 18, whose first two tasks alone do their work
+        # a step with real tasks and dry ones is noted the same way: step 18, whose last task is a dry run here
         Mock Invoke-ChapterTwoEntry { 0 }
         Invoke-FirstPageEntry -Entry @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 18 } -Cfg $script:Cfg | Should -Be 0
         (Read-PhaseState)['18'].dry | Should -BeTrue

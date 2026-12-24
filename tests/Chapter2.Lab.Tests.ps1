@@ -56,6 +56,7 @@ Describe 'What runs on real servers have shown' {
     # the lines of the head.
     It 'S-LAB-3: a build for the lab says so at the head of every step, and a release does not' {
         Set-HVCanAsk $false
+        Install-HVDryMocks
         Mock Get-LabList { @{ Build = 'LAB BUILD'; Points = @() } }
         $null = Invoke-ChapterTwoEntry -Key 17
         @($global:HVLines | Where-Object { $_ -like 'WARN LAB BUILD: a copy for test servers alone, never for a customer.*' }).Count | Should -Be 1

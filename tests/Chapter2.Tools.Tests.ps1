@@ -194,6 +194,7 @@ Describe 'Task 7.1: the tools of this server' {
         $text | Should -Match 'Step 7 - Check the requirements\s+\(every task real\)'
         $text | Should -Match '(?m)^  totals: 1 done, 0 failed, 5 not done \(5 left out\)$'
         # a step without a real task still says that it is a dry run as a whole
+        Install-HVDryMocks
         $global:HVConsole.Clear(); $global:HVLines.Clear()
         Set-HVCanAsk $false
         $null = Invoke-ChapterTwoEntry -Key 17
