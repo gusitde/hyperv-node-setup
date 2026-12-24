@@ -15,13 +15,23 @@ function New-ChapterTwoLineUnread {
     return (New-ChapterTwoLine -Id $Id -Text $Text -Result 'NOT CHECKED' -Found "it could not be read: $why" -Do 'Read it again; if it stays so, send the log.')
 }
 
+# How many characters such a line takes: $Width, or less in a window that is narrower than the 100 characters that the texts are made for.
+# The window would break a longer line once more. Without a window (a file, another program) it is $Width.
+function Get-ChapterTwoRoom {
+    param([int]$Width)
+    $window = Get-ConsoleWidth
+    if ($window -lt 1 -or $window -ge 100) { return $Width }
+    return ($Width - 100 + $window)
+}
+
 # A text as lines of at most $Width characters, broken at its spaces: no line of the console breaks in a word.
 function Split-ChapterTwoText {
     param([string]$Text, [int]$Width = 92)
+    $room = Get-ChapterTwoRoom -Width $Width
     $lines = @()
     $line = ''
     foreach ($word in @("$Text" -split ' ' | Where-Object { $_ -ne '' })) {
-        if ($line -and ($line.Length + 1 + $word.Length) -gt $Width) { $lines += $line; $line = '' }
+        if ($line -and ($line.Length + 1 + $word.Length) -gt $room) { $lines += $line; $line = '' }
         if ($line) { $line += ' ' }
         $line += $word
     }
@@ -39,7 +49,8 @@ function Get-ChapterTwoClock {
 # 104 characters, whatever another program wrote.
 function Write-ChapterTwoWrapped {
     param([string]$Status, [string]$Text)
-    $cut = { param($p) for ($i = 0; $i -lt $p.Length; $i += 92) { $p.Substring($i, [math]::Min(92, $p.Length - $i)) } }
+    $room = Get-ChapterTwoRoom -Width 92
+    $cut = { param($p) for ($i = 0; $i -lt $p.Length; $i += $room) { $p.Substring($i, [math]::Min($room, $p.Length - $i)) } }
     $parts = @(Split-ChapterTwoText -Text $Text -Width 92 | ForEach-Object { & $cut "$_" })
     if ($parts.Count -eq 0) { return }
     Write-Line $Status $parts[0]

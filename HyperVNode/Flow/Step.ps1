@@ -60,11 +60,12 @@ function Write-FlowStrip {
     Write-Host ("  [$bar]  $Done/$Total tasks") -ForegroundColor DarkCyan
 }
 
-# Explanation lines of a task under one label: the first line carries the label.
+# Explanation lines of a task under one label: the first line carries the label. In a window that is narrower than one of them, a sentence
+# that the code keeps on several lines is one line again before it is broken (Core/Window.ps1).
 function Write-StepText {
     param([string]$Label, [string[]]$Lines)
     $first = $true
-    foreach ($line in @($Lines)) {
+    foreach ($line in @(Join-SentenceLines -Lines @($Lines) -Indent 12)) {
         $lead = '            '
         if ($first) { $lead = "      $Label " }
         Write-Host (Format-ScreenText -Text ($lead + (ConvertTo-ShownText "$line")) -Indent 12)

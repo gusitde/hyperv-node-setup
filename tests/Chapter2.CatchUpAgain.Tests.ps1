@@ -54,7 +54,7 @@ Describe 'The catch-up: list when nothing was taken over, and a second catch-up'
     }
 
     # Given a page of an earlier run that another program holds open; When C runs; Then the lines of the room and the list are shown on the
-    # console all the same: the list always comes (S-CATCH-9).
+    # console all the same: the list always comes (S-CATCH-9). The task then ends with gaps, also when nothing else is left.
     It 'S-CATCH-67: a page that cannot be written does not take the list with it' {
         $path = Join-Path (Get-HVFolder) 'HyperV-Node.catchup.html'
         $held = [System.IO.File]::Open($path, 'Create', 'ReadWrite', 'None')
@@ -62,6 +62,10 @@ Describe 'The catch-up: list when nothing was taken over, and a second catch-up'
         $said = "$(Get-HVCatchUpConsole) $(Get-HVCatchUpText)"
         $end = $said.Substring([Math]::Max(0, $said.Length - 300))
         [bool]($said -match 'K-4' -and $said -match 'What comes next') | Should -BeTrue -Because "code $code; the last words: $end"
+        Mock Write-CatchUpPage { throw 'the file is in use' }
+        $step = @{ Data = @{ Gaps = $false } }
+        Show-CatchUpPage -Step $step -Page @{}
+        $step.Data.Gaps | Should -BeTrue -Because 'a page of an earlier run stands there and looks like the one of today'
     }
 
     # Given AZL-REAL with two servers, taken over and noted as formed, no old cluster, and no record of step 11; When C is chosen again and
@@ -98,6 +102,7 @@ Describe 'The catch-up: list when nothing was taken over, and a second catch-up'
         @{ File = 'HyperV-Node.drain.json'; Row = 'Server taken out of it'; Said = 'none is noted' }
         @{ File = 'HyperV-Node.moves.json'; Row = 'VMs that step 5 moved'; Said = '0' }
         @{ File = 'HyperV-Node.cluster-moves.json'; Row = 'VMs that step 16 moved'; Said = '0' }
+        @{ File = 'HyperV-Node.phases.json'; Row = 'Steps that are done'; Said = 'none' }
     ) {
         [System.IO.File]::WriteAllText((Join-Path (Get-HVFolder) $File), '{ "_computer": "HV-NODE-01", "cu')
         $own = Get-CatchUpOwn -Cfg (New-HVCfg -Extra @{ ClusterName = 'AZL-OLD' })

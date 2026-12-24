@@ -139,7 +139,7 @@ Describe 'The catch-up with a cluster that was built without this wizard' {
         Get-HVCatchUpText | Should -Match 'After a yes the first page says of step 13, 14, 15: done without this wizard\.'
         $lines = @(Get-FirstPageEntries -State (Read-PhaseState))
         $lines[11].Text | Should -Match '^Step 12 - Hand over the paused node +done \(step ended '
-        foreach ($n in 13..15) { $lines[$n - 1].Text | Should -Match "^Step $n - .* done without this wizard \(seen \d{4}-\d\d-\d\d \d\d:\d\d" }
+        foreach ($n in 13..15) { $lines[$n - 1].Text | Should -Match "^Step $n - .* done without this wizard \(seen \d{4}-\d\d-\d\d\)$" }
         @($lines[11..14] | ForEach-Object { $_.Mark }) | Should -Be @('done', 'done', 'done', 'done')
     }
 
