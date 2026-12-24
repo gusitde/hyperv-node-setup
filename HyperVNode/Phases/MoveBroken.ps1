@@ -94,7 +94,8 @@ function Get-MoveBrokenLine {
     $there = @($Now.Files | Where-Object { $_.State -eq 'there' })
     $files = "no file of the copy is left in $($m.folder)"
     if ($there.Count -gt 0) {
-        $files = "files of the copy in $($m.folder): $(@($there | ForEach-Object { "$($_.Path) ($(Format-MoveFileSize $_.Bytes))" }) -join ', ')"
+        $names = @($there | ForEach-Object { "$($_.Path) ($(Format-MoveFileSize $_.Bytes))" }) -join ', '
+        $files = "files of the copy in $($m.folder) (a size does not say that a file is whole): $names"
     }
     return "${head}. Read now: $src; $dst; $files."
 }

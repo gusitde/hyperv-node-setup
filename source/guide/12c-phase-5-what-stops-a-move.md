@@ -173,7 +173,7 @@ The first line follows how far the copy got: the VM was still being shut down, o
 **At the next start.** The first page reads the record each time it is shown. From the first start after the break, its line for step 5 reads "broken off: the move by copy of <VM> (began <time>) did not end", and above the list one WARN line for each broken copy says what the servers show now:
 
 ```
-WARN  The move by copy of <VM> to <destination>, begun <time>, was broken off. Read now: it is registered on <source>, Off (it was Running before the move); no VM of its id is on <destination>; files of the copy in <folder>: <folder>\Virtual Hard Disks\<file> (<size>), ...
+WARN  The move by copy of <VM> to <destination>, begun <time>, was broken off. Read now: it is registered on <source>, Off (it was Running before the move); no VM of its id is on <destination>; files of the copy in <folder> (a size does not say that a file is whole): <folder>\Virtual Hard Disks\<file> (<size>), ...
 INFO  Step 5 offers the repairs of a broken copy.
 ```
 
