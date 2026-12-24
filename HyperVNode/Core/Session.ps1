@@ -34,6 +34,18 @@ function Test-StartedNonInteractive {
     catch { return $false }
 }
 
+# True in a session with a desktop of its own, in the words of .NET. It is false below every service: in a scheduled task
+# without a signed-in user, and in each session of Windows' SSH server, also when a person sits at the other end.
+function Test-DesktopSession { return [bool][Environment]::UserInteractive }
+
+# True when the answers do not come from a keyboard but from a file or another program.
+function Test-InputRedirected { return [bool][Console]::IsInputRedirected }
+
+# True in a window that came over SSH, as on a server without a desktop that is set up from another computer. The SSH
+# server names the terminal of a session in SSH_TTY, and only when there is one: a command that ssh runs without a
+# terminal has none. Nobody sits at that one, as at a scheduled task.
+function Test-SshWindow { return ([bool]"$env:SSH_TTY" -and -not (Test-InputRedirected)) }
+
 # The edition of PowerShell that runs the wizard: Desktop is Windows PowerShell 5.1, Core is PowerShell 7.
 function Get-PowerShellEdition {
     return "$($PSVersionTable.PSEdition)"

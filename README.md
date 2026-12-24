@@ -166,9 +166,13 @@ own, asked first:
 - It never sets delegation to or from a domain controller or a protected account.
 - It never changes a server, Active Directory or the cluster in a session that cannot ask: steps 1
   and 2 show their dry run only, step 3 leaves out the transfer test, and step 5 reads and reports.
-- Step 5 never deletes a file: a folder that a move leaves behind is named, and you remove it. It
-  promises no recovery: no text of the wizard says that a VM can be turned back into what it was.
-- It does not join the domain and does not install the operating system inside the test VM.
+- It never deletes a file of a VM without your yes for it. Steps 5 and 16 ask for a typed yes before they
+  delete the old disk files of a VM that moved by copy, and only after the copy was compared and is
+  registered at the other side. Enter keeps the old files. A folder that a move leaves behind is named,
+  and you remove it. No step promises a recovery: no text of the wizard says that a VM can be turned back
+  into what it was.
+- Step 1 does not join this server to a domain. It installs no operating system in a VM but its own test
+  VM (task 1.9, which you can leave out).
 
 The wizard has no undo command. The guide chapter "Undo, per step" says how to take each step back
 by hand: step 5 first, then step 2, then step 1 from the last task to the first.
@@ -429,6 +433,8 @@ show as DONE, and it goes on with task 1.5.
 For a scheduled task there are two switches: `-Step 3` or `-Step 4` run one step without the
 first page (unattended they only read: the transfer test is left out), and `-CheckReady` prints the
 readiness list. Start PowerShell with `-NonInteractive` for such a run: the wizard then never asks.
+A window that came over SSH with a terminal (`ssh -t`) is no such run: a person sits at it, and the
+wizard asks there as it does at the console. It opens no windows there: you mark with the keys.
 
 ```powershell
 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Program Files\HyperV-Node-Setup\Setup-HyperVNode.ps1" -Step 3

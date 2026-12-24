@@ -21,6 +21,10 @@ They have no dry run and ask nothing, except the transfer test of step 3, so the
 
 At a console, `-Step 3` asks "Measure the transfer rate?" in task 3.4, as it does from the first page.
 
+### A window over SSH
+
+A window that you open over SSH from another computer can ask: `ssh -t <account>@<server>`, then `powershell`, then the wizard as at the console. This is the way to a server without a desktop (Server Core). No window opens there: ports, disks and VMs are marked with the keys of their lines, a path is typed, and a page is only named. Sign in with a password. After a sign-in with a key, Windows does not let the account sign in to other servers from there, so the wizard cannot read the cluster. A command that ssh runs without a terminal (`ssh <server> <command>`) cannot ask, as a scheduled task cannot.
+
 ### Steps 1 and 2
 
 In a session that cannot ask (a scheduled task, for example), they show their dry run only and change nothing. The wizard says: "DRY RUN: nothing was changed. This session cannot ask: to make the changes, start Setup-HyperVNode.ps1 at the console of the server and choose step 1." Changes are made at the console, where each one is asked. The exit code of step 1 is 0, or 1 when something stops the step (a FAIL line, or a missing setting). Step 2 needs the cluster name in the settings, because it cannot ask for it. Without a name it says "No cluster is named: there is nothing to link. Give ClusterName in the settings file or on the command line, or start the wizard at the console to be asked." and ends with exit code 1.

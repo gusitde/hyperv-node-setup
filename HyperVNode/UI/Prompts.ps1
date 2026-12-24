@@ -1,7 +1,8 @@
 # How the wizard asks: explanations, yes or no, a numbered list. The habits are the same everywhere:
 # numbered lists, the default in [ ], a typed yes for anything that erases.
 
-# True when somebody can answer: an interactive session in which the questions are still answered.
+# True when somebody can answer: a session with a desktop, or a window that came over SSH (Test-SshWindow), in which the
+# questions are still answered.
 # After 40 empty answers in a row, or when a question cannot be shown at all, nobody is there. And
 # nobody is asked when PowerShell was started with -NonInteractive in a console window: that is how
 # a scheduled task says that no person sits at it, also when it runs in the session of a signed-in
@@ -9,7 +10,8 @@
 $script:EmptyAnswers = 0
 $script:TypedAnswers = 0
 function Test-CanAsk {
-    if (-not [Environment]::UserInteractive -or $script:EmptyAnswers -ge 40) { return $false }
+    if ($script:EmptyAnswers -ge 40) { return $false }
+    if (-not (Test-DesktopSession) -and -not (Test-SshWindow)) { return $false }
     return (-not (Test-StartedNonInteractive))
 }
 
@@ -52,7 +54,7 @@ function Read-Answer {
 # typed meanwhile would be taken by the next prompt at once.
 function Clear-PendingInput {
     try {
-        if (-not [Console]::IsInputRedirected) { $Host.UI.RawUI.FlushInputBuffer() }
+        if (-not (Test-InputRedirected)) { $Host.UI.RawUI.FlushInputBuffer() }
     }
     catch { $null = $_ }
 }

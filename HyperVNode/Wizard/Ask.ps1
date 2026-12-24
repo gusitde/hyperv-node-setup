@@ -1,7 +1,8 @@
 # The pieces the questions use: dialogs, one question, what is already given.
 
-# True when a window can be shown: a desktop (not Server Core), not a remote session, an STA thread.
+# True when a window can be shown: a desktop (not Server Core, not over SSH), not a remote session, an STA thread.
 function Test-DesktopDialog {
+    if (-not (Test-DesktopSession)) { return $false }
     if (-not $env:windir) { return $false }
     if (-not (Test-Path -LiteralPath (Join-Path $env:windir 'explorer.exe'))) { return $false }
     if ($Host.Name -eq 'ServerRemoteHost' -or (Get-Variable -Name PSSenderInfo -ErrorAction SilentlyContinue)) { return $false }

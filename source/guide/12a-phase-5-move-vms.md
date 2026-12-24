@@ -15,7 +15,7 @@ Step 5 has no dry run. Its page shows what it found, and every flow asks before 
 
 - It changes nothing else on the cluster than what a move itself does (a VM and its files arrive on a node, or leave it) and the cluster role of that VM, after your yes for that VM. It never changes a setting of a node, a volume, a switch or the cluster.
 - It never moves or stops a VM of Azure Local itself (the Arc resource bridge, AKS, the load balancer). Such a VM is shown and never marked.
-- It never deletes a file. A folder that a move leaves behind is named, and you remove it.
+- It never deletes a file of a VM without your yes for it. Only a move by copy leaves old disk files that step 5 can delete: it asks for a typed yes, and deletes them only after the copy was compared and is registered at the other side. Enter keeps them, and choice 4 of the page of step 5 removes them later, again after a typed yes. A folder that a move leaves behind is named, and you remove it.
 - It never changes anything in a session that cannot ask.
 - It never uses a remote session. The cluster commands run on this server with `-Cluster <the cluster's name>`, and the moves are started here.
 - It never talks to a node that is not usable (see "The page of step 5").

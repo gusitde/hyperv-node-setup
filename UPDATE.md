@@ -239,6 +239,8 @@ it names the VM and the commands that put it right. Do not start that VM by hand
 - **Step 5 asks which cluster you mean** when a new cluster is noted and the settings still name the old one.
 - **Step 2 can be answered with no** between Windows Server and Azure Local: VMs move by copy there. The first page then
   shows the step as not needed, and counts it apart from the steps that ran.
+- **The wizard asks its questions in a window over SSH too** (`ssh -t`, signed in with a password): for a server without a
+  desktop. You mark with the keys there, and the pages are only named.
 - **Step 17 reads and lists** (17.1, 17.2, 17.3 and 17.9). Nothing is taken down: the other five tasks are a dry run.
 - **Step 18 compares a server with the cluster that it is to join.** It does not join it in this version.
 
