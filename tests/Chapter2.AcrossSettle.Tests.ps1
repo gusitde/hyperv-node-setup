@@ -146,7 +146,8 @@ Describe 'Step 16: when a move that was cut off is settled' {
             $text = Get-AcrossText
             $named = ($case.There -and $case.Disks.Count -gt 0)
             $text | Should -Match "WARN $script:Began It is on AZN-01 now, and nothing (else )?of that move is left: its entry in the record is closed\."
-            ($text -match "Its old disk files are still on AZL-N1: $([regex]::Escape($script:Disk))\. Delete them once") | Should -Be $named
+            $free = "Its old disk files are still on AZL-N1: $([regex]::Escape($script:Disk))\. No VM of AZL-OLD uses them\. Delete them once"
+            ($text -match $free) | Should -Be $named
             ($text -match "Its old disk files may still lie in $([regex]::Escape($script:Folder)) on AZL-N1") | Should -Be ($case.Disks.Count -eq 0)
             @(@(Get-HVAcrossRecord)[0].kept).Count | Should -Be ([int]$named)
             $end = 'cut off; nothing of it is left: it is on AZN-01; to be set again on its role by hand: '

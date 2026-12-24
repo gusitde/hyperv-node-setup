@@ -6,6 +6,7 @@
 #   Cfg, Chosen       the settings of the move engine, and the switches chosen for this run
 #   Plan, Role        the plan of the move and the cluster role of the VM, both read by task V.1
 #   Reasons, Unasked  what task V.1 found against the move (the VM is then not moved), and the nodes that it could not ask
+#   PlannedHere       task V.1 found a planned VM of its id on the node that takes it: task V.3 asks for it
 #   Entry             the entry of the record, written before the first change
 #   RoleRemoved, Started, Moved, CareOn          what was done so far
 #   NotSet                                       what its new cluster role lacks of what the old one carried
@@ -13,6 +14,7 @@
 #   BeatBefore, FromFolder                       its heartbeat and its folder before the move, as task V.1 read them
 #   Verified, KeptLeft, Folders                  task V.5 saw it as it should be; the old disk files still there ($null
 #                                                until a task read them); the folders that task V.7 deleted
+#   OldDark                                      what the question of task V.7 named as not known about these files
 #   Shut                                         the run's answer to the shut-down of running VMs (Confirm-AcrossRows)
 #   IpsBefore, Answer, NetLost                   its addresses before the move, the one that answered a ping then, and
 #                                                what task V.5 found wrong with its network, or '' (Across/VmNet.ps1)
@@ -26,7 +28,7 @@ function New-AcrossVmCtx {
         Chosen = $Run.Chosen; Plan = $null; Role = $null; Reasons = @(); Unasked = @(); Entry = $null; RoleRemoved = $false; Started = $false; Seconds = 0
         StateBefore = "$($Row.state)"; Name = "$($Row.name)"; Id = "$($Row.id)"; Moved = $false; CareOn = $false; Where = $null
         BeatBefore = ''; FromFolder = ''; Verified = $false; KeptLeft = $null; Folders = @(); Shut = ($Run.Shut -ne $false); NotSet = @()
-        IpsBefore = @(); Answer = ''; NetLost = ''; Cut = $null; RoleLost = $false; Runs = $false }
+        IpsBefore = @(); Answer = ''; NetLost = ''; Cut = $null; RoleLost = $false; Runs = $false; PlannedHere = $false; OldDark = @() }
 }
 
 # Why a task after V.1 is left out, or '': task V.1 did not read the VM, or it found what stops the move.

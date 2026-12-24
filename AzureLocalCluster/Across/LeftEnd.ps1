@@ -27,7 +27,7 @@ function Get-AcrossLeftOld {
     }
 }
 
-# These files as a sentence, or '' when none is left. An entry of an earlier version does not name them.
+# These files as a sentence, with what may be done with them, or '' when none is left. An entry of an earlier version does not name them.
 function Get-AcrossOldSaid {
     param($Now)
     $entry = $Now.Entry
@@ -38,9 +38,22 @@ function Get-AcrossOldSaid {
     }
     $old = @($Now.Old | Where-Object { $_ })
     if ($old.Count -eq 0) { return '' }
-    $are = 'are still'
-    if (@($old | Where-Object { $_.State -eq 'unread' }).Count -gt 0) { $are = 'could not be looked at, and may still be' }
-    return "Its old disk files $are on $($entry.fromNode): $(@($old | ForEach-Object { $_.Path }) -join '; '). Delete them $see."
+    $paths = @($old | ForEach-Object { $_.Path }) -join '; '
+    if (@($old | Where-Object { $_.State -eq 'unread' }).Count -gt 0) {
+        return "Its old disk files could not be looked at, and may still be on $($entry.fromNode): $paths. Look there $see."
+    }
+    return "Its old disk files are still on $($entry.fromNode): $paths. $(Get-AcrossOldUseSaid -Now $Now)"
+}
+
+# What may be done with old disk files that are still there, as a sentence. A person deletes them by hand after reading it: so it is
+# said only when no VM of that cluster uses one of them (as its disk, or as a disk that its own stands on), and when that is known.
+function Get-AcrossOldUseSaid {
+    param($Now)
+    $use = $Now.OldUse
+    if (@($use.Vms | Where-Object { $_ }).Count -gt 0) { return "$(Get-AcrossUserText -Vms $use.Vms) still uses one of them: delete none of them." }
+    $dark = @(@($use.Dark) + @($use.Held) | Where-Object { $_ })
+    if ($dark.Count -gt 0) { return "Whether a VM still uses them is not known: $($dark -join '; '). Delete none of them before you know." }
+    return "No VM of $($Now.Entry.fromCluster) uses them. Delete them once you have seen the VM work."
 }
 
 # What the cluster role that the VM has now lacks of what its old one carried, or all that the old one carried when the new

@@ -24,14 +24,13 @@ function Get-AcrossLeftNode {
 
 # The folder that the copy of an entry was to fill, as it is now: @{ Of; Say } ($Now as Read-AcrossLeftOne builds it; $Cluster: the
 # one that was to take the VM; $To: its node, when its files can be looked at). Of: none (nothing is in it), own, other or
-# unknown (Get-AcrossFolderOwner), kept (old disk files that a later move left there on purpose), copy (the part of the copy: no
-# VM of that cluster has anything there), or unread.
+# unknown (Get-AcrossFolderOwner), copy, kept or foreign (no VM of that cluster has anything there: Get-AcrossLeftSorted), or unread.
 function Get-AcrossLeftFolder {
     param($Now, $Cluster, $To)
     $folder = "$($Now.Entry.toFolder)".TrimEnd('\')
     $id = "$($Now.Entry.id)"
     $look = @{ State = 'unread'; Files = @() }
-    if ($To) { $look = Get-NodeFolderFiles -Fqdn "$($To.Fqdn)" -Path $folder -Max 200 }
+    if ($To) { $look = Get-NodeFolderFiles -Fqdn "$($To.Fqdn)" -Path $folder -Max $script:AcrossFolderMax }
     if (@('none', 'empty') -contains "$($look.State)") { return @{ Of = 'none'; Say = '' } }
     $in = @($Cluster.Nodes | Where-Object { @($Now.Where.Nodes) -contains "$($_.Name)" }).Count -gt 0
     if ("$($look.State)" -ne 'files' -and -not $in) { return @{ Of = 'unread'; Say = '' } }
@@ -39,10 +38,35 @@ function Get-AcrossLeftFolder {
     if ($owner.Of -eq 'own') { return $owner }
     if ("$($look.State)" -ne 'files') { return @{ Of = 'unread'; Say = '' } }
     if ($owner.Of -ne 'nobody') { return $owner }
-    $kept = @(Get-AcrossKeptNames -Cluster $Cluster -Id $id -Folder $folder -After "$($Now.Entry.startedAt)")
-    $files = @($look.Files | Where-Object { $_ })
-    if ($files.Count -gt 0 -and @($files | Where-Object { $kept -notcontains "$_" }).Count -eq 0) { return @{ Of = 'kept'; Say = '' } }
-    return @{ Of = 'copy'; Say = '' }
+    return (Get-AcrossLeftSorted -Now $Now -Cluster $Cluster -Files @($look.Files))
+}
+
+# The files in that folder, which no VM uses, as Of and Say of it: copy (a part of the copy is there; Say names what else is), kept
+# (old disk files that a later move left there on purpose), foreign (none of them is of the copy: Say names them), or unknown (what
+# the copy brings is not known, or the files have no names). The check of the VM sorts them alike (Get-AcrossFolderHint).
+function Get-AcrossLeftSorted {
+    param($Now, $Cluster, [string[]]$Files)
+    $entry = $Now.Entry
+    $disks = @(Get-AcrossLeftDisks -Now $Now)
+    $kept = @(Get-AcrossKeptNames -Cluster $Cluster -Id "$($entry.id)" -Folder "$($entry.toFolder)".TrimEnd('\') -After "$($entry.startedAt)")
+    $sort = Split-AcrossFolder -Files $Files -Kept $kept -Disks $disks -Id "$($entry.id)"
+    if ($sort.Copy.Count -gt 0) { return @{ Of = 'copy'; Say = (Get-FirewallFew -Items (@($sort.Other) + @($sort.Kept))) } }
+    if ($sort.Kept.Count -gt 0) { return @{ Of = 'kept'; Say = (Get-FirewallFew -Items $sort.Other) } }
+    if ($sort.Other.Count -eq 0) { return @{ Of = 'unknown'; Say = 'their names could not be read' } }
+    $names = Get-FirewallFew -Items $sort.Other
+    if ($disks.Count -eq 0) { return @{ Of = 'unknown'; Say = "how the disks of the VM are named is not known: $names" } }
+    return @{ Of = 'foreign'; Say = $names }
+}
+
+# The names of the disk files that the copy of an entry brings to its folder: from the entry, or, for an entry of version 2.7.0, which
+# does not hold them, from the VM itself where it is now. None when nobody can say.
+function Get-AcrossLeftDisks {
+    param($Now)
+    $paths = @($Now.Entry.disks | Where-Object { $_ })
+    if ($paths.Count -eq 0 -and $Now.Vm) {
+        try { $paths = @(Get-MoveDiskFiles -Vm $Now.Vm -Fqdn "$($Now.Node.Fqdn)" | ForEach-Object { "$($_.Path)" }) } catch { $paths = @() }
+    }
+    foreach ($path in $paths) { ("$path" -split '\\')[-1] }
 }
 
 # The VM of an entry on the one computer where it was found ('' = this server), or $null. One that does not answer any more a
@@ -82,7 +106,7 @@ function Read-AcrossLeftOne {
     param($Scan, $Open)
     $entry = $Open.Entry
     $now = @{ Entry = $entry; Later = [bool]$Open.Later; Closed = $false; At = 'other'; Known = $false; Clear = $false; Where = $null; Node = $null
-        Vm = $null; Files = @{ Of = 'none'; Say = '' }; Old = @(); Set = '' }
+        Vm = $null; Files = @{ Of = 'none'; Say = '' }; Old = @(); OldUse = $null; Set = '' }
     $side = @{ "$($Scan.From.Name)" = $Scan.From; "$($Scan.To.Name)" = $Scan.To }
     $from = $side["$($entry.fromCluster)"]
     $to = $side["$($entry.toCluster)"]
@@ -93,6 +117,8 @@ function Read-AcrossLeftOne {
     $nodes = @(@($from.Nodes) + @($to.Nodes) | Where-Object { $_ })
     $now.Files = Get-AcrossLeftFolder -Now $now -Cluster $to -To (Get-AcrossLeftNode -Now $now -Nodes $nodes -Name "$($entry.toNode)")
     $now.Old = @(Get-AcrossLeftOld -Now $now -From (Get-AcrossLeftNode -Now $now -Nodes $nodes -Name "$($entry.fromNode)"))
+    $there = @($now.Old | Where-Object { $_ -and $_.State -eq 'there' } | ForEach-Object { "$($_.Path)" })
+    if ($there.Count -gt 0) { $now.OldUse = Read-AcrossUsers -Cluster $from -Where $now.Where -Places $there }
     $now.Set = Get-AcrossLeftNotSet -Scan $Scan -Now $now
     return $now
 }

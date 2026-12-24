@@ -5,22 +5,35 @@
 # on the cluster: every node could be asked). Each VM is asked on its own with the typed word yes,
 # and only the files that the record names are removed.
 
-# Every disk file that a VM of one side uses now (its disks and the disks they stand on), in lower
-# case: the VMs of this server, or those of every usable node ($OnCluster; a file on a cluster volume
-# is reached from every node). An error of the read goes to the caller.
+# Every disk file that a VM of one side uses now (its disks, those of its checkpoints, and the disks
+# they stand on), in lower case: the VMs of this server, or those of every usable node ($OnCluster; a
+# file on a cluster volume is reached from every node). An error of the read goes to the caller, and
+# so does a role of the cluster whose VM none of its nodes shows: nobody sees which files it uses.
 function Get-MoveKeptUsed {
     param($Run, [bool]$OnCluster)
     $computers = @('')
     if ($OnCluster) { $computers = @($Run.Nodes | Where-Object { $_ } | ForEach-Object { "$($_.Fqdn)" }) }
     $used = @()
+    $ids = @()
     foreach ($fqdn in $computers) {
         $remote = @{}
         if ($fqdn) { $remote['ComputerName'] = $fqdn }
         foreach ($vm in @(Get-VM @remote -ErrorAction Stop)) {
-            $used += @(Get-MoveDiskFiles -Vm $vm -Fqdn $fqdn | ForEach-Object { "$($_.Path)"; @($_.Parents) })
+            $ids += "$($vm.VMId)"
+            $used += @(Get-MoveUsedFiles -Vm $vm -Fqdn $fqdn | ForEach-Object { "$($_.Path)"; @($_.Parents) })
         }
     }
+    if ($OnCluster) { Assert-MoveNoneHidden -Run $Run -Seen $ids }
     return @($used | Where-Object { $_ } | ForEach-Object { "$_".ToLowerInvariant() })
+}
+
+# Throws when the cluster has a role whose VM none of its nodes shows ($Seen: the ids of the VMs that they showed).
+function Assert-MoveNoneHidden {
+    param($Run, [string[]]$Seen)
+    $roles = @(Get-ClusterHiddenVMs -Cluster "$($Run.ClusterAddress)" -Seen $Seen | ForEach-Object { "'$($_.Role)'" })
+    if ($roles.Count -eq 0) { return }
+    throw ("$($Run.Cluster) has $($roles.Count) role(s) whose VM none of its nodes shows: $($roles -join ', '). A role that is stopped hides its VM: " +
+        'start it, or look at its disks yourself')
 }
 
 # The disk files that the VMs of one side use now: @{ Paths; Why }, Why says that they could not be read. The read

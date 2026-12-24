@@ -96,17 +96,30 @@ function Close-AcrossMoved {
 
 # The VM is on the node it was on, and nowhere else: it was not moved. A task that failed makes it a failure; a
 # role that was removed is put back, or said. What an earlier run did to the VM is said too, and fails no other VM.
+# $Open: why its entry in the record stays open (Get-AcrossOpenEnd), or ''.
 function Close-AcrossStayed {
-    param($Run, $Ctx, [string]$Word)
+    param($Run, $Ctx, [string]$Word, [string]$Open = '')
     $text = 'not moved'
     if ($Word) { $text = "not moved: $Word" }
     $kind = 'no'
     if ($Word -like 'task * failed*') { $kind = 'failed' }
     $care = Restore-AcrossCare -Ctx $Ctx
     if ($care -like '*WITHOUT*' -and $Ctx.RoleRemoved) { $kind = 'failed' }
-    $text += $care + (Get-AcrossOffEnd -Ctx $Ctx) + (Get-MoveOthersText -Others $Ctx.Where.Unasked)
-    if ($Ctx.Entry) { $null = Close-AcrossEntry -Entry $Ctx.Entry -Result $text }
+    $text += $care + (Get-AcrossOffEnd -Ctx $Ctx) + (Get-MoveOthersText -Others $Ctx.Where.Unasked) + $Open
+    if ($Ctx.Entry -and -not $Open) { $null = Close-AcrossEntry -Entry $Ctx.Entry -Result $text }
     Add-AcrossResult -Run $Run -Name $Ctx.Name -On "$($Ctx.Node.Name)" -Kind $kind -Text $text -Why @($Ctx.Reasons)
+}
+
+# Why the end of a move is not known although the VM was found on one node, as the end of its line, or '': task V.3 had begun, no
+# read showed the VM moved, and one of the two nodes of that move was not asked now: it went down in the middle of it, say. The VM
+# may be registered on that node too. Its entry stays open then: the next scan asks both nodes before the VM is offered again.
+function Get-AcrossOpenEnd {
+    param($Ctx, $Where)
+    if (-not $Ctx.Started -or $Ctx.Moved) { return '' }
+    $ends = @("$($Ctx.Node.Name)", "$($Ctx.Scan.Node.Name)")
+    $mute = @($Where.Unasked | Where-Object { $_ -and $ends -contains "$($_.Name)" } | ForEach-Object { "$($_.Name)" })
+    if ($mute.Count -eq 0) { return '' }
+    return "; its entry in the record stays open: the next scan of this step asks $($mute -join ' and ') whether it is there too"
 }
 
 # After the tasks of one VM: its place decides. On the node that took it alone: moved. On the node it was on alone:
@@ -119,9 +132,11 @@ function Complete-AcrossVm {
     $Ctx.Where = $where
     $places = @(Get-MovePlaces -Where $where)
     $clear = ($places.Count -eq 1 -and @($where.Unread).Count -eq 0)
-    if ($clear -and "$($places[0])" -eq "$($Ctx.Scan.Node.Name)") { Close-AcrossMoved -Run $Run -Ctx $Ctx -Word $word; return }
-    if ($clear -and "$($places[0])" -eq "$($Ctx.Node.Name)") { Close-AcrossStayed -Run $Run -Ctx $Ctx -Word $word; return }
-    $said = "$($Ctx.Name) is $(Get-MoveWhereText -Where $where)$(Get-AcrossMuteEnd -Where $where)"
+    $open = Get-AcrossOpenEnd -Ctx $Ctx -Where $where
+    if ($clear -and -not $open -and "$($places[0])" -eq "$($Ctx.Scan.Node.Name)") { Close-AcrossMoved -Run $Run -Ctx $Ctx -Word $word; return }
+    if ($clear -and "$($places[0])" -eq "$($Ctx.Node.Name)") { Close-AcrossStayed -Run $Run -Ctx $Ctx -Word $word -Open $open; return }
+    if ($Ctx.Entry -and -not $open) { $open = '; its entry in the record stays open' }
+    $said = "$($Ctx.Name) is $(Get-MoveWhereText -Where $where)$(Get-AcrossMuteEnd -Where $where)$open"
     Write-Line 'WARN' "$said. Look for it before anything else is done with it."
     $kind = 'no'
     if ($Ctx.RoleRemoved -or $Ctx.Started -or $places.Count -gt 1) { $kind = 'failed' }
