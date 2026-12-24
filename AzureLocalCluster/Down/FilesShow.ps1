@@ -89,7 +89,7 @@ function Show-DownFileRest {
     param($One)
     $listed = @($One.Seen.List | Where-Object { $_ -and -not $_.Own }).Count
     if ([long]$One.Seen.Files -le $listed) { return }
-    $said = "$($One.Name): $listed of $(Format-Number $One.Seen.Files) files are listed above, the biggest and the newest. All of them, by folder:"
+    $said = "$($One.Name): $listed of $(Format-Number $One.Seen.Files) files are listed above, the biggest and the newest. All that were read, by folder:"
     Write-ChapterTwoWrapped -Status 'INFO' -Text $said
     Write-Table @($One.Seen.Folders | Where-Object { $_ } | ForEach-Object { Get-DownFileFolderRow -Folder $_ -Prefix $One.Place.Prefix })
     $more = $One.Seen.More
@@ -100,13 +100,16 @@ function Show-DownFileRest {
 function Show-DownFileStrangeWords {
     param($Found)
     foreach ($one in @($Found.Places | Where-Object { $_.Place.Kind -eq 'disk' -and -not $_.Place.System })) {
-        $holds = 'It was not read'
-        if ($one.Seen) { $holds = "It holds $(Get-DownFileCount -Files $one.Seen.Files -Bytes $one.Seen.Bytes), read on $($one.Through)" }
+        $holds = 'It was not read'; $least = ''
+        if ($one.Hole) { $least = 'at least ' }
+        $sums = Get-DownFilePlaceSums -One $one
+        $count = Get-DownFileCount -Files ($sums.Files + $sums.Kept) -Bytes ($sums.Bytes + $sums.KeptBytes)
+        if ($one.Seen) { $holds = "It holds $least$count, read on $($one.Through)" }
         $said = "$($one.Place.Name) is a cluster disk and no shared volume: a list of the shared volumes does not show it. $holds."
         Write-ChapterTwoWrapped -Status 'WARN' -Text $said
     }
     foreach ($file in @($Found.Places | ForEach-Object { $_.Late } | Where-Object { $_ })) {
-        $said = "$($file.Path) was left behind by the move of $($file.Vm) ($($file.At)), but was written after it: something used it since."
+        $said = "$($file.Path) was left behind by the move of $($file.Vm) ($($file.At)), but was written to since: something may have used it."
         Write-ChapterTwoWrapped -Status 'WARN' -Text $said
     }
 }
@@ -127,7 +130,8 @@ function Show-DownFileKept {
     $kept = @($Found.Places | ForEach-Object { $_.Kept } | Where-Object { $_ } | Sort-Object { $_.Bytes } -Descending)
     Write-Section -Title 'OLD FILES THAT MOVES KEPT'
     if ($kept.Count -eq 0) { Write-Line 'INFO' 'In what was read there is no such file.'; return }
-    $said = 'A move left each of them behind: the disk of a VM as it was when the VM was moved. Nothing wrote to it later.'
+    $said = 'A move left each of them behind: the disk of a VM as it was when the VM was moved. By their dates nothing wrote to them later than ' +
+        "$script:DownFileMoveMinutes minutes after that."
     Write-ChapterTwoWrapped -Status 'INFO' -Text $said
     Write-Table @($kept | Select-Object -First $script:DownFileKeptRows | ForEach-Object {
             [pscustomobject]@{ Size = (Format-MoveFileSize -Bytes $_.Bytes); VM = $_.Vm; Moved = "$($_.At)"; File = $_.Path }
@@ -146,16 +150,25 @@ function Get-DownFileVolumeRow {
         $row['Kept by moves'] = Get-DownFileCount -Files $sums.Kept -Bytes $sums.KeptBytes
         $row['Windows and programs'] = Get-DownFileCount -Files $sums.Own -Bytes $sums.OwnBytes
         if (-not $One.Hole) { $row.Read = 'to its end' }
+        if (-not $One.Hole -and [int]$One.Seen.ShutCount -gt 0) { $row.Read = "but for $($One.Seen.ShutCount) closed folder(s) of Windows" }
     }
     return [pscustomobject]$row
 }
 
-# Every volume with its sums.
+# Every volume with its sums, and which folders count as those of Windows and of programs: what somebody keeps there is in a sum, and in no list.
 function Show-DownFileVolumes {
     param($Found)
     if (@($Found.Places).Count -eq 0) { return }
     Write-Section -Title 'EVERY VOLUME'
     Write-Table @($Found.Places | ForEach-Object { Get-DownFileVolumeRow -One $_ })
+    $read = @($Found.Places | Where-Object { $_.Seen -and -not $_.Place.System })
+    $names = @($read | Where-Object { -not $_.Place.Whole } | ForEach-Object { $_.Seen.Own.Names })
+    $names += @($read | Where-Object { $_.Place.Whole } | ForEach-Object { "all of $($_.Name)" })
+    $names = @($names | Where-Object { $_ } | Sort-Object -Unique)
+    if ($names.Count -eq 0) { return }
+    $said = "Of Windows and of programs are these folders: $($names -join '; '). What somebody keeps in them is in the sums alone, but for virtual disks " +
+        'and the biggest files of more than 1 GB, which are listed.'
+    Write-ChapterTwoWrapped -Status 'INFO' -Text $said
 }
 
 # The file shares, but for those that Windows makes. One that every server names the same is one row.
@@ -213,6 +226,7 @@ function Show-DownFileGaps {
         Write-Section -Title 'WHAT WAS NOT READ'
         foreach ($one in $Found.Unread) { Write-ChapterTwoWrapped -Status 'WARN' -Text "NOT CHECKED: $("$one".TrimEnd('.'))." }
     }
+    if ($Found.Out.Count + $Found.Doubts.Count -eq 0) { return }
     Write-Section -Title 'WHAT WAS NOT LOOKED AT'
     foreach ($one in $Found.Out) { Write-ChapterTwoWrapped -Status 'INFO' -Text "$("$one".TrimEnd('.'))." }
     foreach ($one in $Found.Doubts) { Write-ChapterTwoWrapped -Status 'WARN' -Text "Mind: $("$one".TrimEnd('.'))." }

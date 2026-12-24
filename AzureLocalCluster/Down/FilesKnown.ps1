@@ -3,8 +3,9 @@
 # explained by its path alone, and only while nobody wrote to it after its move: one that was written later is in use, or was, and stands
 # among the files that nobody explains. A record that cannot be read explains nothing, and the page says so.
 
-# For how many hours after the time of its move an old file can have been written by the move itself.
-$script:DownFileMoveHours = 24
+# Until how many minutes after the time of its move an old file counts as untouched since. A record gives a time shortly before the VM was shut down
+# for its move, or a later one, and the disks of a VM are written to until it is off. A later date says that something used the file since.
+$script:DownFileMoveMinutes = 60
 
 # A time that a record, the list or a server gives, as a date in UTC; $null when the text is none. The record of step 5 writes its times with
 # the zone of this server, an older one without: those are taken as the time of this server.
@@ -34,13 +35,13 @@ function Get-DownFileOldNames {
 }
 
 # One file that a record names: Path; Server, the short name of the server on whose drive it lies, or '' for a file of a shared volume, which
-# every server of the cluster names the same; Vm; At, the time of the move as the record writes it; Until, the last time at which the move can
-# have written it, or $null when the record gives no time: then it explains nothing.
+# every server of the cluster names the same; Vm; At, the time of the move as the record writes it; Until, the last date with which the file
+# counts as untouched since, or $null when the record gives no time: then it explains nothing.
 function Get-DownFileNamed {
     param([string]$Path, [string]$Server, [string]$Vm, [string]$At)
     if ($Path -match '\A[A-Za-z]:\\ClusterStorage\\') { $Server = '' }
     $until = ConvertTo-DownFileTime -Text $At
-    if ($until) { $until = $until.AddHours($script:DownFileMoveHours) }
+    if ($until) { $until = $until.AddMinutes($script:DownFileMoveMinutes) }
     return @{ Path = $Path; Server = $Server; Vm = $Vm; At = $At; Until = $until }
 }
 
@@ -72,9 +73,7 @@ function Get-DownFileFromAcross {
     foreach ($entry in @($record.Moves | Where-Object { "$($_.fromCluster)" -eq "$((Get-DownRun -Ctx $Ctx).Name)" })) {
         $paths = @($entry.kept)
         if ("$($entry.result)" -match '\A(moved by copy|cut off once it was moved)') { $paths += @($entry.disks) }
-        $at = "$($entry.endedAt)"
-        if (-not $at) { $at = "$($entry.startedAt)" }
-        $with = @{ Server = ("$($entry.fromNode)" -split '\.')[0]; Vm = "$($entry.name)"; At = $at }
+        $with = @{ Server = ("$($entry.fromNode)" -split '\.')[0]; Vm = "$($entry.name)"; At = "$($entry.startedAt)" }
         $Out.Files += @($paths | Where-Object { $_ } | Sort-Object -Unique | ForEach-Object { Get-DownFileNamed -Path $_ @with })
     }
 }
@@ -90,18 +89,19 @@ function Get-DownFileKnown {
     return $out
 }
 
-# Those of them that lie in one place: @{ Short; File } each. Short: the path below the start of the place, as the walk names it.
+# Those of them that lie in one place: @{ Short; File } each. Short: the path below the start of the place, as the walk names it. A file on a drive
+# is that of the server which the record names, and of no other: another server can have a drive with the same letter.
 function Get-DownFileKnownIn {
     param($Place, $Known)
     foreach ($file in @($Known.Files | Where-Object { $_ })) {
         if (-not "$($file.Path)".StartsWith($Place.Prefix, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
-        if ($file.Server -and $Place.Kind -eq 'local' -and $file.Server -ne $Place.On) { continue }
+        if ($file.Server -and $file.Server -ne $Place.On) { continue }
         @{ Short = "$($file.Path)".Substring($Place.Prefix.Length); File = $file }
     }
 }
 
 # What the walk found of them, in two lists: @{ Kept; Late }. Kept: files that lie as their move left them. Late: files that a record names, but
-# that were written after their move, or whose time or whose move has no date. Each: Path, Bytes, Written, Vm, At.
+# that were written to later, or that have no date, or whose move has none. Each: Path, Bytes, Written, Vm, At.
 function Get-DownFileSorted {
     param($Place, $Mine, $Found)
     $out = @{ Kept = @(); Late = @() }

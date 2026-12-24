@@ -89,6 +89,7 @@ function Get-DownFileDiskPlaces {
     foreach ($one in @($Map.Cluster.Disks | Where-Object { $_ })) {
         if ("$($one.State)" -ne 'Online') { $Out.Unread += "the cluster disk $($one.Name): its state is '$($one.State)'"; continue }
         $owner = @($Map.Nodes | Where-Object { $_.Name -eq "$($one.Owner)" })[0]
+        if (-not $owner) { $Out.Unread += "the cluster disk $($one.Name): its owner '$($one.Owner)' was not read"; continue }
         $numbers = @($owner.Seen.Disks | Where-Object { Test-DownFileSameId -One "$($one.Disk)" -Other "$($_.Id)" } | ForEach-Object { "$($_.Number)" })
         $volumes = @($owner.Seen.Volumes | Where-Object { $_ -and $numbers -contains "$($_.Disk)" })
         if ($volumes.Count -eq 0) { $Out.Unread += "the cluster disk $($one.Name): no volume of it was found on its owner $($one.Owner)"; continue }
@@ -128,7 +129,7 @@ function Get-DownFileDrive {
     return @{ Leave = $leave; Enter = @('ClusterStorage'); Own = "\A($own)\\"; OwnFiles = "$script:DownFileOwnFiles|$script:DownFileDriveFiles"; Loose = $true }
 }
 
-# The places of the drives of one server. A volume whose file system Windows does not know is one that is locked, or of another system.
+# The places of the drives of one server. A volume whose file system Windows does not know cannot be read: it is named, and never called empty.
 function Get-DownFileLocalPlaces {
     param($Map, $Node, $Out)
     $system = "$($Node.Seen.Windows)".Substring(0, 1); $there = $false
@@ -139,7 +140,7 @@ function Get-DownFileLocalPlaces {
             At = @(@{ Name = $Node.Name; Fqdn = $Node.Fqdn }); System = "$($script:DownFileParts["$($volume.Type)"])" }
         if ($system -eq "$($volume.Letter)") { $there = $true; $with += Get-DownFileDrive -Map $Map -Node $Node }
         elseif (-not $with.System -and @('', 'Unknown', 'RAW') -contains "$($volume.FileSystem)") {
-            $Out.Unread += "$name of $($Node.Name): Windows knows no file system on it: it is locked by its encryption, or written by another system"
+            $Out.Unread += "$name of $($Node.Name): Windows knows no file system on it (locked by its encryption, never formatted, or of another system)"
             continue
         }
         $Out.Places += Get-DownFilePlace -With $with

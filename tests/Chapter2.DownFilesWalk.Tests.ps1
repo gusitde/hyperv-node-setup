@@ -33,6 +33,12 @@ BeforeAll {
         $me = "*$([System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value)"
         if ($Open) { $null = icacls "$script:Base\$Path" /remove:d $me } else { $null = icacls "$script:Base\$Path" /deny "${me}:(RD)" }
     }
+    # Takes the folders of the test away. Pester's own clean-up of its folder can follow neither a link nor a long path in Windows PowerShell: the
+    # links go first, then the rest.
+    function script:Clear-TestFolders {
+        foreach ($link in @($script:Links | Where-Object { [System.IO.Directory]::Exists($_) })) { [System.IO.Directory]::Delete($link) }
+        if ([System.IO.Directory]::Exists($script:Base)) { [System.IO.Directory]::Delete("\\?\$script:Base", $true) }
+    }
     # What the walk is asked for a folder of the test, as the product asks it for a volume.
     function script:Get-TestAsk {
         param([string]$Folder, [hashtable]$With = @{})
@@ -64,11 +70,7 @@ BeforeAll {
 AfterAll { Restore-HVEnvironment }
 
 Describe 'Step 17, task 17.2: the walk of one volume' {
-    # Pester's own clean-up of its folder can follow neither a link nor a long path in Windows PowerShell: the links go first, then the rest.
-    AfterAll {
-        foreach ($link in @($script:Links | Where-Object { [System.IO.Directory]::Exists($_) })) { [System.IO.Directory]::Delete($link) }
-        if ([System.IO.Directory]::Exists($script:Base)) { [System.IO.Directory]::Delete("\\?\$script:Base", $true) }
-    }
+    AfterAll { Clear-TestFolders }
 
     # Given a volume with 38 files that nobody explains, two that a record names, and two of Windows; When it is walked, in the full and in the
     # restricted mode of PowerShell; Then the sums hold every file once, the two that a record names are given back apart, and the list holds the
@@ -111,8 +113,8 @@ Describe 'Step 17, task 17.2: the walk of one volume' {
 
     # Given a volume with a link to another folder, a closed folder, a path of more than 260 characters, and a name that ends in a blank; When it
     # is walked; Then the link is named and not followed, a link that Windows makes for old programs is not named, the closed folder is named with
-    # the reason, and the files behind the long path and the odd name are counted; So that nothing is called read that was not, and no file is
-    # counted twice; As measured by the answer of the walk.
+    # the reason, and the files behind the long path and the odd name are counted; and a volume whose own folder is a link, as that of a shared
+    # volume is, is read; So that nothing is called read that was not, and no file is counted twice; As measured by the answer of the walk.
     It 'S-DOWN-41: a link is not followed, a closed folder is named, a long path is read (<Mode>)' -ForEach @(
         @{ Mode = 'FullLanguage' }, @{ Mode = 'ConstrainedLanguage' }) {
         $root = "odd-$Mode"
@@ -130,6 +132,8 @@ Describe 'Step 17, task 17.2: the walk of one volume' {
         "$($seen.ClosedCount) $($seen.Closed.Path)" | Should -Be '1 Secret'
         $seen.Closed.Why | Should -BeLike '*Secret*denied*'
         "$($seen.Cut) $($seen.ShutCount)" | Should -Be 'False 0'
+        $seen = Get-TestWalk -Mode $Mode -Ask (Get-TestAsk -Folder "$root\link")
+        "$($seen.Files) $($seen.List.Path)" | Should -Be '1 behind.txt'
     }
 
     # A volume that cannot be opened at all ends the walk with that error: it must never pass for an empty one.
@@ -178,6 +182,7 @@ Describe 'Step 17, task 17.2: the walk of one volume' {
 }
 
 Describe 'Step 17, task 17.2: the walk of the drive that Windows starts from' {
+    AfterAll { Clear-TestFolders }
     BeforeAll {
         # The drive of a node, in a folder of the test: what belongs to Windows and to programs, and five files that somebody put there.
         function script:Save-TestDrive {
@@ -218,15 +223,26 @@ Describe 'Step 17, task 17.2: the walk of the drive that Windows starts from' {
         Save-TestDrive -Root $root
         Lock-TestFolder "$root\System Volume Information"
         try { $seen = Get-TestWalk -Mode $Mode -Ask (Get-DriveAsk -Root $root) } finally { Lock-TestFolder "$root\System Volume Information" -Open }
-        @($seen.List | ForEach-Object { "$($_.Path)|$($_.Own)" }) | Should -Be @('Program Files\App\huge.db|True',
+        @($seen.List | ForEach-Object { "$($_.Path)|$($_.Own)" }) | Should -Be @(
             'ProgramData\Microsoft\Windows\Virtual Hard Disks\LEFT-VM.vhdx|False', 'ClusterStorage\Volume1.000\lost.vhdx|False',
-            'Users\worker\Documents\plan.docx|False', 'Tools\setup.exe|False', 'Work\today.txt|False')
+            'Users\worker\Documents\plan.docx|False', 'Tools\setup.exe|False', 'Work\today.txt|False', 'Program Files\App\huge.db|True')
         "$($seen.Files) $($seen.Bytes)" | Should -Be '5 3365'
         "$($seen.Own.Files) $($seen.Own.Bytes) $($seen.Own.Names -join ', ')" | Should -Be ('5 7540 Program Files, ProgramData, System Volume Information, ' +
             'Users\worker\AppData')
         @($seen.Folders | ForEach-Object { $_.Name }) | Should -Be @('ProgramData', 'ClusterStorage', 'Users\worker', 'Tools', 'Work')
         "$($seen.ShutCount) $($seen.Shut -join ',') $($seen.ClosedCount) $($seen.LinkCount)" | Should -Be '1 System Volume Information 0 0'
         "$($seen.Busy -join ',') $($seen.Held.Files) $($seen.Held.Bytes)" | Should -Be 'Work 4 3360' -Because 'something wrote to that folder in the day before'
+    }
+
+    # Given a drive with eighty very big files of programs and three small ones of a person; When it is walked; Then the three stand in the list, first,
+    # and after them the eight biggest of the programs; So that no program pushes out what somebody may miss; As measured by the list.
+    It 'S-DOWN-42: the big files of programs push no file of a person out of the list' {
+        foreach ($n in 1..80) { Save-TestFile "push\ProgramData\Store\db$($n.ToString('00')).bin" (5000 + $n) }
+        foreach ($n in 1..3) { Save-TestFile "push\Notes\n$n.txt" $n }
+        $seen = Get-TestWalk -Mode 'FullLanguage' -Ask (Get-DriveAsk -Root 'push')
+        @($seen.List | ForEach-Object { "$($_.Path)|$($_.Own)" }) | Should -Be (@('Notes\n3.txt|False', 'Notes\n2.txt|False', 'Notes\n1.txt|False') +
+            @(80..73 | ForEach-Object { "ProgramData\Store\db$_.bin|True" }))
+        "$($seen.Files) $($seen.Own.Files)" | Should -Be '3 80'
     }
 
     # The folders that the system of Azure Local makes on that drive count as its own there, and as those of a person on an older cluster.

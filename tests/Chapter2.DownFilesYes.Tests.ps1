@@ -55,9 +55,10 @@ Describe 'Step 17, task 17.2: the typed yes' {
         Get-YesLine | Should -Match '\AOK: '
     }
 
-    # Given a yes that was typed; When a log has grown and a program has written in its own folder since, when a volume is there that was not there then,
-    # and when a volume cannot be read; Then the first two change nothing, the new volume makes the line MISSING, and the volume that is not read
-    # makes it NOT CHECKED; So that a yes does not end by itself every hour, and never covers what it was not asked for; As measured by U-2.
+    # Given a yes that was typed; When a log has grown and a program has written in its own folder since, when a volume is there that was not there then
+    # or one is gone, and when a volume cannot be read; Then the first two change nothing, the new volume and the one that is gone make the line
+    # MISSING, and the volume that is not read makes it NOT CHECKED; So that a yes does not end by itself every hour, and never covers what it was
+    # not asked for; As measured by U-2.
     It 'S-DOWN-46: a log that grows ends no yes, a volume that is new does, and one that is not read leaves it open' {
         $global:HVOldFiles.Files[$script:One] += @('Logs\copy.log|10|2026-05-05')
         $null = Invoke-YesRun
@@ -70,6 +71,12 @@ Describe 'Step 17, task 17.2: the typed yes' {
         Add-HVOldDisk -Node 'AZL-N2' -Number '4' -Id '{disk-4}' -Letter 'D' -Label 'Tools'
         Set-HVOldFiles 'AZL-N2' 'D:\' @('old.txt|10|2026-01-01')
         Get-YesLine | Should -Match '\AMISSING: yes was typed by .+, but D: of AZL-N2 was no part of it\z'
+        $null = Invoke-YesRun
+        Get-YesLine | Should -Match '\AOK: '
+        $seen = $global:HVOldFiles.Nodes['AZL-N2']; $seen.Volumes = @($seen.Volumes | Where-Object { $_.Letter -ne 'D' })
+        Get-YesLine | Should -Match '\AMISSING: yes was typed by .+, but D: of AZL-N2: the volume was there then, and is gone\z'
+        $global:HVOldFiles.Fails[$script:Two] = 'The device is not ready.'
+        Get-YesLine | Should -Match '\ANOT CHECKED: ' -Because 'what cannot be read may be there still'
     }
 
     # Given a system drive with a folder in which somebody wrote in the hours before the yes; When something small is written there after it, and then a

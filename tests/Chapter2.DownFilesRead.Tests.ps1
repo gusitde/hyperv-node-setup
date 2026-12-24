@@ -135,7 +135,7 @@ Describe 'Step 17, task 17.2: which volumes the old servers have' {
         @($all.Places | ForEach-Object { $_.Root }) | Should -Be @('\\?\E:\', '\\?\C:\ClusterStorage\UserStorage_1\', '\\?\Volume{efi}\', '\\?\C:\',
             '\\?\Volume{rec}\', '\\?\D:\')
         $all.Unread | Should -Be @('the virtual disk Archive (512.0 GB): no server can open it now (it is detached)',
-            'X: of AZL-N1: Windows knows no file system on it: it is locked by its encryption, or written by another system',
+            'X: of AZL-N1: Windows knows no file system on it (locked by its encryption, never formatted, or of another system)',
             'drive 3 of AZL-N1 (Old drive, 1,024.0 GB): it is offline')
         $all.Out | Should -Be @('drive 4 of AZL-N1 (New drive, 1,024.0 GB): it holds no partition',
             'a partition of 20.0 GB on drive 6 of AZL-N1: Windows names no volume on it', 'C:\Windows of AZL-N1: the Windows folder itself')
@@ -170,21 +170,24 @@ Describe 'Step 17, task 17.2: which volumes the old servers have' {
         "$(@($seen.Locks).Count)|$($seen.LocksWhy)" | Should -Be '0|'
     }
 
-    # Given a cluster disk whose volume its owner does not show, a shared volume that is not online and one without a folder, the disk with the history of
-    # the cluster, and the one that holds its vote; When the answers become places; Then the first three are told as not read, the history is a part of
-    # the system, and of the vote only the folder of the cluster is; So that a disk that nobody could look into is never passed over; As
+    # Given a cluster disk whose volume its owner does not show, one whose owner was not read, a shared volume that is not online and one without a folder,
+    # the disk with the history of the cluster, and the one that holds its vote; When the answers become places; Then the first four are told as not
+    # read, the history is a part of the system, and of the vote only the folder of the cluster is; So that a disk that nobody could look into is
+    # never passed over; As
     # measured by the places and by what is told as not read.
     It 'S-DOWN-45: a cluster disk without a volume, and a shared volume that is not online, are told as not read' {
         $more = New-ReadRows 'Name', 'ResourceType', 'State', 'OwnerNode', 'Id' @('Cluster Disk 5|Physical Disk|Online|AZL-N1|{s-9}',
-            'Cluster Disk 6|Physical Disk|Failed|AZL-N1|{s-9}', 'Cluster Virtual Disk (ClusterPerformanceHistory)|Physical Disk|Online|AZL-N1|{d5}')
+            'Cluster Disk 6|Physical Disk|Failed|AZL-N1|{s-9}', 'Cluster Disk 7|Physical Disk|Online|AZL-N2|{s-9}',
+            'Cluster Virtual Disk (ClusterPerformanceHistory)|Physical Disk|Online|AZL-N1|{d5}')
         $script:Node['Get-ClusterResource'] = @($script:Node['Get-ClusterResource']) + @($more)
         $script:Node['Get-ClusterQuorum'] = [pscustomobject]@{ QuorumResource = [pscustomobject]@{ Name = 'Cluster Disk 2' } }
         $script:Node['Get-ClusterSharedVolume'] = @($script:Node['Get-ClusterSharedVolume']) + @(
             [pscustomobject]@{ Name = 'Cluster Virtual Disk (Lost)'; State = 'Offline'; OwnerNode = 'AZL-N1'; SharedVolumeInfo = @() },
             [pscustomobject]@{ Name = 'Cluster Virtual Disk (Bare)'; State = 'Online'; OwnerNode = 'AZL-N1'; SharedVolumeInfo = @() })
         $all = Get-DownFilePlaces -Map (Read-DownFileMap -Ctx $script:Ctx)
-        @($all.Unread | Select-Object -First 4) | Should -Be @('the cluster disk Cluster Disk 5: no volume of it was found on its owner AZL-N1',
-            "the cluster disk Cluster Disk 6: its state is 'Failed'", "the shared volume Cluster Virtual Disk (Lost): its state is 'Offline'",
+        @($all.Unread | Select-Object -First 5) | Should -Be @('the cluster disk Cluster Disk 5: no volume of it was found on its owner AZL-N1',
+            "the cluster disk Cluster Disk 6: its state is 'Failed'", "the cluster disk Cluster Disk 7: its owner 'AZL-N2' was not read",
+            "the shared volume Cluster Virtual Disk (Lost): its state is 'Offline'",
             'the shared volume Cluster Virtual Disk (Bare): the cluster names no folder of it')
         $history = @($all.Places | Where-Object { $_.System -eq 'the performance history of the cluster' })
         "$($history.Count) $($history[0].Key) $($history[0].Whole)" | Should -Be '2 disk:\\?\Volume{tools}\ True' -Because 'it holds two volumes'

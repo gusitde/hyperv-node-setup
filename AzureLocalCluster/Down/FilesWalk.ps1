@@ -60,13 +60,13 @@ $script:DownFileWalk = {
         foreach ($key in 'Files', 'Bytes', 'Held', 'HeldBytes', 'Stamp', 'Newer') { $Sum[$key] += $Here[$key] }
         if ($Here.Newest -gt $Sum.Newest) { $Sum.Newest = $Here.Newest }
     }
-    # Puts a file into the list of the biggest (Big) or of the newest (New). A list that has grown is cut, and from then on says what is too
-    # small, or too old, for it.
+    # Puts a file into the list of the biggest (Big) or of the newest (New), or of the biggest of programs (Huge). A list that has grown is cut, and
+    # from then on says what is too small, or too old, for it.
     function Save-WalkFile {
         param($Walk, [string]$List, [int]$Keep, [string]$Path, $Item, [bool]$Own = $false)
         $Walk.$List += @{ Path = $Path; Bytes = [long]$Item.Length; Written = $Item.LastWriteTimeUtc; Own = $Own }
         if ($Walk.$List.Count -lt 8 * $Keep) { return }
-        $by = @{ Big = 'Bytes'; New = 'Written' }[$List]
+        $by = @{ Big = 'Bytes'; New = 'Written'; Huge = 'Bytes' }[$List]
         $Walk.$List = @($Walk.$List | Sort-Object { $_[$by] } -Descending | Select-Object -First $Keep)
         $Walk."Floor$List" = $Walk.$List[-1][$by]
     }
@@ -131,8 +131,9 @@ $script:DownFileWalk = {
                 $here.Files++; $here.Bytes += $size
                 if ($time -gt $here.Newest) { $here.Newest = $time }
                 if ($here.Files % 5000 -eq 0) { Test-WalkTime -Walk $Walk }
-                if ($size -gt $Walk.FloorBig -and ($size -ge $Ask.Huge -or -not $own)) { Save-WalkFile @in -List 'Big' -Keep $Ask.Big -Path $path -Item $_ }
+                if ($own -and $size -gt $Walk.FloorHuge) { Save-WalkFile @in -List 'Huge' -Keep $Ask.Big -Path $path -Item $_ }
                 if ($own) { return }
+                if ($size -gt $Walk.FloorBig) { Save-WalkFile @in -List 'Big' -Keep $Ask.Big -Path $path -Item $_ }
                 if ($time -gt $Walk.FloorNew) { Save-WalkFile @in -List 'New' -Keep $Ask.New -Path $path -Item $_ }
                 if ($path -match $Ask.Quiet) { return }
                 $here.Held++; $here.HeldBytes += $size; $here.Stamp += $time.Ticks % 1000000007
@@ -191,18 +192,20 @@ $script:DownFileWalk = {
             Own = @{ Files = (& $sum $Own 'Files'); Bytes = (& $sum $Own 'Bytes'); Names = $names }
             Busy = $Busy; Held = (& $held @($Mine | Where-Object { $Busy -notcontains $_.Name })); Then = $then }
     }
-    # The files that are listed: the biggest and the newest, or all of them when there are no more than both lists would hold.
+    # The files that are listed: the biggest and the newest, or all of them when there are no more than both lists would hold, and after them the
+    # biggest of programs.
     function Get-WalkList {
         param($Walk, $Ask)
         $keep = $Ask.Big
         if ($Walk.Big.Count -le $Ask.Big + $Ask.New) { $keep = $Walk.Big.Count }
         $list = @($Walk.Big | Sort-Object { $_.Bytes } -Descending | Select-Object -First $keep)
         $there = @($list | ForEach-Object { $_.Path })
-        return @($list) + @($Walk.New | Sort-Object { $_.Written } -Descending | Select-Object -First $Ask.New | Where-Object { $there -notcontains $_.Path })
+        $list += @($Walk.New | Sort-Object { $_.Written } -Descending | Select-Object -First $Ask.New | Where-Object { $there -notcontains $_.Path })
+        return @($list) + @($Walk.Huge | Sort-Object { $_.Bytes } -Descending | Select-Object -First $Ask.Big)
     }
     $begin = [datetime]::UtcNow
-    $walk = @{ Sums = @{}; Known = @{}; Found = @(); Big = @(); New = @(); FloorBig = [long]-1; FloorNew = [datetime]::MinValue; Links = @(); Closed = @()
-        Shut = @(); Cut = $false; Since = [datetime]::MaxValue; Until = $begin.AddMinutes($Ask.Minutes) }
+    $walk = @{ Sums = @{}; Known = @{}; Found = @(); Big = @(); New = @(); Huge = @(); FloorBig = [long]-1; FloorNew = [datetime]::MinValue
+        FloorHuge = $Ask.Huge - 1; Links = @(); Closed = @(); Shut = @(); Cut = $false; Since = [datetime]::MaxValue; Until = $begin.AddMinutes($Ask.Minutes) }
     foreach ($path in @($Ask.Known | Where-Object { $_ })) { $walk.Known["$path"] = $true }
     if ("$($Ask.Since)") { $walk.Since = ([datetime]"$($Ask.Since)").ToUniversalTime() }
     $level = @('')

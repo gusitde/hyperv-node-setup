@@ -75,7 +75,7 @@ Describe 'Step 17, task 17.2: what is still stored on the old servers' {
         $run.Exit | Should -Be 0
         $run.Row.Detail | Should -Be '3 of 3 lines are OK'
         $run.Said | Should -Match ('OK U-1 9 volume\(s\) on 2 server\(s\), without the Windows folders: no record of a move explains 3 files, 305\.0 GB; ' +
-            'moves kept 2 files, 200\.0 GB\.')
+            'moves kept 2 files, 200\.0 GB\. What was not looked at is named on the page of task 17\.2: 3 thing\(s\)\.')
         $run.Said | Should -Match 'OK U-2 yes was typed by CORP\\hvadmin on \d{4}-\d\d-\d\d \d\d:\d\d UTC for 5 files, 505\.0 GB\.'
         $run.Said | Should -Not -Match 'tasks 17\.4, 17\.5 and 17\.6 are left out'
         $files = (Get-ListNow)['files']
@@ -131,7 +131,8 @@ Describe 'Step 17, task 17.2: what is still stored on the old servers' {
         $run.Row.Detail | Should -Be '3 of 3 lines are OK'
         $run.Page | Should -Match '10\.0 GB +2026-04-01 00:00 AZL-N1 +C:\\Program Files\\Agent\\golden\.vhdx'
         $run.Page | Should -Match '2\.0 GB +2026-04-02 00:00 AZL-N1, a program +C:\\ProgramData\\Store\\data\.db'
-        $run.Page | Should -Match 'C: of AZL-N1 +1 file, 10\.0 GB +0 files, 0 KB +2 files, 2\.0 GB +to its end'
+        $run.Page | Should -Match 'C: of AZL-N1 +1 file, 10\.0 GB +0 files, 0 KB +2 files, 2\.0 GB +but for 1 closed folder\(s\) of Windows'
+        $run.Said | Should -Match 'Of Windows and of programs are these folders: Program Files; ProgramData; System Volume Information\. What somebody keeps'
         $run.Page | Should -Match 'the start partition \(EFI\) of AZL-N1 +not looked at'
         $run.Said | Should -Match 'the start partition \(EFI\) of AZL-N1: it was not read \(AZL-N1: Access is denied\)\.'
         $run.Said | Should -Match 'C: of AZL-N1: 1 folder\(s\) of Windows or of a program, closed to this account: C:\\System Volume Information\.'

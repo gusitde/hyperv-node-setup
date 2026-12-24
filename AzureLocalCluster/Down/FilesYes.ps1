@@ -17,13 +17,17 @@ function Get-DownFileYesWho {
     return "yes was typed by $($Yes.by) on $(Get-DownFileWhen -Text (ConvertTo-DrainTime $Yes.at)) UTC for $count"
 }
 
-# What came or changed since the yes on file, a sentence for each place where something did.
+# What came, changed or went away since the yes on file, a sentence for each place. A volume that is gone is told only when everything could be
+# read: else it is there, and nobody can see it.
 function Get-DownFileNews {
-    param($Found)
+    param($Found, $Yes)
     foreach ($one in @($Found.Places | Where-Object { $_.Seen -and -not $_.Place.System })) {
         $said = Get-DownFileSince -One $one
         if ($said) { $said }
     }
+    if ($Found.Unread.Count -gt 0) { return }
+    $keys = @($Found.Places | ForEach-Object { $_.Place.Key })
+    foreach ($was in @($Yes.places | Where-Object { $_ -and $keys -notcontains "$($_.key)" })) { "$($was.name): the volume was there then, and is gone" }
 }
 
 # What stands under the question: what the yes covers, and what it does not cover, because it was not read or not looked at.
@@ -40,7 +44,7 @@ function Get-DownFileAskLines {
     if ($Found.Out.Count -gt 0) { $lines += "Not looked at: $(Get-FirewallFew -Items $Found.Out -Show 8)." }
     if ($Old) {
         $lines += "In an earlier run $(Get-DownFileYesWho -Yes $Old). Type yes again to keep it: anything else takes it back."
-        $news = @(Get-DownFileNews -Found $Found)
+        $news = @(Get-DownFileNews -Found $Found -Yes $Old)
         if ($news.Count -gt 0) { $lines += "That yes does not cover what is there now: $(Get-FirewallFew -Items $news -Show 4)." }
     }
     foreach ($line in $lines) { Split-ChapterTwoText -Text $line -Width 88 }
@@ -131,7 +135,7 @@ function Get-DownFileYesLine {
     if (-not $Yes) { return (New-ChapterTwoLine @with -Result 'MISSING' -Found 'nobody typed yes for these files' -Do $do) }
     $who = Get-DownFileYesWho -Yes $Yes
     $news = @()
-    if (-not $Fresh) { $news = @(Get-DownFileNews -Found $Found) }
+    if (-not $Fresh) { $news = @(Get-DownFileNews -Found $Found -Yes $Yes) }
     if ($news.Count -gt 0) { return (New-ChapterTwoLine @with -Result 'MISSING' -Found "$who, but $(Get-FirewallFew -Items $news -Show 3)" -Do $do) }
     if ($Found.Unread.Count -gt 0) {
         return (New-ChapterTwoLine @with -Result 'NOT CHECKED' -Found "$who, but not all was read: $(Get-FirewallFew -Items $Found.Unread -Show 2)" -Do $do)

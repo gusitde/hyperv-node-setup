@@ -68,18 +68,22 @@ Describe 'Step 17, task 17.2: which old files a move explains' {
         $null = Invoke-HVEntryRun -Key 17 -Ids '17.2' -Answers 'no'
         $page = ($global:HVConsole -join ' ') -replace '\s+', ' '
         $page | Should -Match ('WARN C:\\ClusterStorage\\Volume1\\VMs\\late\.vhdx was left behind by the move of WEB-01 \(2026-12-01 10:30 UTC\+00:00\), ' +
-            'but was written after it: something used it since\.')
+            'but was written to since: something may have used it\.')
         $page | Should -Match 'Mind: the record of step 5 names old files of OLD-N1'
         $files = (Read-GuardFile -Kind 'takedown')['files']
         "$($files.unexplained) $($files.kept)" | Should -Be '7 2'
     }
 
-    # Given a move that left a file on the drive C: of AZL-N2, while AZL-N1 has a file of the same name at the same place; When the files are compared;
-    # Then the one of AZL-N2 is explained and that of AZL-N1 is not; So that a file of one server does not speak for that of another; As measured
-    # by the place of each.
+    # Given a move that left a file on the drive C: of AZL-N2 and one on its drive E:, while AZL-N1 has a file of the same name at the same place of each
+    # drive, its E: being a cluster disk; When the files are compared; Then the one of AZL-N2 is explained and those of AZL-N1 are not; So that a
+    # file of one server does not speak for that of another; As measured by the place of each.
     It 'S-DOWN-43: a file on the drive of one server is not explained by a move from another' {
-        $null = Set-HVMoveProof -NoProof -Moves @(New-KnownMove 'APP-VM-03' 'C:\Temp\left.vhdx' -From 'azl-n2.corp.example')
+        $global:HVOldFiles.Files['AZL-N1|\\?\E:\'] = @('Temp\left.vhdx|1073741824|2026-12-01')
+        $null = Set-HVMoveProof -NoProof -Moves @((New-KnownMove 'APP-VM-03' 'C:\Temp\left.vhdx' -From 'azl-n2.corp.example'),
+            (New-KnownMove 'WEB-01' 'E:\Temp\left.vhdx' -From 'azl-n2.corp.example'))
         $null = Get-KnownSorted
+        $disk = @($script:Found.Places | Where-Object { $_.Place.Kind -eq 'disk' })[0]
+        "$(@($disk.Kept).Count) $($disk.Seen.Files)" | Should -Be '0 1'
         $on = { param($key) @($script:Found.Places | Where-Object { $_.Place.Name -eq 'C:' -and $_.Place.On -eq $key })[0] }
         "$(@((& $on 'AZL-N2').Kept).Count) $((& $on 'AZL-N2').Seen.Files)" | Should -Be '1 0'
         "$(@((& $on 'AZL-N1').Kept).Count) $((& $on 'AZL-N1').Seen.Files)" | Should -Be '0 1'
@@ -125,15 +129,15 @@ Describe 'Step 17, task 17.2: which old files a move explains' {
         "$($seen.Kept)|$($seen.Doubts)" | Should -Be '|the record of step 5 is that of AZN-01, so it explains no file'
     }
 
-    # Given a kept file of a move without a time, one that was written 23 hours after its move, one 25 hours after it, and one that carries no date; When
-    # they are compared; Then the second alone is an old file of its move; So that a file counts as an old copy only when its date says so; As
+    # Given a kept file of a move without a time, one that was written 50 minutes after its move, one 70 minutes after it, and one that carries no date;
+    # When they are compared; Then the second alone is an old file of its move; So that a file counts as an old copy only when its date says so; As
     # measured by the two lists.
     It 'S-DOWN-43: a kept file counts as an old one only when its date fits its move' {
         $place = Get-DownFilePlace -With @{ Kind = 'shared'; Prefix = "$script:Shared\"; On = 'shared' }
         $moved = '2026-12-01 10:30 UTC+00:00'
         $mine = @(@('none', ''), @('soon', $moved), @('later', $moved), @('bare', $moved) | ForEach-Object {
                 @{ Short = "$($_[0]).vhdx"; File = (Get-DownFileNamed -Path "$script:Shared\$($_[0]).vhdx" -Server 'AZL-N1' -Vm 'APP-VM-03' -At $_[1]) } })
-        $found = @(@('none', '2026-12-01T10:00:00Z'), @('soon', '2026-12-02T09:30:00Z'), @('later', '2026-12-02T11:30:00Z'), @('bare', '') | ForEach-Object {
+        $found = @(@('none', '2026-12-01T10:00:00Z'), @('soon', '2026-12-01T11:20:00Z'), @('later', '2026-12-01T11:40:00Z'), @('bare', '') | ForEach-Object {
                 @{ Path = "$($_[0]).vhdx"; Bytes = 10; Written = $_[1] } })
         $sorted = Get-DownFileSorted -Place $place -Mine $mine -Found $found
         @($sorted.Kept | ForEach-Object { $_.Path }) | Should -Be @("$script:Shared\soon.vhdx")

@@ -87,6 +87,7 @@ function Get-DownFileReadLine {
     $sums = Get-DownFileSums -Found $Found
     $said = "$($sums.Read) volume(s) on $($sums.Servers) server(s), without the Windows folders: no record of a move explains " +
         "$(Get-DownFileCount -Files $sums.Files -Bytes $sums.Bytes); moves kept $(Get-DownFileCount -Files $sums.Kept -Bytes $sums.KeptBytes)"
+    if ($Found.Out.Count -gt 0) { $said += ". What was not looked at is named on the page of task 17.2: $($Found.Out.Count) thing(s)" }
     return (New-ChapterTwoLine @with -Result 'OK' -Found $said)
 }
 
