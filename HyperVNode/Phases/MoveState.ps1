@@ -157,7 +157,7 @@ function Write-MoveVMsState {
     $stale = Get-MoveProofStaleText -Run $Run -Here $here
     if ($stale) { Write-Line 'WARN' $stale }
     Write-MoveCameState -Run $Run -Here $here
-    $bare = @(Get-MoveNoCareEntries -Record $Run.Record | ForEach-Object {
+    $bare = @(Get-MoveNoCareEntries -Record $Run.Record | Where-Object { Test-MoveBareStill -Run $Run -Entry $_ } | ForEach-Object {
             "$($_.vm) on $($_.to) since its move of $($_.at) ($("$($_.result)" -replace "^moved, without the cluster's care: ", ''))" })
     if ($bare.Count -gt 0) { Write-Line 'INFO' "On a node WITHOUT the cluster's care (the record says so): $($bare -join '; ')" }
 }

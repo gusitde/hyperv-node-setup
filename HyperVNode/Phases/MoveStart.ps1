@@ -49,8 +49,8 @@ function Request-MoveStartAction {
     $was = 'the cluster started it before, and on this server nothing does'
     if ("$($Ctx.StateBefore)" -ne 'Running') { $was = 'on this server nothing starts it after a restart' }
     $why = @("Its automatic start action is Nothing: $was.",
-        "A yes sets its automatic start action to 'start if it was running' (StartIfRunning): after a restart of this server it starts again " +
-        "when it was running before. Command: $cmd")
+        ("A yes sets its automatic start action to 'start if it was running' (StartIfRunning): after a restart of this server it starts again " +
+            "when it was running before. Command: $cmd"))
     if (-not (Read-YesNo -Question "Shall $($Ctx.Name) start by itself when this server restarts?" -Why $why)) {
         Write-Line 'INFO' "$($Ctx.Name) keeps $(Get-MoveStartWords 'Nothing'). To change it later: $cmd"
         return

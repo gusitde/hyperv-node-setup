@@ -67,6 +67,19 @@ function Get-MoveNoCareEntries {
     return $out
 }
 
+# Whether such a VM can still stand where its entry says. The record does not learn what happened to it since: step 16 moves VMs too, and a
+# person can give it a role by hand. False when the cluster of this run has a role for it, or when every node of that cluster was asked and
+# none has it. A VM of another cluster is judged by a run for that one. What cannot be asked stays as the record has it.
+function Test-MoveBareStill {
+    param($Run, $Entry)
+    $nodes = @($Run.Nodes | Where-Object { $_ })
+    if ($nodes.Count -eq 0) { return $true }
+    if ((Get-MoveRoleState -Cluster $Run.ClusterAddress -Id "$($Entry.id)").State -eq 'role') { return $false }
+    if (@($nodes | ForEach-Object { "$($_.Name)" }) -notcontains ("$($Entry.to)" -split '\.')[0]) { return $true }
+    $where = Find-MoveVM -Id "$($Entry.id)" -Nodes $nodes
+    return ($where.Nodes.Count -gt 0 -or $where.Unread.Count -gt 0 -or @($Run.Others | Where-Object { $_ }).Count -gt 0)
+}
+
 # What the record shows of the copy of an entry whose VM is still at its source: @{ Copy; Why; Update }.
 # Copy is the latest mark of its id on the way given ('to the cluster', 'to this server'), begun at the
 # time of the entry or later: open (broken off), ended with an error (Get-MoveCopyEndText), or repaired
