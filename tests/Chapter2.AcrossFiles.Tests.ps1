@@ -107,7 +107,8 @@ Describe 'Step 16: the reads behind these lines' {
 
     # Given a node with a VM, a node that does not answer, and a node that was not asked for the VM; When it is read who uses a
     # folder; Then the VM is read with its folder, the places of its checkpoints and of its paging file, its disks and what these
-    # stand on; a path counts as in the folder whatever its letters, and a folder whose name only begins alike does not; and the
+    # stand on, and a disk that only a checkpoint holds; a path counts as in the folder whatever its letters, and a folder
+    # whose name only begins alike does not; and the
     # two other nodes are said to be unknown, each with its reason; So that a file is free only when it is known to be; As
     # measured by what the reads return.
     It 'S-ACROSS-82: who uses a folder is read from every VM of every node, and a node that does not say it is named' {
@@ -117,13 +118,17 @@ Describe 'Step 16: the reads behind these lines' {
                 SnapshotFileLocation = 'C:\V\Checkpoints'; SmartPagingFilePath = 'C:\V\Paging' }
         }
         Mock Get-MoveDiskFiles { @{ Path = 'C:\V\Disks\a.avhdx'; Parents = @('C:\V\Base\a.vhdx') } }
+        Mock Get-VMSnapshot { [pscustomobject]@{ Name = 'before the update' } }
+        Mock Get-VMHardDiskDrive { [pscustomobject]@{ Path = 'C:\V\Old\b.vhdx' } } -ParameterFilter { $VMSnapshot }
+        Mock Get-VHD { [pscustomobject]@{ Path = $Path; ParentPath = '' } }
         $vm = @(Get-AcrossNodeVms -Fqdn 'azn-01.corp.example')
         $vm.Count | Should -Be 1
         $vm[0].Id | Should -BeExactly $script:One
-        $vm[0].Paths | Should -Be @('C:\V\APP-VM-01', 'C:\V\Checkpoints', 'C:\V\Paging', 'C:\V\Disks\a.avhdx', 'C:\V\Base\a.vhdx')
+        $vm[0].Paths | Should -Be @('C:\V\APP-VM-01', 'C:\V\Checkpoints', 'C:\V\Paging', 'C:\V\Disks\a.avhdx', 'C:\V\Base\a.vhdx',
+            'C:\V\Old\b.vhdx')
         $nodes = @('AZN-01', 'AZN-02', 'AZN-03' | ForEach-Object { @{ Name = $_; Fqdn = "$($_.ToLowerInvariant()).corp.example" } })
         $where = @{ Unread = @(); Unasked = @(@{ Name = 'AZN-03'; Why = 'its cluster shows it as down' }); Held = @() }
-        foreach ($place in 'c:\v\base\', 'C:\V\Disks', 'C:\V\checkpoints', 'C:\V\Paging', 'C:\V\APP-VM-01', 'C:\V\Base\a.vhdx') {
+        foreach ($place in 'c:\v\base\', 'C:\V\Disks', 'C:\V\checkpoints', 'C:\V\Paging', 'C:\V\APP-VM-01', 'C:\V\Base\a.vhdx', 'C:\V\Old') {
             $use = Read-AcrossUsers -Cluster @{ Nodes = $nodes } -Where $where -Places $place
             "$($use.Vms.Name) on $($use.Vms.On)" | Should -BeExactly 'APP-VM-01 on AZN-01' -Because $place
         }

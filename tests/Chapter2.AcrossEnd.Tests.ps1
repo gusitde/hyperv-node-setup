@@ -157,6 +157,19 @@ Describe 'Step 16: a role that no node shows, and a node that joined' {
 Describe 'Step 16: a planned VM on the node that takes it' {
     BeforeEach { Reset-Across }
 
+    # Given a move whose task V.3 had begun and that no read showed as ended; When the node that was not asked for the VM is a third one, or one
+    # of the two nodes of that move; Then only those two keep its entry open, each by its name, and a move that is read as ended keeps
+    # none open; So that one node that is down does not hold back a VM that never went there; As measured by the end of the line.
+    It 'S-ACROSS-100: a third node that is silent does not keep the entry of a move open' {
+        $ctx = @{ Started = $true; Moved = $false; Node = @{ Name = 'AZL-N1' }; Scan = @{ Node = @{ Name = 'AZN-01' } } }
+        $end = { param($names) Get-AcrossOpenEnd -Ctx $ctx -Where @{ Unasked = @($names | ForEach-Object { @{ Name = $_; Why = 'it is down' } }) } }
+        & $end 'AZN-03' | Should -Be ''
+        & $end 'AZN-03', 'AZL-N1' | Should -Match 'stays open: the next scan of this step asks AZL-N1 whether it is there too'
+        & $end 'AZN-01', 'AZL-N1' | Should -Match 'asks AZN-01 and AZL-N1 whether'
+        $ctx.Moved = $true
+        & $end 'AZL-N1' | Should -Be ''
+    }
+
     # Given Hyper-V on AZN-01 holds a planned VM of the id of APP-VM-01 when its check runs; When task V.1 has read it; Then a WARN
     # line says so, that task V.3 asks whether it is discarded, before the VM is touched, and that the VM is not moved after a no;
     # and Given none; Then nothing is said of it; So that the question of task V.3 does not come as a surprise once the VM has left
