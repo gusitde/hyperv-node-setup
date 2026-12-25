@@ -15,6 +15,10 @@ $script:ImportPatterns = @('HyperV-Node.*', 'HyperV-Node_*')
 $script:ImportOwnSettings = 'HyperV-Node.json'
 $script:ImportNever = @('HyperV-Node.example.json', $script:ImportOwnSettings)
 
+# The notes on the helpers of this folder (Start/HelperState.ps1). They steer no run, and a fresh folder has them as soon as one of its
+# helpers was used, so they are no sign of a second install: the ones of this folder stay.
+$script:ImportOwnNotes = 'HyperV-Node.helpers.json'
+
 # The folder of the earlier install: chosen in a folder window, or typed. '' when none was named.
 function Read-ImportFolderPath {
     Write-Line 'ASK' 'Where is the folder of the earlier install? A folder window opens if this server has a desktop.'
@@ -34,13 +38,13 @@ function Get-ImportNames {
         } | Sort-Object)
 }
 
-# The saved files of that folder that this folder holds too, with another content: logs apart, an
-# import would then mix the saved files of two installs.
+# The saved files of that folder that this folder holds too, with another content: logs and the notes on
+# the helpers apart, an import would then mix the saved files of two installs.
 function Get-ImportClash {
     param([string]$Folder, [string]$Root)
     return @(Get-ImportNames -Folder $Folder | Where-Object {
             $mine = Join-Path $Root $_
-            $_ -notlike 'HyperV-Node_*' -and [System.IO.File]::Exists($mine) -and
+            $_ -notlike 'HyperV-Node_*' -and $_ -ne $script:ImportOwnNotes -and [System.IO.File]::Exists($mine) -and
             (Get-FileHash -LiteralPath $mine -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath (Join-Path $Folder $_) -Algorithm SHA256).Hash
         })
 }
@@ -108,6 +112,7 @@ function Confirm-ImportEntry {
 function Invoke-ImportEntry {
     param($Cfg)
     $null = $Cfg
+    Set-HelperIdle
     Write-Title 'Import: bring what an earlier install of the wizard saved into this folder'
     $root = "$(Get-ScriptFolder)".TrimEnd('\')
     Write-Line 'INFO' 'It copies saved files into this folder only. The folder of the earlier install is not changed, and it asks first.'

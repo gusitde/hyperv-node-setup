@@ -101,6 +101,7 @@ lose what the wizard saved.
 - The first lines of the wizard now show `V 2.8.0`.
 - The first page shows the same steps as done as before the update, with the same times.
 - The first page has a new helper: C, "Catch up".
+- The line of helper U says `done`, with the time of this update.
 - When you come from 2.5.2 or older: the first page now lists step 16, "Move VMs to Azure Local".
 
 When the new version has run and you are content, remove the copy
@@ -257,6 +258,8 @@ it names the VM and the commands that put it right. Do not start that VM by hand
 
 - **Letter C, "Catch up" (new).** See the part above. It writes into the parameters file only after your y, keeps the
   files as they were beside it, and marks the steps that the finished cluster has settled.
+- **The first page says of each helper (the lines with a letter) when it was last used, and how that ended**, with the
+  marks of the steps. Versions before 2.8.0 kept no notes of that: of what you used with them, only this update is shown.
 - **The numbers 16 and 18 have changed places.** Step 16 is "Move VMs to Azure Local" now, 17 "Take down the old
   cluster", 18 "Add a server". The marks of the first page have moved with their steps.
 - **Chapter 2 keeps the rule of the folder too.** A folder that others than administrators can change, or that is on a

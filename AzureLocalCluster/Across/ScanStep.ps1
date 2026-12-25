@@ -121,14 +121,19 @@ function Invoke-AcrossScanStep {
     $Ctx.Across = $scan
     Write-Table @(Get-AcrossNodeRows -Scan $scan)
     $Step.Data.Lines = @(Get-AcrossLines -Scan $scan)
-    Write-ChapterTwoLines -Lines $Step.Data.Lines
+    Write-ChapterTwoLines -Lines $Step.Data.Lines -Warn $script:AcrossTogether
     Write-MoveLists -Can $scan.List.Can -Cannot $scan.List.Cannot -Warn $scan.List.Warn
     Write-AcrossPace -Scan $scan -Rows $scan.List.Can -Word 'can move'
 }
 
+# The lines that only say whether ALL the VMs that can move would fit there together, the room and the memory. Nobody has to move them
+# all in one run: every VM is held against the room of its place on its own, in the list and again right before its move (task V.1).
+$script:AcrossTogether = @('X-7', 'X-8')
+
 # Reads task 16.2 back: what was read, in figures, and which of its lines are not OK. A line that is not OK makes
 # the row read GAPS: the scan read everything it could, and the report and the move say what follows from it. So does a
-# move of an earlier run that did not end, and a record of such moves that could not be read.
+# move of an earlier run that did not end, and a record of such moves that could not be read. That the VMs do not all
+# fit there together is a warning, and no gap: a step whose marked VMs have all moved is done.
 function Test-AcrossScanStep {
     param($Step)
     $scan = $Step.Data.Scan
@@ -138,7 +143,9 @@ function Test-AcrossScanStep {
     $own = @($scan.List.Cannot | Where-Object { $_ -and (Test-AcrossOwnVm -Row $_.Row) }).Count
     $text += "$(@($scan.List.Can).Count) VM(s) can move, $(@($scan.List.Cannot).Count - $own) cannot as they are"
     if ($own -gt 0) { $text += ", $own stay(s) (Azure Local's own)" }
-    $open = @($Step.Data.Lines | Where-Object { $_.Result -ne 'OK' } | ForEach-Object { "$($_.Id) $($_.Result)" })
+    $full = @($Step.Data.Lines | Where-Object { $_.Result -eq 'MISSING' -and $script:AcrossTogether -contains $_.Id } | ForEach-Object { "$($_.Id)" })
+    if ($full.Count -gt 0) { $text += "; not all of them fit there together ($($full -join ', '))" }
+    $open = @($Step.Data.Lines | Where-Object { $_.Result -ne 'OK' -and $full -notcontains $_.Id } | ForEach-Object { "$($_.Id) $($_.Result)" })
     if ($open.Count -gt 0) { $text += "; not OK: $($open -join ', ')" }
     $left = Get-AcrossLeftEnd -Scan $scan
     return (New-StepCheck -Ok $true -Good "$text$left" -Gaps:($open.Count -gt 0 -or [bool]$left))

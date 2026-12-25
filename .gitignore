@@ -6,6 +6,7 @@ __pycache__/
 HyperV-Node.answers.json
 HyperV-Node.port-names.json
 HyperV-Node.phases.json
+HyperV-Node.helpers.json
 HyperV-Node.delegation-record.json
 HyperV-Node.delegation-commands.txt
 HyperV-Node.delegation-commands.txt.old

@@ -59,14 +59,15 @@ function Write-ChapterTwoWrapped {
 
 # Shows the lines: a short table (the line, its result), then every line with what was read, and for a line that is
 # not OK what gives it. Long texts are broken at their spaces. What was read is shown as it is: a name of the
-# customer may stand at its start, so no letter of it is changed.
+# customer may stand at its start, so no letter of it is changed. $Warn: the lines whose MISSING stops nothing, by
+# their ids: they are shown as a warning.
 function Write-ChapterTwoLines {
-    param([object[]]$Lines)
+    param([object[]]$Lines, [string[]]$Warn = @())
     Write-Table @($Lines | Select-Object Id, Requirement, Result)
     foreach ($line in @($Lines)) {
         $level = 'OK'
         if ($line.Result -eq 'MISSING') { $level = 'FAIL' }
-        if ($line.Result -eq 'NOT CHECKED') { $level = 'WARN' }
+        if ($line.Result -eq 'NOT CHECKED' -or ($level -eq 'FAIL' -and $Warn -contains $line.Id)) { $level = 'WARN' }
         $found = "$($line.Found)".TrimEnd('.') + '.'
         $text = "$($line.Id) $found"
         if ($line.Result -ne 'OK') { $text = "$($line.Id) $($line.Result): $found $($line.Do)".TrimEnd() }

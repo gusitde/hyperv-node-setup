@@ -76,13 +76,15 @@ function Get-CatchUpShort {
 }
 
 # Shows the lines of a task and keeps them for the page: a line that was read once more takes the place of the one before it. They say
-# what the row of the task reads.
+# what the row of the task reads. $Advice: the lines whose MISSING says how the work goes best, by their ids. What they say was read: they
+# are shown as a warning, and they are no gap.
 function Write-CatchUpLines {
-    param($Ctx, $Step, [object[]]$Lines)
-    Write-ChapterTwoLines -Lines $Lines
+    param($Ctx, $Step, [object[]]$Lines, [string[]]$Advice = @())
+    Write-ChapterTwoLines -Lines $Lines -Warn $Advice
     $ids = @($Lines | ForEach-Object { "$($_.Id)" })
     $Ctx.CatchUp.Lines = @($Ctx.CatchUp.Lines | Where-Object { $_ -and $ids -notcontains "$($_.Id)" }) + @($Lines)
-    if (@($Lines | Where-Object { "$($_.Result)" -ne 'OK' }).Count -gt 0) { $Step.Data.Gaps = $true }
+    $open = @($Lines | Where-Object { "$($_.Result)" -ne 'OK' -and -not ("$($_.Result)" -eq 'MISSING' -and $Advice -contains "$($_.Id)") })
+    if ($open.Count -gt 0) { $Step.Data.Gaps = $true }
 }
 
 # What opens the catch-up: what it is for, what it changes, its way back, and its tasks in a few words each.

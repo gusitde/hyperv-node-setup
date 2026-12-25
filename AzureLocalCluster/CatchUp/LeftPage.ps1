@@ -81,13 +81,24 @@ function Show-CatchUpPage {
     Show-ReportPages -Paths @($path)
 }
 
+# Shows the two lines of the room, and returns them. A sum that is larger than the room is advice for the order of the work: the catch-up did
+# what it is for. When a part of what is added up was not read, it is a gap like any other.
+function Show-CatchUpRoom {
+    param($Ctx, $Step)
+    $seen = $Ctx.CatchUp
+    $lines = @(Get-CatchUpRoomLines -Seen $seen)
+    $advice = @('K-4', 'K-5')
+    if (Get-CatchUpUnreadText -Seen $seen -Rows (@($seen.Old.Rows) + @($seen.Here.Came))) { $advice = @() }
+    Write-CatchUpLines -Ctx $Ctx -Step $Step -Lines $lines -Advice $advice
+    return $lines
+}
+
 # The work of the task: the room, the list, the next step, and at last the page.
 function Write-CatchUpLeft {
     param($Ctx, $Step)
     $seen = $Ctx.CatchUp
     $file = Read-ChapterTwoParameters
-    $room = @(Get-CatchUpRoomLines -Seen $seen)
-    Write-CatchUpLines -Ctx $Ctx -Step $Step -Lines $room
+    $room = @(Show-CatchUpRoom -Ctx $Ctx -Step $Step)
     $pieces = @(Get-CatchUpPieces -Seen $seen -File $file)
     Write-Table $pieces
     $open = @($pieces | Where-Object { "$($_.State)" -ne 'done' })
@@ -99,6 +110,8 @@ function Write-CatchUpLeft {
         $Step.Data.Said = "$($open.Count) piece(s) of the work are left; the first $first"
         $next = Get-CatchUpNextText -Piece $open[0] -Seen $seen -File $file -Cfg $Ctx.Cfg
     }
+    $short = @($room | Where-Object { "$($_.Result)" -eq 'MISSING' } | ForEach-Object { "$($_.Id)" })
+    if ($short.Count -gt 0) { $Step.Data.Said += "; not all the VMs fit on $($seen.New.Name) as it is ($($short -join ', '))" }
     if (@($open | Where-Object { "$($_.State)" -eq 'NOT KNOWN' }).Count -gt 0) { $Step.Data.Gaps = $true }
     Write-ChapterTwoWrapped -Status 'INFO' -Text $next
     $warn = Get-CatchUpUnnotedText -Seen $seen -File $file

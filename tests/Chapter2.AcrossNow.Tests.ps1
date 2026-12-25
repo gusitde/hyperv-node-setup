@@ -1,5 +1,6 @@
-# Step 16 of chapter 2 for real: what is read again before a VM is touched, an order whose answer was lost, and a size that nobody could
-# read (S-ACROSS-105 to -108, S-PACE-8). The stand-ins: Helpers/Extra.Across.ps1. Fictional names only. ASCII only.
+# Step 16 of chapter 2 for real: what is read again before a VM is touched, an order whose answer was lost, a size that nobody could
+# read, and VMs that do not all fit together (S-ACROSS-105 to -108, -137, S-PACE-8). The stand-ins: Helpers/Extra.Across.ps1. Fictional
+# names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -151,6 +152,31 @@ Describe 'Step 16: a size that nobody could read' {
         @($global:HVAcross.Rows)[1].usedGB = 300
         $null = Invoke-HVAcrossRun -Answers 'y'
         Get-HVAcrossText | Should -Match "X-7 MISSING: .*3 VM\(s\) need 600 GB; 500 GB are free$blind\. Not all of them fit together"
+    }
+
+    # Given three VMs that each fit on the volume and do not all fit there together; When the marked one moves; Then line X-7 still warns, the
+    # row of the scan says that not all of them fit, and it is no gap: the step is done, and the first page marks it so; and Given the size of
+    # a VM was not read; Then the scan has a gap, as before; So that a step whose marked VMs have all moved does not read as not complete
+    # because of VMs that nobody marked; As measured by the line, the rows, the exit code and the mark of step 16.
+    It 'S-ACROSS-137: VMs that do not all fit together are a warning, and the step is done when the marked ones have moved' {
+        Reset-NowWorld
+        $third = New-HVAcrossRow -Name 'APP-VM-03' -Id '33333333-3333-4333-8333-333333333333' -On 'AZL-N2' -State 'Off' -UsedGB 300 -Clustered $false
+        $global:HVAcross.Rows = @($global:HVAcross.Rows) + @($third)
+        @($global:HVAcross.Rows)[1].usedGB = 300
+        $run = Invoke-HVAcrossRun -Answers 'y', 'y', 'y', 'y', 'y', 'yes'
+        $text = Get-HVAcrossText
+        $text | Should -Match 'WARN X-7 MISSING: .*3 VM\(s\) need 620 GB; 500 GB are free\. Not all of them fit together'
+        $text | Should -Match 'OK checked: read: .* can move, .*; not all of them fit there together \(X-7\)'
+        $text | Should -Not -Match 'not OK: '
+        @($run.Rows | ForEach-Object { "$($_.Id) $($_.Result)" }) | Should -Be @('16.2 OK', '16.3 OK', '16.4 OK')
+        $run.Exit | Should -Be 0
+        Save-PhaseResult -Phase 16 -Code $run.Exit
+        @(Get-FirstPageEntries -State (Read-PhaseState))[15].Mark | Should -Be 'done'
+        Reset-NowWorld
+        $global:HVAcross.Mark = @()
+        @($global:HVAcross.Rows)[0].usedGB = $null
+        @((Invoke-HVAcrossRun -Answers 'y').Rows)[0].Result | Should -Be 'GAPS'
+        Get-HVAcrossText | Should -Match 'not OK: X-7 NOT CHECKED'
     }
 
     # Given moves on this way were measured, and the size of APP-VM-01 could not be read; When the scan tells the time; Then the time of

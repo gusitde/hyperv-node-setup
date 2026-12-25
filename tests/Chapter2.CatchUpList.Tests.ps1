@@ -106,4 +106,20 @@ Describe 'The catch-up: list of what is left, and its advice' {
         $null = Invoke-HVCatchUp
         Get-HVCatchUpSaid 'K-4' | Should -Match '(192|are off|when they start|started)'
     }
+
+    # Given everything was read, and the VMs that run need more memory than AZL-REAL has; When C runs to its end; Then line K-4 is a warning
+    # that says what to do, the row of the last task says that not all the VMs fit, and the run is done; and when the roles of AZL-OLD could
+    # not be read besides, that row has gaps and the run is not complete; So that the first page says of a catch-up that read everything
+    # that it went well, and never of one that read a part; As measured by the lines, the row of task CU.6 and the exit codes.
+    It 'S-CATCH-124: VMs that do not all fit are advice and no gap; a sum of which a part was not read is one' {
+        $global:HVCatchUp.Memory = 9
+        Invoke-HVCatchUp | Should -Be 0
+        Get-HVCatchUpSaid 'K-4' | Should -Match '^WARN K-4 MISSING: the VMs need 8 GB of memory '
+        @(Get-HVConsoleMatch '^  CU\.6  ')[0] | Should -Match ' OK '
+        Get-HVCatchUpConsole | Should -Match 'the first is the room for the VMs; not all the VMs fit on AZL-REAL as it is \(K-4\)'
+        $global:HVCatchUp.RolesFail = 'Access is denied.'
+        Invoke-HVCatchUp | Should -Be 1
+        Get-HVCatchUpSaid 'K-4' | Should -Match '^FAIL K-4 MISSING: .*; but whether a stopped role hides a VM could not be read'
+        @(Get-HVConsoleMatch '^  CU\.6  ')[0] | Should -Match ' GAPS '
+    }
 }

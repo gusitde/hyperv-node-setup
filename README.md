@@ -405,6 +405,18 @@ chapter 1 is the steps 1 to 6, chapter 2 the steps 7 to 18 (chapter 2 is on the 
 see below). A task carries the number of its step: task 14.3 is the third task of step 14. The
 helpers stand around the work and have a letter each.
 
+**What was used, when, and how it ended.** A step that has run says it in its line, and so does a
+helper that was used, with the same marks:
+
+```
+  Helpers
+ √   R) Day 0: validate this server          done (last run 2026-01-31 09:40 UTC+01:00)
+     D) Storage: make a RAID drive for the VMs (before step 1, only where it is needed)
+ !   T) Check the test VM                    not all OK (last run 2026-01-31 10:20 UTC+01:00)
+```
+
+A helper that was never used says what it is for.
+
 Type a letter or a number and press Enter. Enter alone takes the first of the steps 1 to 4 that is not done
 yet (step 4 when all four are done), and never step 5: you type its number. A step can be chosen again at any time: it reads the
 server first and does only what is still to do. The settings come from the questions of step 1, or
@@ -642,6 +654,16 @@ a server in the field, and each is a line that the wizard reads before it acts:
     lacks nothing). A value that could not be read is said and never filled in: a finished cluster does not say
     which six addresses its services have. The files as they were stay beside the new ones, with
     "before-catchup" in their names. It changes no server, and can be run again at any time.
+  - **The first page says of each helper when it was last used, and how that ended.** Its line then has the short name of
+    the helper, `done`, `not all OK` (R and T found something), `not complete`, `stopped by you` or `a task failed`, the
+    time, and the mark of a step. A helper that was opened and left again without doing anything keeps what it said
+    before. The notes are in `HyperV-Node.helpers.json`, next to the script. Versions before 2.8.0 kept none: of what was
+    used with them, the page shows only the update itself.
+  - **A step that did its work reads done (step 16, letter C).** That the VMs do not all fit on the new cluster at once is
+    said as before, as a warning with what to do (lines X-7, X-8, K-4 and K-5), and no longer makes a run "not complete"
+    whose marked VMs all moved, or a catch-up that read everything. And the catch-up settles the steps of a cluster that
+    stands also where an earlier run of such a step did not come to its end. A step that was run for a server which
+    joins later keeps its own line.
   - **Step 17 reads and proves; it takes nothing down yet.** Task 17.1 stops, with the names, while a VM, a role,
     an open file, another computer or a move that did not end still needs the old cluster. Task 17.2 reads what is
     still stored on its servers and asks about the backup. Task 17.3 lists what the cluster leaves in Azure, in the
@@ -1306,6 +1328,8 @@ way from an old cluster to a new one that is there already, step by step.
   is left, says whether the new cluster has room for every VM that is still to move, and takes the real names and
   addresses over after your yes. The steps after it then work as if the wizard had built the cluster. It changes
   no server.
+- **The first page shows which helpers ran.** Each one that was used says when that was and how it ended, with the same
+  marks as the steps.
 - **A move by copy takes less time (steps 5 and 16).** Between two servers of the lab, over one port of 1 Gbps:
   94 MB a second for the copy and 102 for reading it back, where it was 59 and 96. For 12 TB that is about a day
   less. Every copy is still read back and compared by its SHA-256.

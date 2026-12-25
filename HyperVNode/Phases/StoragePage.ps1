@@ -21,9 +21,10 @@ function Invoke-StorageEntry {
 }
 
 # The page: the list, the way that is chosen, then the list again, until Back. Returns the exit
-# code of the last thing that ran.
+# code of the last thing that ran. Opened and left again it is no use of the helper (Set-HelperIdle).
 function Invoke-StoragePage {
     param($Cfg)
+    Set-HelperIdle
     $code = 0
     while (Test-CanAsk) {
         $entries = @(Get-StorageEntries)

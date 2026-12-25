@@ -172,6 +172,7 @@
         'Start/Entry.ps1',
         'Start/FirstPage.ps1',
         'Start/Folder.ps1',
+        'Start/HelperState.ps1',
         'Start/Import.ps1',
         'Start/PhaseState.ps1',
         'Start/Preflight.ps1',

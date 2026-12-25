@@ -1,9 +1,10 @@
 # Task CU.5: what was read takes the place of what was planned. The task shows every value that would change, says which planned values
 # stay because the cluster does not say them, and asks. After a yes the files as they were are kept next to the script, the parameters
 # file gets the real values with the note that the cluster is formed, and the steps that lead to a cluster which stands (7 to 10 and 12
-# to 15) are marked as done without this wizard: a first page that says "not run yet" there would send the reader back to work that
-# nobody has to do any more. A step that this wizard finished itself keeps its own note. An old cluster that is gone is noted as taken
-# down (CatchUp/Ends.ps1). Without anything new the task asks nothing.
+# to 15) are marked as done without this wizard: a first page that says "not run yet" or "not complete" there would send the reader back
+# to work that nobody has to do any more. A step that this wizard finished itself keeps its own note, and so does one that it ran for a
+# server which still joins. An old cluster that is gone is noted as taken down (CatchUp/Ends.ps1). Without anything new the task asks
+# nothing.
 
 # The steps that a cluster which stands has behind it: what had to be checked, given and planned for it, and what built it. Step 11 is not
 # one of them: it pauses a node of the old cluster.
@@ -65,18 +66,20 @@ function Get-CatchUpOpen {
     return @(Get-ParametersDoubts -Flat (ConvertTo-ParametersFlat -Sections $Want))
 }
 
-# The steps that get the mark "done without this wizard". Not one that is done already; once the cluster is noted as formed, not one
-# that this wizard has run since; not step 9 while the file lacks something ($Open: Get-CatchUpOpen); and none while the notes of the
-# steps cannot be read, for a save would write over them.
+# The steps that get the mark "done without this wizard". Not one that is done already; not one that this wizard has run while the
+# cluster was noted as formed and the plan holds a server that joins later: that run was for this server, and it is still open. Without
+# such a server the cluster has these steps behind it, however an earlier run of them ended. Not step 9 while the file lacks something
+# ($Open: Get-CatchUpOpen); and none while the notes of the steps cannot be read, for a save would write over them.
 function Get-CatchUpMarks {
     param($Seen, $File, [string[]]$Open)
     if (Get-PhaseStateDoubt) { return }
     $state = Read-PhaseState
-    $noted = Test-CatchUpNoted -File $File -New $Seen.New
+    $later = (@(Get-CatchUpServers -File $File -New $Seen.New).Count -gt @($Seen.New.Base.Nodes).Count)
+    $forLater = ($later -and (Test-CatchUpNoted -File $File -New $Seen.New))
     foreach ($number in $script:CatchUpSteps) {
         if ($number -eq 9 -and @($Open | Where-Object { $_ }).Count -gt 0) { continue }
         $note = $state["$number"]
-        if ((Get-PhaseMark -Note $note) -ne 'done' -and -not ($noted -and $note)) { $number }
+        if ((Get-PhaseMark -Note $note) -ne 'done' -and -not ($forLater -and $note)) { $number }
     }
 }
 

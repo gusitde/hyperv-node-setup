@@ -4,10 +4,11 @@
 # The files that hold the VM list of the site go in only after a yes. The first file of the zip, CONTENTS.txt,
 # lists the others: each with its size, the time it was last written and what it is, and what a reader sees.
 
-# The wizard's files that hold no VM list, each with what it is (CONTENTS.txt says it): the notes of the steps,
-# the answers, the records of the moves (step 5 with its copy, step 16), the parameters of the new cluster, the
+# The wizard's files that hold no VM list, each with what it is (CONTENTS.txt says it): the notes of the steps and of
+# the helpers, the answers, the records of the moves (step 5 with its copy, step 16), the parameters of the new cluster, the
 # record and the commands of the delegation, the names of the ports, the RAID notes.
-$script:SupportStateKinds = [ordered]@{ 'HyperV-Node.phases.json' = 'the notes of the steps'; 'HyperV-Node.answers.json' = 'the answers'
+$script:SupportStateKinds = [ordered]@{ 'HyperV-Node.phases.json' = 'the notes of the steps'
+    'HyperV-Node.helpers.json' = 'the notes of the helpers'; 'HyperV-Node.answers.json' = 'the answers'
     'HyperV-Node.moves.json' = 'the record of the moves'; 'HyperV-Node.moves.json.bak' = 'the copy of the record of the moves'
     'HyperV-Node.cluster-moves.json' = 'the record of the moves of step 16'; 'HyperV-Node.newcluster.json' = 'the parameters of the new cluster'
     'HyperV-Node.delegation-record.json' = 'the record of the delegation'; 'HyperV-Node.delegation-commands.txt' = 'the commands of the delegation'

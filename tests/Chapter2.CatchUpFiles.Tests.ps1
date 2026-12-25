@@ -85,6 +85,26 @@ Describe 'The catch-up: files and answers of the catch-up' {
             'Moving VMs \(step 16\) does not need it, a server that joins later \(step 18\) does\.')
     }
 
+    # Given a cluster that the catch-up noted as formed and that has every server of the plan, and steps 9, 10 and 14 whose last run did not
+    # go through; When C runs once more and is answered yes; Then these steps say done without this wizard, and a step that was done keeps
+    # its own note; So that nobody is sent back to steps that a cluster which stands has behind it; As measured by the marks and the words.
+    It 'S-CATCH-123: when no server of the plan joins later, an earlier run that did not go through gives way to the cluster that stands' {
+        $global:HVCatchUp.More.Address = '10.10.50.60'
+        $net = (Read-ChapterTwoParameters).network
+        $net | Add-Member -NotePropertyName storageVlans -NotePropertyValue @(711, 712) -Force
+        Save-ChapterTwoParameters -Sections ([ordered]@{ network = $net })
+        $null = Invoke-HVCatchUp
+        Save-ChapterTwoParameters -Sections ([ordered]@{ servers = @(@((Read-ChapterTwoParameters).servers)[0]) })
+        foreach ($one in @(9, 1), @(10, 1), @(12, 0), @(14, 3)) { Save-PhaseResult -Phase $one[0] -Code $one[1] }
+        $null = Invoke-HVCatchUp
+        Get-HVCatchUpText | Should -Match 'After a yes the first page says of step 9, 10, 14: done without this wizard\.'
+        $lines = @(Get-FirstPageEntries -State (Read-PhaseState))
+        @(7..15 | ForEach-Object { "$_ $($lines[$_ - 1].Mark)".Trim() }) |
+            Should -Be @('7 done', '8 done', '9 done', '10 done', '11', '12 done', '13 done', '14 done', '15 done')
+        $lines[11].Text | Should -Match ' done \(step ended '
+        $lines[13].Text | Should -Match ' done without this wizard \(seen '
+    }
+
     # Given VMs on this server and Hyper-V's commands not on it; When the catch-up looks at this server; Then nothing says that no VM is here.
     It 'S-CATCH-75: without the commands of Hyper-V nobody says that no VM is here' {
         Mock Get-Command { $null } -ParameterFilter { "$Name" -eq 'Get-VM' }

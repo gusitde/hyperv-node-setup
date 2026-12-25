@@ -49,14 +49,15 @@ Describe 'The first page: the zip of the logs for support' {
         Set-HVAnswers @('L', 'n', '', 'L', 'y', '', 'X')
         # When: the entry is chosen twice, the first time with no, the second with yes; then Exit
         Invoke-FirstPage -Cfg (New-HVCfg) | Should -Be 0
-        # Then: two zips; the first holds the logs and the state files, the second the VM-list files as well; never the other file
+        # Then: two zips; the first holds the logs and the state files, the second the VM-list files as well (and the note that L was used);
+        # never the other file
         $written = @(Get-HVLineMatch '^OK Written: ')
         $written.Count | Should -Be 2
         $paths = @($written | ForEach-Object { ($_ -replace '^OK Written: ', '') -replace ' \(.*$', '' })
         $paths | ForEach-Object { Split-Path -Leaf $_ } | Should -Match '^HyperV-Node-support_\d{8}-\d{6}(-\d+)?\.zip$'
         Split-Path -Parent $paths[0] | Should -Be $folder
         Get-HVZipNames -Path $paths[0] | Should -Be @($logs + $state + 'CONTENTS.txt' | Sort-Object)
-        Get-HVZipNames -Path $paths[1] | Should -Be @($logs + $state + $list + 'CONTENTS.txt' | Sort-Object)
+        Get-HVZipNames -Path $paths[1] | Should -Be @($logs + $state + $list + 'CONTENTS.txt' + 'HyperV-Node.helpers.json' | Sort-Object)
         # Then, as measured by the printed lines: the path, the size and the number of files (the list not counted), and what a reader sees
         for ($i = 0; $i -lt 2; $i++) {
             $null = $written[$i] -match '\((\d+\.\d) MB, ([\d,]+) bytes, (\d+) files and their list CONTENTS\.txt\)\.$'

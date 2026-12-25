@@ -74,6 +74,7 @@ function Invoke-FixKind {
     if ($mine.Count -eq 0) { Write-Line 'OK' 'No VM of the cluster has this issue now.'; return 0 }
     $picked = @(Read-FixVMs -Rows $mine)
     if ($picked.Count -eq 0) { Write-Line 'INFO' 'No VM was chosen. Nothing was changed.'; return 0 }
+    Set-HelperIdle $false
     $steps = @($picked | ForEach-Object { New-FixStep -Id $Id -Row $_ })
     $run = Invoke-FlowSteps -Title $name -Steps $steps -Ctx @{ Exit = $null; Said = ''; Cfg = $Cfg }
     $failed = @($run.Rows | Where-Object { $_.Result -eq 'FAIL' }).Count
@@ -100,9 +101,10 @@ function Read-FixPage {
     return @{ Rows = @($read.Rows); Code = $null }
 }
 
-# Helper F. Returns the exit code of the last helper that ran (0 when none ran).
+# Helper F. Returns the exit code of the last helper that ran (0 when none ran). A look at its list is no use of it (Set-HelperIdle).
 function Invoke-FixIssues {
     param($Cfg)
+    Set-HelperIdle
     Write-Title 'Fix issues - helpers for what the report found on the VMs'
     Write-Explain 'Each helper changes one thing on one VM of the cluster, on the node that holds it, after it said what it does, why,',
         'what the risk is (a restart of the VM, something that cannot be taken back) and asked. No cluster node is changed.'
