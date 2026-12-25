@@ -1,16 +1,21 @@
 # Hyper-V Node Setup Kit
 
-**Turn a Dell server into a Hyper-V node, link it with an Azure Local cluster, scan and size both
-sides, and move VMs between the cluster and the server in both directions, with every change shown
-and asked first.**
+**Move the VMs of an old Azure Local cluster to a new one. The wizard makes a Dell server the place
+between the two, scans and sizes both sides, builds the new cluster when there is none yet, and
+moves the VMs, with every change shown and asked first.**
 
 The kit is a wizard for Windows PowerShell 5.1 (`Setup-HyperVNode.ps1`) that runs on the server
-itself, a guide, and three pages that show what it does before you run it. The wizard sets the host
-up with one test VM, writes constrained delegation into Active Directory, scans this server and the
-cluster, and writes a sizing report: do the VMs of the cluster fit on this node, and how long would
-the move take. Step 5 then moves the VMs, one at a time, each one only after your yes. **To use it,
-read [the guide](GUIDE.html) first**: `GUIDE.html` is in the zip and in this repository, and you open
-it in a browser from the unzipped folder.
+itself, a guide, and three pages that show what it does before you run it. It has two chapters.
+
+- **Chapter 1, steps 1 to 6: the loaner.** It sets this server up as a Hyper-V host with one test VM, links it
+  with the old cluster in Active Directory, scans both sides, and writes a sizing report: do the VMs of the cluster fit on this
+  server, and how long would the move take. Step 5 then moves the VMs you mark, in both directions.
+- **Chapter 2, steps 7 to 18: the new cluster.** It frees one server, builds a new Azure Local cluster on it, and moves the
+  VMs of the old cluster to it. **Step 16 does that move alone**, also to a new cluster that was built without the wizard.
+
+**To use it, read [the guide](GUIDE.html) first**: `GUIDE.html` is in the zip and in this repository, and you open it in a
+browser from the unzipped folder. When you only move VMs from one Azure Local cluster to another,
+[MOVE-VMS.md](MOVE-VMS.md) is the one page for that day.
 
 <p align="center">
   <img src="docs/img/first-page.svg" alt="The first page of the wizard in a console window, from a stored run: the helpers under their letters R, D, T, P, F, S, L, U, I, C and X, chapter 1 with steps 1 to 4 done and steps 5 and 6 not run yet, chapter 2 with steps 7 to 18 not run yet, and the line that explains the marks" width="100%">
@@ -22,7 +27,7 @@ every change a task of its own with its command, a sizing report on one page tha
 before the first run, thirteen stored end-to-end runs, 65 numbered lab checks (L1 to L65) and more
 than 7,600 automated tests that need no server.
 
-**On this page:** [Why teams use it](#why-teams-use-it) | [What you get](#what-you-get) | [How it fits together](#how-it-fits-together) | [What it changes](#what-it-changes-and-what-it-never-does) | [See what you get](#see-what-you-get) | [Try it without a server](#try-it-without-a-server) | [On a server](#on-a-server) | [Step 5](#step-5-move-vms) | [What is in the box](#what-is-in-the-box) | [How it is checked](#how-it-is-checked) | [What is new](#what-is-new) | [Known limitations](#known-limitations-and-contributing) | [Licence](#licence)
+**On this page:** [Which way is yours](#which-way-is-yours) | [Why teams use it](#why-teams-use-it) | [What you get](#what-you-get) | [How it fits together](#how-it-fits-together) | [What it changes](#what-it-changes-and-what-it-never-does) | [See what you get](#see-what-you-get) | [Try it without a server](#try-it-without-a-server) | [On a server](#on-a-server) | [Step 5](#step-5-move-vms) | [What is in the box](#what-is-in-the-box) | [How it is checked](#how-it-is-checked) | [What is new](#what-is-new) | [Known limitations](#known-limitations-and-contributing) | [Licence](#licence)
 
 > [!IMPORTANT]
 > **This is a pre-release.** Version 2 has run on real servers in one lab only: one Dell server
@@ -39,6 +44,32 @@ than 7,600 automated tests that need no server.
 > supported way at all." So each run of step 5 asks one yes before the first task that moves a
 > running VM, and after a no every running VM of that run stays where it is. A VM that is off is
 > moved as it is, without that question.
+
+## Which way is yours?
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Segoe UI, Helvetica, Arial, sans-serif','fontSize':'14px','lineColor':'#64748b','primaryTextColor':'#0f172a','edgeLabelBackground':'#f8fafc'}}}%%
+flowchart TD
+    A(["You want the VMs of an<br>old Azure Local cluster<br>on a new one"]):::mine
+    A --> B{"Does the new cluster<br>stand already?"}
+    B -->|"yes"| C{"Where are the VMs<br>that still have to move?"}
+    C -->|"all on the old cluster"| W1["<b>Step 16 alone</b><br>no other step before it<br>or after it"]:::move
+    C -->|"some are on the loaner,<br>a server between the two"| W2["<b>C, then 16, 5, 6 and 17</b><br>C reads what is there<br>and what is left"]:::move
+    B -->|"no"| D{"Is there a loaner<br>with Hyper-V and a link<br>to the old cluster?"}
+    D -->|"no"| W3["<b>Chapter 1, steps 1 to 6</b><br>it makes a Dell server<br>the loaner"]:::change
+    D -->|"yes"| W4["<b>Chapter 2, steps 7 to 15</b><br>they build the new cluster"]:::change
+    W3 --> W4 --> W5["<b>Then 16, 5, 6 and 17</b>"]:::move
+    W1 --> P1["Read: MOVE-VMS.md"]:::mine
+    W2 --> P2["Read: UPDATE.md, the part<br>From the old cluster to a new<br>one that is there already"]:::mine
+    W5 --> P3["Read: DEPLOYMENT-GUIDE.md"]:::mine
+    classDef change fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef move fill:#fef3c7,stroke:#d97706,color:#78350f
+    classDef mine fill:#f1f5f9,stroke:#475569,color:#0f172a
+```
+
+Do you only want a server with Hyper-V, linked with a cluster, and no new cluster at all? That is chapter 1: steps 1 to 6. The whole way
+through the eighteen steps, a run of step 16, what happens to one VM, and what to do when something stops:
+[docs/FLOW-CHARTS.md](docs/FLOW-CHARTS.md).
 
 ## Why teams use it
 
@@ -75,12 +106,21 @@ than 7,600 automated tests that need no server.
 | 3 Scan both sides | Hardware, every VM with its size and state, storage health, the path between the two sides; a transfer test as a task of its own, only after a yes | Nothing (the transfer test writes two test files and deletes them) |
 | 4 Create the report | The sizing report as one HTML page, made from the saved scan | Nothing |
 | 5 Move VMs | First the path is proved with a test VM that the wizard makes in the cluster; then the VMs you mark move from the cluster to this server or back, one at a time, each checked, explained and asked (see [Step 5](#step-5-move-vms)) | The VMs you mark, on both sides, and the cluster role of each; after a yes, the Windows feature `RSAT-Clustering-PowerShell` on this server; never a VM that it knows as one of Azure Local itself |
+| 6 Migration report | One page that says what step 5 moved, from the record of the moves | Nothing |
+| 7 to 10 Get ready | The requirements, the rights, the names and addresses of the new cluster, and the plan: does everything fit at every stage | The tools on this server; after a yes for each, rights in Azure, in Active Directory and on the servers |
+| 11 to 15 Build the new cluster | One node of the old cluster is paused and handed over, checked, installed anew through its iDRAC, and formed into a new cluster with Azure | The old cluster (one paused node), **the server that is erased for the new cluster**, Active Directory and Azure |
+| 16 Move VMs to Azure Local | Scans the old and the new cluster, and moves the VMs you mark from the one to the other, by copy, one at a time: every task asked, or one typed yes for the whole list once a first VM has moved | The VMs you mark, and the cluster role of each on both clusters; the old disk files stay, unless you type yes |
+| 17 Take down the old cluster | Says whether anybody still needs the old cluster, and lists what it leaves behind | Nothing in this version |
+| 18 Add a server | Compares a server with the cluster that it is to join | Nothing in this version |
 
-The first page also has two helpers for the test VM: T, "Check the test VM", which prints its readiness
-list and only reads, and P, "Prepare the test VM for a move", which takes the ISO out of it and sets its
-boot order.
+The first page also has helpers, each under a letter. **C, "Catch up"**, is for a new cluster that was built without the wizard: it reads
+what is there and what is left. T, "Check the test VM", prints the readiness list of the test VM and only reads; P, "Prepare the test
+VM for a move", takes the ISO out of it and sets its boot order. All of them are in the [guide](GUIDE.html), chapter "Start the wizard".
 
 ## How it fits together
+
+This chart shows steps 1 to 5: what each works on, and what it changes there. The steps of chapter 2, and step 16 in detail, are in
+[docs/FLOW-CHARTS.md](docs/FLOW-CHARTS.md).
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'fontFamily':'Segoe UI, Helvetica, Arial, sans-serif','fontSize':'14px','lineColor':'#64748b','primaryTextColor':'#0f172a','edgeLabelBackground':'#f8fafc'}}}%%
@@ -136,6 +176,9 @@ the cluster commands of step 5 run on this server, never in a remote session.
 
 ## What it changes, and what it never does
 
+This part is about chapter 1 (steps 1 to 6) and step 16. What the other steps of chapter 2 change is in the table above and in
+[Chapter 2](#chapter-2-build-the-new-azure-local-cluster): they pause a node, erase and install a server, and form a cluster.
+
 **What it changes.** Every change on a server, in Active Directory or on the cluster is a task of its
 own, asked first:
 
@@ -150,6 +193,8 @@ own, asked first:
   `HyperV-Node.delegation-record.json`. On this host step 2 only refreshes the Kerberos tickets.
 - **The cluster** (step 5): the VMs you mark, which move to this server or back, and the cluster
   role of each, after your yes for that VM.
+- **Two clusters** (step 16): the VMs you mark, which move from the old cluster to the new one, and the cluster role of each on both. One
+  typed yes can stand for a whole list, once a first VM has moved that way with every question. It never covers the end of old disk files.
 - **Test files** (step 3): the transfer test, only after a yes, writes a 1 GB test file to the data
   volume of this server and one to the temp folder of a node, and deletes both.
 - **Two events in the log of Hyper-V** (every test whether port 6600, the one for live migration, answers): the node
@@ -229,9 +274,9 @@ failover cluster, but everything here is described and tested for Azure Local.
 
 For the work in its order, one stage at a time, as it was run on real servers, read the
 [deployment guide](DEPLOYMENT-GUIDE.md): what you do at each stage, what the wizard does, and how you
-know the stage is done. Its chapter 1 (prepare the loaner, scan the workloads, move the first
-workloads) is written; its chapters 2 and 3 (the new cluster, more nodes, the clean-up) are coming.
-Until then, the wizard's own chapter 2 is described in
+know the stage is done. Its chapter 1 prepares the loaner, scans the workloads and moves the first ones. Its chapter 2 builds the new
+cluster, or takes one that stands already, and moves every VM to it. Its chapter 3 says what is left to do by hand. The rules that
+chapter 2 keeps, and which of its tasks are real, are in
 [Chapter 2: build the new Azure Local cluster](#chapter-2-build-the-new-azure-local-cluster) below.
 
 1. Download `HyperV-Node-Setup-2.8.1.zip` from the
@@ -644,6 +689,10 @@ a server in the field, and each is a line that the wizard reads before it acts:
   answered with the name of the node or the service tag of the server, typed.
 
 **What changed, newest first**
+
+- **25 December 2026, night: the pages.** Flow charts ("Which way is yours?" above, and [docs/FLOW-CHARTS.md](docs/FLOW-CHARTS.md)), a chapter of the
+  guide on step 16, and the stages of chapter 2 in the [deployment guide](DEPLOYMENT-GUIDE.md). The code is the one of 2.8.1. The guide and
+  the deployment guide in the zip of 2.8.1 are from before this change: read the newer ones here.
 
 - **25 December 2026, evening (2.8.1): the first page says done only for what was done.** An independent reader of 2.8.0 found
   five cases in which it said more than that, and one more was found while they were repaired. See "What is new" below. No VM and no file depended on it.
@@ -1289,6 +1338,7 @@ sources of the pages and this README are not in the zip.
 | `tests/` | Pester tests by subject, with every Windows cmdlet stubbed and a stand-in server, so they run wherever PowerShell 7 runs |
 | `tools/` | `Test-CodeRules.ps1` and `Test-SourceRules.py` check the code rule; `Test-MockupRuns.py` checks that every console line of the step 5 screens of the mock-up is a line of a stored run; `build_readme_pictures.py` builds the pictures of this page from the stored runs; `build_release.py` makes the release zip, and `build_release.py --parts` writes `HyperVNode/Parts.psd1` and `AzureLocalCluster/Parts.psd1` (run it after a part file is added or removed) |
 | `source/` | The sources of the four pages, `guide/`, `report/`, `mockup/` and `dryrun/` (with the stored runs in `dryrun/runs/`), and their build scripts `source/build_*.py`; `readme/pictures.json` names the lines of each picture of this page |
+| `docs/FLOW-CHARTS.md` | The flow charts: the whole way, a run of step 16, one VM, and what to do when something stops |
 | `docs/img/` | The console pictures of this page, built from the stored runs |
 | `.github/ISSUE_TEMPLATE/` | The issue forms: a lab result, a correction, a gap |
 | `kit.json`, `CONTRIBUTING.md`, `LICENSE` | The kit manifest, the page for contributors, the licence |
