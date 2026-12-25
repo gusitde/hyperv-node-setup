@@ -1517,7 +1517,7 @@ INFO  Step 5 offers the repairs of a broken copy.</code></pre>
 <h2 id="step-16-move-vms-to-azure-local">Step 16: move VMs to Azure Local</h2>
 <p>Step 16 moves the VMs of an old Azure Local cluster (22H2 or later) straight to a new one. It is a step of chapter 2, and it works alone: no other step has to run before it, and none after it. It reads both clusters itself. The VMs move one after the other, by copy: each is off while it is copied, and only then.</p>
 <p>For the day itself there is one page with a list to tick off: <code>MOVE-VMS.md</code> in the repository of the wizard, <a href="https://github.com/gusitde/hyperv-node-setup" target="_blank" rel="noopener">https://github.com/gusitde/hyperv-node-setup</a>. This chapter says what each task does.</p>
-<p><strong>What it needs.</strong> This server reaches every node of both clusters. Your account is an administrator of this server and of every one of those nodes, and it is not in the group Protected Users: Windows ends the sign-in of such an account at other servers after four hours, in the middle of a copy too. You sit at the console or use Remote Desktop, and no policy ends your session when it is idle or disconnected. The server does not have to be a Hyper-V host.</p>
+<p><strong>What it needs.</strong> This server is a node of neither cluster: step 16 does not refuse one, and a move goes wrong then. It reaches every node of both clusters. Your account is an administrator of this server and of every one of those nodes, and it is not in the group Protected Users: Windows ends the sign-in of such an account at other servers after four hours, in the middle of a copy too. You sit at the console or use Remote Desktop, and no policy ends your session when it is idle or disconnected. The server does not have to be a Hyper-V host.</p>
 <h3 id="a-run-of-step-16-on-one-page">A run of step 16 on one page</h3>
 <pre><code>  16.1  installs the commands of Windows that this server lacks      asked
   16.2  you choose the old cluster, the new one, there a node and a volume; both are read
@@ -1554,6 +1554,7 @@ INFO  Step 5 offers the repairs of a broken copy.</code></pre>
 </tbody></table></div>
 <p>From V.2 to V.4 no cluster cares for the VM: it is not started again when its node fails.</p>
 <p><strong>How long a VM is off.</strong> From its shut-down until it is started at the new place. At 1 Gbps between the servers that is about 35 minutes for each 100 GB, for the copy and for reading it back. The list of the step reckons with the speed that the last moves on the same way had.</p>
+<p><strong>A network card with a dynamic hardware address (MAC)</strong> gets another address at the new place, and with DHCP the VM often gets another IP address. V.1 says so and prints the command that gives the card its old address. The line at the end does not say it.</p>
 <p><strong>A VM gets an hour to shut down</strong>, and six hours in a run with one yes: a server can install its updates on the way down. A start that fails is ordered again every minute: five times while you are at the window, and for up to three days in a run with one yes. Before each order the wizard looks whether the VM runs on another server already, for two of one VM must never run.</p>
 <h3 id="one-yes-for-the-whole-list">One yes for the whole list</h3>
 <p>After a first VM has moved with every question, the step offers one yes for all marked VMs. That first VM must have had 1 GB or more, must have run, must have moved from the same cluster to the same cluster, and must have come back with its network and its cluster role.</p>
@@ -1565,6 +1566,8 @@ INFO  Step 5 offers the repairs of a broken copy.</code></pre>
 <li><strong>S in the window ends the run after the VM that is moving.</strong> Never close the window for that: the VM that is being copied then stays off.</li>
 <li>That yes never deletes an old disk file, never starts a VM that was off (unless an earlier run of the step took it down), never turns a VM off that takes no shut-down, and never moves a VM that the directory names a domain controller.</li>
 <li>A VM that is not as the table showed it any more, or whose own check finds something, stays where it is, and the next one follows.</li>
+<li>Where the cloud layer of Azure Local runs, that yes also says that none of the marked VMs was made in Azure. A VM that was made there cannot become an Azure VM again on the new cluster.</li>
+<li>When an old server is silent at the end of a copy, the copy is kept and the server is asked again for up to twelve hours. The VM is off all that time: bring that server back.</li>
 <li>It is not offered to an account in the group Protected Users, nor when the domain controllers of the domain could not be read.</li>
 </ul>
 <h3 id="what-the-lines-at-the-end-say">What the lines at the end say</h3>
@@ -1572,20 +1575,24 @@ INFO  Step 5 offers the repairs of a broken copy.</code></pre>
 <div class="table-wrap"><table class="cols-3">
 <thead><tr><th>Words in the line</th><th>What it means</th><th>What you do</th></tr></thead>
 <tbody>
-<tr><td>moved ... it was away for 38:12</td><td>it runs at its new place</td><td>look at it, and let its owner look</td></tr>
+<tr><td>moved ... it was away for 38:12</td><td>it is at its new place, and it runs when no other words of this table follow in the line</td><td>look at it, and let its owner look</td></tr>
 <tr><td>its network is not proven</td><td>it answered no ping and took no connection before its move, so nothing could be compared</td><td>look at its network yourself</td></tr>
 <tr><td>WITHOUT its network</td><td>it had an address or an answer before, and has none now</td><td>look at the switch and the VLAN of the new server; its old files are your way back</td></tr>
-<tr><td>did not start there</td><td>it is at its new place, and off</td><td>read the reason in the line, then start it there</td></tr>
+<tr><td>WITHOUT the care of ...</td><td>it has no cluster role there: it is not started again when its node fails</td><td>make its role in Failover Cluster Manager</td></tr>
+<tr><td>did not start there</td><td>it is at its new place, and off</td><td>read the reason in the line. When one runs elsewhere, leave this one off and look at that one. Else start it there, and make its cluster role</td></tr>
+<tr><td>is registered on ... and it is still on ...</td><td>both servers know it</td><td>the line says which one is the VM. Never start the other one</td></tr>
 <tr><td>could NOT be started again</td><td>nothing was moved, and it is off at its old place</td><td>start it there; when the line says that one runs elsewhere, look at that one first</td></tr>
 <tr><td>it is still off</td><td>an earlier run took it down and was cut off, and nobody started it since</td><td>start it, when nobody turned it off on purpose</td></tr>
 <tr><td>could not be read</td><td>nobody could say where it is</td><td>look for it before anything else is done with it</td></tr>
 <tr><td>not started: ...</td><td>the run ended before its turn</td><td>nothing: it was not touched</td></tr>
 </tbody></table></div>
-<p>The step ends with exit code 0 when every marked VM moved and nothing is open, 1 when something is open, 2 when you stopped it, and 3 when a VM failed.</p>
+<p>The step ends with exit code 0 when every marked VM moved and nothing is open, 1 when something is open (also after S, when VMs of the list are left), 2 when you stopped it at a question, and 3 when a VM failed.</p>
 <h3 id="when-a-run-is-cut-off">When a run is cut off</h3>
 <p>The window was closed, or this server restarted, while a VM was copied: that VM is off on the old cluster, its files there are whole, and its cluster role is gone. Start the wizard, type 16 and let it scan. Task 16.2 names the VM and the commands that put it right. At the question "Is the move of ... settled as it is?" press Enter until that VM runs again.</p>
 <h3 id="the-way-back-for-a-vm-that-moved">The way back for a VM that moved</h3>
-<p>Its old disk files are still on the old cluster when you kept them. To bring the VM back, run step 16 in the other direction, onto a volume where its old folder does not lie: a folder that holds files stops the move at V.1. The VM is off once more for the same time. What it wrote at its new place comes with it. Never start the old copy while the VM runs at its new place.</p>
+<p>Its old disk files are still on the old cluster when you kept them. To bring the VM back, run step 16 in the other direction, onto a volume where its old folder does not lie: a folder that holds files stops the move at V.1. The VM is off once more for the same time. What it wrote at its new place comes with it. Never build a VM from the old files while the new one runs, and never start both.</p>
+<p><strong>Of two VMs that bear the same name only one can move:</strong> the other one is refused, because a VM of that name is on the new cluster already. Give it another name first.</p>
+<p><strong>Is none forgotten?</strong> A VM whose cluster role was stopped, or that is on a node that is down or paused, is not in the list. The scan says so in the lines X-3 and X-9: both have to read OK before the old cluster goes.</p>
 <p>What stops a VM from moving, and how you set it right, is in the chapter on step 5, "What stops a move": for a move by copy the reasons are the same.</p>
 <h2 id="a-run-without-the-first-page">A run without the first page</h2>
 <p>For a scheduled task or another script, the wizard can run one thing and end, without the first page. There are two switches for this. They cannot be used together.</p>
