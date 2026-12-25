@@ -79,6 +79,7 @@ Describe 'Keep the old disk files at the source' {
         $before = @(Get-HVKeepState)
         $cfg = @{ CopyVerify = 'hash'; PollSeconds = 1; GuestStopMinutes = 1 }
         Mock Get-MoveCopyVM { if ($Side -eq 'from') { [pscustomobject]@{ Name = 'APP-VM-01'; State = 'Off' } } }
+        Mock Get-MoveDiskFiles { @($global:HVKeepDisks | ForEach-Object { @{ Path = $_; Parents = @() } }) }
         Mock Remove-VM { $global:HVKeepSteps += 'off the source' }
         Mock Start-MoveCopyVM { $global:HVKeepSteps += 'started at the other side' }
         Copy-MoveFiles -List $list -Cfg $cfg

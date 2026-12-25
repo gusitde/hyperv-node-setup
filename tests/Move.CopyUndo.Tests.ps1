@@ -12,8 +12,9 @@ BeforeAll {
     $script:Cfg = @{ SettleSeconds = 0; PollSeconds = 1 }
     function script:New-HVPlanned { param([string]$Class = 'Msvm_PlannedComputerSystem')
         [pscustomobject]@{ Name = $script:Id.ToUpper(); CimSystemProperties = [pscustomobject]@{ ClassName = $Class } } }
-    # The VM at its source is off, as its copy found it; at the destination there is none.
+    # The VM at its source is off and has no disk, as its copy found it; at the destination there is none.
     function script:Set-UndoSource {
+        Mock Get-MoveDiskFiles { }
         Mock Get-MoveCopyVM { if ($Side -eq 'from') { [pscustomobject]@{ Name = 'APP-COPY03'; State = 'Off'; ConfigurationLocation = 'C:\VMs\APP-COPY03' } } }
     }
     function script:New-UndoPlan {

@@ -23,7 +23,7 @@ At a console, `-Step 3` asks "Measure the transfer rate?" in task 3.4, as it doe
 
 ### A window over SSH
 
-A window that you open over SSH from another computer can ask: `ssh -t <account>@<server>`, then `powershell`, then the wizard as at the console. This is the way to a server without a desktop (Server Core). No window opens there: ports, disks and VMs are marked with the keys of their lines, a path is typed, and a page is only named. Sign in with a password. After a sign-in with a key, Windows does not let the account sign in to other servers from there, so the wizard cannot read the cluster. A command that ssh runs without a terminal (`ssh <server> <command>`) cannot ask, as a scheduled task cannot.
+A window that you open over SSH from another computer can ask: `ssh -t <account>@<server>`, then `powershell`, then the wizard as at the console. This is the way to a server without a desktop (Server Core). No window opens there: ports, disks and VMs are marked with the keys of their lines, a path is typed, and a page is only named. Sign in with a password. After a sign-in with a key, Windows does not let the account sign in to other servers from there, so the wizard cannot read the cluster. A command that ssh runs without a terminal (`ssh <server> <command>`) cannot ask, as a scheduled task cannot. Move VMs at the console or over Remote Desktop: when the connection of SSH breaks, the wizard can end with it, and a VM that is being copied then stays off until you put the move right.
 
 ### Steps 1 and 2
 

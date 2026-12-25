@@ -172,11 +172,20 @@ cluster (Azure Local 22H2 or later) and on this server. The wizard runs on this 
 - This server reaches every node of both clusters. Letter C and the scan of step 16 name a node that they could not
   read, and why.
 - There is a backup of every VM that you can restore.
+- **Look some days before, for some VMs need work first.** Choose 16, and answer n to "Mark the VMs that move to the
+  other cluster, and move them?": up to there it only reads. The page `HyperV-Node.cluster-move.html` says for every
+  VM what is held against its move. An ISO that is still attached, a checkpoint, Hyper-V Replica and a virtual TPM are
+  shown as warnings there, and the VM's own check stops at them. Helper F takes the ISO out and deletes checkpoints
+  while the VM runs, but a large checkpoint takes hours to merge. A VM with a virtual TPM is not moved by the wizard:
+  `GUIDE.html`, "What stops a move", says what to do.
+- You move the VMs at the console of this server or over Remote Desktop, not in a window over SSH: such a window can end
+  with its connection, and a VM that is being copied then stays off.
 - While a VM moves, nobody signs this session out and nobody restarts this server or a node. Turn automatic
   restarts for updates off for these days.
-- **Nobody starts a VM at its old place while it is copied, or once it was moved.** Tell everybody who could. The wizard
-  looks at the old place again before it registers the copy: when the VM ran there meanwhile, the move ends with
-  nothing moved, and the hours of copying are lost.
+- **Nobody starts a VM at its old place while it is copied, or once it was moved, and nobody makes a checkpoint of it.**
+  Tell everybody who could, and pause the backup jobs of these VMs for that time: a backup can make a checkpoint of a VM
+  that is off. The wizard looks at the old place again before it registers the copy: when the VM ran there meanwhile, or
+  stands on other disk files, the move ends with nothing moved, and the hours of copying are lost.
 - **Do not click into the window of the wizard while it copies.** A click marks text there, and Windows holds the
   program until the mark is gone: the copy stands still and the VM stays off. When the title of the window begins with
   "Select", press Esc.
@@ -187,19 +196,26 @@ cluster (Azure Local 22H2 or later) and on this server. The wizard runs on this 
    folder of the wizard, with one name in each line: every VM that the old cluster had before its first VM left it, also
    those that are on this server by now. A list of the backup from before that day has them. Step 17 looks for each of
    them, and ends without that list when VMs have left already.
-2. **C, "Catch up".** Choose the new cluster, then the old one. Read the lines at the end. **K-5 is the one that
-   decides: it says whether the new cluster has room for the disks and the memory of every VM that still has to
-   move.** When it reads MISSING, make room first or move fewer VMs. Then answer y: the wizard takes over what it read.
+2. **C, "Catch up".** Choose the new cluster, then the old one. Read the lines at the end. **K-4 and K-5 are the ones
+   that decide: they say whether the new cluster has the memory for the VMs that run, and the room for the files of
+   every VM that still has to move.** When one of them reads MISSING, make room first or move fewer VMs. A VM of this
+   server that step 5 did not bring here is in neither sum: both lines end with how many those are, what they need, and
+   the first three names. Add them yourself when they move too. Then answer y: the wizard takes over what it read.
 3. **16, "Move VMs to Azure Local", for the VMs of the old cluster.** Choose the cluster that they leave, the one that
    takes them, and there a node and a volume. The page `HyperV-Node.cluster-move.html` lists every VM: can move, can
    move with a warning, cannot move as it is, each with its reason. **Mark one small VM first**, one that nobody
    misses for ten minutes. It is shut down, copied, compared, registered on the new cluster and started again.
 4. **Look at that VM yourself**: does it start, does its program answer, does it have its address? Only then go on.
+   It is a plain Hyper-V VM there, as it was before: you find it in Failover Cluster Manager and in Windows Admin
+   Center, and not among the VMs of the Azure portal.
 5. **16 again, for the others**, a few in one run. The list now says how long each of them will be off. Domain
-   controllers move alone, one at a time, and last.
+   controllers move alone, one at a time, and last, and only while another domain controller of the domain runs. That
+   holds for step 5 too.
 6. **5, "Move VMs", for the VMs on this server.** The wizard asks which of the two clusters you mean: choose the new
-   one, then "Move VMs from this server to the cluster".
-7. **6, "Migration report"**: the page that says what went where, and what is still open.
+   one, then "Move VMs from this server to the cluster". It warns that the path to this cluster is not proven, and asks
+   "Move VMs although the path is not proven?". Answer y, and move one small VM first here too.
+7. **6, "Migration report"**: the page of what step 5 moved. The moves of step 16 are not on it: they stand in the table
+   at the end of each run, and in its log. For what is still open on both sides choose C again.
 8. **17, "Take down the old cluster".** Task 17.1 only reads: it says whether anybody still needs the old cluster, with
    the names. This version takes nothing down.
 
@@ -243,8 +259,10 @@ it names the VM and the commands that put it right. Do not start that VM by hand
 - **Step 5 asks which cluster you mean** when a new cluster is noted and the settings still name the old one.
 - **Step 2 can be answered with no** between Windows Server and Azure Local: VMs move by copy there. The first page then
   shows the step as not needed, and counts it apart from the steps that ran.
+- **A VM that was used while it was copied keeps its newest data.** With 2.7.0 and older nobody may start it at its old
+  place meanwhile, or make a checkpoint of it: the older copy would take its place without a word.
 - **The wizard asks its questions in a window over SSH too** (`ssh -t`, signed in with a password): for a server without a
-  desktop. You mark with the keys there, and the pages are only named.
+  desktop. You mark with the keys there, and the pages are only named. For moves use the console or Remote Desktop.
 - **No password and no sign-in reaches a log of Windows any more.** A policy can make a server write down what every
   command of PowerShell is given ("Turn on Module Logging"). On a server with that policy, 2.7.0 and older left in the
   log, readable: the password of another account that you typed in step 2 or step 11, the two passwords and the key that

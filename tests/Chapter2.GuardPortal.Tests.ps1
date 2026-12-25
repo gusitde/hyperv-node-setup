@@ -1,8 +1,9 @@
 # The guard of the servers when the new cluster was formed by hand, in the portal, on a server that this wizard had freed, and nobody has
 # said so yet (letter C on the first page was not chosen): Azure has nothing at the place of the plan (S-GRD-15), only the record of
 # step 16 names the cluster (S-GRD-16), the system that runs on the server answers under a name of its own (S-GRD-17), or it does not
-# answer, or is switched off (S-GRD-18). And two rules of a release: a server that is a node of another cluster by now (S-GRD-19), and
-# what a version says that releases none (S-GRD-20). The stand-ins are those of Chapter2.Guard.Tests.ps1: no test asks a real
+# answer, or is switched off (S-GRD-18); the same for a server that step 13 never read, so that no name of it is noted (S-GRD-21, -22).
+# And two rules of a release: a server that is a node of another cluster by now (S-GRD-19), and what a version says that releases none
+# (S-GRD-20). The stand-ins are those of Chapter2.Guard.Tests.ps1: no test asks a real
 # directory, or reaches a real server or a real iDRAC. Fictional names only. ASCII only.
 
 BeforeAll {
@@ -210,6 +211,46 @@ Describe 'A new cluster that was formed by hand, and that the wizard was not tol
         $on = 'AZN-01 was off when its service tag was asked, and it is on now. Nothing was done: choose step 14 again'
         "$($row.Result): $($row.Detail)" | Should -Be "FAIL: $on"
         Get-PortalHarm | Should -Be '0 0 0'
+    }
+
+    # Given a server that step 13 never read, with a cluster on it that was built in the portal; When step 14 is chosen for it, and its system
+    # can be read; answers on the network and refuses to be read; or gives no answer; Then the first fails for what the system carries; the
+    # second fails and names it; and the third asks for the service tag and says that step 13 never read the server and that it can be a node
+    # of the new cluster; So that a system is never called silent while it answers, and nobody types the tag of a server that only looks
+    # empty; As measured by the rows, the words and no order to the power.
+    It 'S-GRD-21: a server that step 13 never read is judged by the system that its iDRAC names, and is not called silent when it answers' {
+        Set-PortalCluster
+        Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = [ordered]@{ namesToday = [ordered]@{} } })
+        (Invoke-PortalStep)[1].Detail | Should -Match '\Ait could not be prepared: AZN-R1 still has 40 VM\(s\): .* It is not shut down\z'
+        $global:HVServers.Remove('AZN-R1')
+        $global:HVGuard.Port = $true
+        $row = (Invoke-PortalStep)[1]
+        $row.Result | Should -Be 'FAIL'
+        $row.Detail | Should -Match ': step 13 never read AZN-01, and its iDRAC calls the system that runs there AZN-R1 now\. AZN-R1 answers, and could not'
+        $row.Detail | Should -Match 'it can be a node of the new cluster\. Nothing is switched off\.'
+        $global:HVGuard.Port = $false
+        (Invoke-PortalStep -Typed '')[1].Result | Should -Be 'STOP'
+        $said = 'Its iDRAC calls the system AZN-R1\. Step 13 never read this server: nobody knows what this system carries, and it can be a node of the new'
+        Get-PortalSaid | Should -Match $said
+        Get-PortalHarm | Should -Be '0 0 0'
+    }
+
+    # Given the same server, switched off, with an iDRAC that names its system, or that names none; When step 14 is chosen for it; Then the first
+    # asks for the service tag, names the system that would be erased and says that step 13 never read the server, and without the tag nothing
+    # is done; and the second is left out as switched off already; So that the disks of a cluster that is switched off are not erased without a
+    # word; As measured by the rows, the words and no order to the power.
+    It 'S-GRD-22: a server that is off and that step 13 never read is not passed over when its iDRAC names a system' {
+        Set-PortalCluster
+        Save-ChapterTwoParameters -Sections ([ordered]@{ prepare = [ordered]@{ namesToday = [ordered]@{} } })
+        $global:HVIdrac.Power = 'Off'
+        (Invoke-PortalStep -Typed '')[1].Result | Should -Be 'STOP'
+        Get-PortalSaid | Should -Match 'which is switched off\? The tasks after this one erase its system AZN-R1\.'
+        $said = 'calls the system that ran there last AZN-R1, and step 13 never read this server\. It can be a node of the new cluster, and nobody read'
+        Get-PortalSaid | Should -Match $said
+        Get-PortalHarm | Should -Be '0 0 0'
+        $global:HVIdrac.Says = ''
+        $row = (Invoke-PortalStep -Typed '')[1]
+        "$($row.Result): $($row.Detail)" | Should -Be 'SKIP: AZN-01 is switched off already'
     }
 
     # Given a server that step 17 released, which answers without a VM: as a node of its old cluster, with its cluster service stopped, and

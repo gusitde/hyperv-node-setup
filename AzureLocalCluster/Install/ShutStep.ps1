@@ -67,7 +67,8 @@ function Set-InstallShutBlind {
     $read = "$read nothing is forced. The service tag that you type is your word that it carries nothing."
     if (Get-InstallSaidName -Ctx $Ctx) { $read = "$read Its iDRAC calls the system $(Get-InstallSaidName -Ctx $Ctx)." }
     if (Get-InstallOtherName -Ctx $Ctx -Noted $Noted) {
-        $read = "$read Step 13 read it as ${Noted}: another system may run there since, and it can be a node of the new cluster."
+        if ($Noted) { $read = "$read Step 13 read it as ${Noted}: another system may run there since, and it can be a node of the new cluster." }
+        else { $read = "$read Step 13 never read this server: nobody knows what this system carries, and it can be a node of the new cluster." }
     }
     if ($started) {
         $Step.Ask = "Switch off $($plan.name) (service tag $($plan.serviceTag)) now? An install of this wizard has not ended there."
@@ -87,8 +88,10 @@ function Set-InstallShutOff {
     $Ctx.ServerRead = $null
     $Step.Data.Off = $true
     $Step.Ask = "Go on with $($plan.name) (service tag $($plan.serviceTag)), which is switched off? The tasks after this one erase its system $Other."
-    $read = "Now: the server is off. Its iDRAC calls the system that ran there last ${Other}, and step 13 read it as ${Noted}: another system was"
-    $read = "$read put on it since, it can be a node of the new cluster, and nobody read what it carries. The service tag that you type is"
+    $knew = 'step 13 never read this server'
+    if ($Noted) { $knew = "step 13 read it as ${Noted}: another system was put on it since" }
+    $read = "Now: the server is off. Its iDRAC calls the system that ran there last ${Other}, and $knew."
+    $read = "$read It can be a node of the new cluster, and nobody read what it carries. The service tag that you type is"
     $read = "$read your word that nobody needs it. To have it read, switch the server on and choose step 14 again."
     $Step.What = @($Step.What) + @(Split-ChapterTwoText -Text $read -Width 88)
 }

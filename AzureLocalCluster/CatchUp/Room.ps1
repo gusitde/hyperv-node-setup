@@ -68,6 +68,7 @@ function Get-CatchUpUnreadText {
     param($Seen, [object[]]$Rows)
     $out = @(Get-CatchUpBlind -Old $Seen.Old) + @(Get-CatchUpHiddenText -Old $Seen.Old)
     if ($Seen.Here.Why) { $out += "the VMs of this server could not be read ($($Seen.Here.Why))" }
+    elseif (-not $Seen.Here.Known) { $out += 'the record of the moves of step 5 cannot be used, so nobody knows which VMs of this server wait here' }
     return (@($out + @(Get-CatchUpUnsized -Rows $Rows) | Where-Object { $_ }) -join '; ')
 }
 
@@ -130,6 +131,17 @@ function Get-CatchUpOffText {
     return "; the $($off.Count) VM(s) that are off need $(Format-GB (Get-CatchUpSum -Rows $off -Key 'memNeedGB')) more once they are started"
 }
 
+# The VMs of this server that are in no sum, because step 5 did not bring them here, as the end of a sentence, or ''. Whether they move too is
+# for a person to say. $Key: which figure of a VM counts.
+function Get-CatchUpOthersText {
+    param([object[]]$Rows, [string]$Key)
+    $rows = @($Rows | Where-Object { $_ })
+    if ($rows.Count -eq 0) { return '' }
+    $size = Format-GB (Get-CatchUpSum -Rows $rows -Key $Key)
+    $names = Get-FirewallFew -Items @($rows | ForEach-Object { "$($_.name)" }) -Show 3
+    return "; not counted: $($rows.Count) VM(s) of this server that step 5 did not bring here ($size`: $names)"
+}
+
 # K-4 and K-5. The memory counts the VMs that run; the disks count them all. A VM that stands on both sides counts once.
 function Get-CatchUpRoomLines {
     param($Seen)
@@ -139,8 +151,11 @@ function Get-CatchUpRoomLines {
     $run = @{ Old = @($all.Old | Where-Object { $_.running }); Here = @($all.Here | Where-Object { $_.running }) }
     $both = @($all.Old) + @($all.Here)
     $memory = @{ Id = 'K-4'; Text = 'The new cluster has the memory for the VMs that run'; What = 'memory'; Key = 'memNeedGB'; Place = 'server' }
-    $more = @{ More = (Get-CatchUpOffText -Rows $both); Unread = (Get-CatchUpUnreadText -Seen $Seen) }
+    $others = @($Seen.Here.Others | Where-Object { $_ })
+    $runs = @($others | Where-Object { $_.running })
+    $more = @{ More = "$(Get-CatchUpOffText -Rows $both)$(Get-CatchUpOthersText -Rows $runs -Key 'memNeedGB')"; Unread = (Get-CatchUpUnreadText -Seen $Seen) }
     Get-CatchUpRoomLine -Line $memory -Rows $run -Room (Get-CatchUpMemoryRoom -New $Seen.New) -Seen $Seen @more
     $disk = @{ Id = 'K-5'; Text = 'The volumes of the new cluster have the room for the files of the VMs'; What = 'disk'; Key = 'usedGB'; Place = 'volume' }
-    Get-CatchUpRoomLine -Line $disk -Rows $all -Room (Get-CatchUpDiskRoom -New $Seen.New) -Seen $Seen -Unread (Get-CatchUpUnreadText -Seen $Seen -Rows $both)
+    $more = @{ More = (Get-CatchUpOthersText -Rows $others -Key 'usedGB'); Unread = (Get-CatchUpUnreadText -Seen $Seen -Rows $both) }
+    Get-CatchUpRoomLine -Line $disk -Rows $all -Room (Get-CatchUpDiskRoom -New $Seen.New) -Seen $Seen @more
 }

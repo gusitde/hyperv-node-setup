@@ -23,11 +23,11 @@ function Get-InstallNotedName {
 }
 
 # The name that the iDRAC gives when it is another one than step 13 noted, or ''. The first part of both counts, for one of them can stand
-# with its domain.
+# with its domain. A server that step 13 never read has no noted name: every system on it is one that nobody knows.
 function Get-InstallOtherName {
     param($Ctx, [string]$Noted)
     $said = Get-InstallSaidName -Ctx $Ctx
-    if (-not $Noted -or ($said -split '\.')[0] -eq ($Noted -split '\.')[0]) { return '' }
+    if (($said -split '\.')[0] -eq ($Noted -split '\.')[0]) { return '' }
     return $said
 }
 
@@ -37,11 +37,13 @@ function Get-InstallOtherName {
 function Get-InstallServerSeen {
     param($Ctx, $Guard, [string]$Name, [string]$Noted)
     $plan = $Ctx.Idrac.Plan
-    $other = [bool]($Noted -and $Name -ne $Noted)
+    $other = [bool]($Name -ne $Noted)
+    $knew = "step 13 never read $($plan.name)"
+    if ($Noted) { $knew = "step 13 read $($plan.name) as $Noted" }
     try { $facts = Get-ChapterTwoServerFacts -Server $Name }
     catch {
         if (-not $other -or -not (Test-ChapterTwoRemotePort -Server $Name)) { return $null }
-        throw ("step 13 read $($plan.name) as $Noted, and its iDRAC calls the system that runs there $Name now. $Name answers, and could not be " +
+        throw ("$knew, and its iDRAC calls the system that runs there $Name now. $Name answers, and could not be " +
             "read ($(Get-GuardProblem -Problem $_)): it can be a node of the new cluster. Nothing is switched off. Look at it yourself; when " +
             'nobody needs it, shut it down there, and choose step 14 again')
     }

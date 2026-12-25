@@ -1,4 +1,4 @@
-# Step 5 between two editions of Windows (S-COPYLINK-1 to S-COPYLINK-4): this server runs Windows Server, every node runs Azure Local, and
+# Step 5 between two editions of Windows (S-COPYLINK-1 to -4, and -9): this server runs Windows Server, every node runs Azure Local, and
 # the constrained delegation of step 2 is not there in either direction. VMs then move by copy, with the rights of the signed-in
 # account on each side, so step 5 needs no domain administrator. The edition is told by its number (OperatingSystemSKU 406 is Azure
 # Local), never by its name. One case per scenario, named after its id: Given is the set-up, When the action, Then and As measured by the
@@ -115,6 +115,28 @@ Describe 'Step 5 between Windows Server and Azure Local without the delegation' 
         Assert-CopyPlans -Name 'APP-OFF01' | Should -Be 1
         (Get-HVConsoleMatch $could).Count | Should -Be 0
         @(Get-HVMoveCalls -Name 'Compare-VM').Count | Should -Be 0
+    }
+
+    # Given a VM of this server and a cluster of the other edition whose nodes do not answer on the port of a live migration (TCP 6600), and then
+    # one of them not on that of the files either (TCP 445); When the VM is to go to the cluster; Then every node is offered and the move is
+    # planned as a copy, and the second time only that one is left out, for TCP 445 alone; So that no move by copy is refused for a port that
+    # it does not use; As measured by the lines about the nodes and the plan.
+    It 'S-COPYLINK-9: a node that is silent on the port of a live migration can take a VM by copy' {
+        foreach ($shut in '', 'azl-n1.corp.example:445') {
+            Initialize-HVOut -NoVms
+            Set-Pair
+            foreach ($node in 'azl-n1', 'azl-n2', 'azl-n3') { $global:HVWorld.Ports["$node.corp.example:6600"] = $false }
+            if ($shut) { $global:HVWorld.Ports[$shut] = $false }
+            $null = Add-HVOutVm -Name 'APP-OFF01' -State 'Off'
+            Install-PlanSpy
+            Clear-HVRun
+            Invoke-HVOutRun -Answers @('1', '1', 'n') | Out-Null
+            Assert-CopyPlans -Name 'APP-OFF01' | Should -Be 1
+            $left = @(Get-HVLineMatch 'is not offered as the destination')
+            if (-not $shut) { $left.Count | Should -Be 0; continue }
+            $why = 'it does not answer on TCP 445 from this server: it cannot take a VM from here'
+            $left | Should -Be @("INFO AZL-N1 is not offered as the destination: $why.")
+        }
     }
 
     It 'S-COPYLINK-4: one edition on both sides, or a node that could not be read: the delegation is needed and Hyper-V is asked, as before' {

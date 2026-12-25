@@ -148,6 +148,16 @@ Only a VM on a node without the cluster's care (but not in the case of the older
 
 A session that cannot ask writes nothing to the record.
 
+### A VM that is used while it is copied
+
+In a move by copy the VM is off from its shut-down until it is registered at the other side: hours for large disks, and nothing keeps it off. Somebody can start it at its source meanwhile, and a backup can make a checkpoint of it there. So the wizard reads it at its source once more before the copy is registered, and again right before it is taken off its source: its state, the disk files it stands on, and the size and the time of each disk that was copied.
+
+- **It runs there, a disk was written to, or it stands on other disk files.** After a checkpoint a VM writes to a new file, and the disk that was copied is only the parent of that file. Before the registration the copies are removed and nothing was moved. The line says "<VM> was started on <source> while it was copied (it is <state> now): what it writes there is not in the copy", or that one of its disks was written there after it was read, or "<VM> got a checkpoint on <source> while it was copied, or its disks were changed: what was written there since is not in the copy. Its disks there now: <names>". After the registration the VM stays at its source, and the copy stays registered at the other side, off. The error ends with "The one on <source> is the VM, with the newer data. Never start the one on <destination>, and take it away:" and the command for it.
+- **Only the time of a disk is another one.** The disk is read again: "The time of <file> is another one at the source than after its copy: it is read again and compared." When its SHA-256 is the same, the move goes on.
+- **The source does not answer.** WARN "<source> does not answer: <first line>. The copy is kept, and the server is asked again for some minutes." After five minutes without an answer the copies are removed and nothing was moved. After the registration the error says to look at the VM at its source before one of the two is started.
+
+Before the first file is copied, the window says what to leave alone: nobody starts the VM at its source or makes a checkpoint of it, and nobody clicks into the window (Windows holds the copy while text is marked in it; Esc lets it go on).
+
 ### A copy that was broken off
 
 Before a VM is shut down for its copy (see "A move by copy: keep the old disk files at the source"), the move writes a mark into the record of the moves (key `copies`) and reads it back: when the copy began, the VM and its id, the two servers, the folder at the destination, the files that the copy writes there, and the state and automatic start action of the VM before the move. When the record cannot be saved, nothing is moved: the task fails with "the record could not be saved in <file>: nothing is changed". The mark is closed when the move ends, however it ends ("moved", or "ended with an error <how far it got>. <what was put back> The error: <first line>"; the record keeps 300 characters of it). Before the copy, one INFO line says what a closed window would leave:

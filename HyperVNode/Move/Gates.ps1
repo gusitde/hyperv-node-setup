@@ -40,11 +40,12 @@ function Get-UsableNodes {
 }
 
 # Why a usable node cannot take a VM from here, or '': its ports of a move (TCP 6600 for live
-# migration, TCP 445 for the files) must have answered from this server when the link was read.
+# migration, TCP 445 for the files) must have answered from this server when the link was read. A
+# pair of two editions moves by copy, and a copy needs TCP 445 alone (Cluster/NodeNeeds.ps1).
 function Get-NodeDestinationWhy {
     param($Node)
     $shut = @()
-    if (-not $Node.Port6600) { $shut += '6600' }
+    if (-not $Node.Port6600 -and -not $Node.TwoEditions) { $shut += '6600' }
     if (-not $Node.Port445) { $shut += '445' }
     if ($shut.Count -eq 0) { return '' }
     return "it does not answer on TCP $($shut -join ' and ') from this server: it cannot take a VM from here"

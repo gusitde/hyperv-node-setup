@@ -36,6 +36,7 @@ Describe 'The move by copy: an import whose answer was lost' {
         Mock Compare-VM { @{ VM = 'planned'; Incompatibilities = @() } }
         foreach ($name in 'Set-MoveCopyDisks', 'Connect-MoveCopyCards') { Mock $name { } }
         Mock Get-MovePlannedVM { $null }
+        Mock Get-MoveDiskFiles { }
         Mock Import-VM { $global:HVAnswerDone += 'import'; throw 'The RPC server is unavailable.' }
         # At its source (this server) the VM is off. At the destination there is none before the import.
         Mock Get-MoveVM {

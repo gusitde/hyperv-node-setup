@@ -436,6 +436,8 @@ first page (unattended they only read: the transfer test is left out), and `-Che
 readiness list. Start PowerShell with `-NonInteractive` for such a run: the wizard then never asks.
 A window that came over SSH with a terminal (`ssh -t`) is no such run: a person sits at it, and the
 wizard asks there as it does at the console. It opens no windows there: you mark with the keys.
+Move VMs at the console or over Remote Desktop: a window over SSH can end with its connection, and a
+VM that is being copied then stays off.
 
 ```powershell
 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Program Files\HyperV-Node-Setup\Setup-HyperVNode.ps1" -Step 3
@@ -630,13 +632,14 @@ a server in the field, and each is a line that the wizard reads before it acts:
   - **Letter C on the first page, "Catch up".** It asks which cluster is the new one and which the old one, and
     reads both and this server (CU.1 to CU.4): the servers with their service tags, the version, the place in
     Azure, the networks, the storage, the witness and the time servers of the new cluster, and the VMs that are
-    still to move. The page `HyperV-Node.catchup.html` shows what is done and what is left. Line K-5 adds up
-    the disks and the memory of every VM that is still to move and compares them with what the new cluster has
-    free. After a yes task CU.5 writes what was read into the parameters file, and marks the steps that the
-    finished cluster has settled: 7 to 10 and 12 to 15 (step 9 only when the file lacks nothing). A value that
-    could not be read is said and never filled in: a finished cluster does not say which six addresses its
-    services have. The files as they were stay beside the new ones, with "before-catchup" in their names. It
-    changes no server, and can be run again at any time.
+    still to move. The page `HyperV-Node.catchup.html` shows what is done and what is left. Line K-4 adds up
+    the memory of the VMs that run, and line K-5 the files of every VM that is still to move: both say whether
+    the new cluster has that free, and name the VMs of this server that step 5 did not bring there, because they
+    are in neither sum. After a yes task CU.5 writes what was read into the parameters file, and
+    marks the steps that the finished cluster has settled: 7 to 10 and 12 to 15 (step 9 only when the file
+    lacks nothing). A value that could not be read is said and never filled in: a finished cluster does not say
+    which six addresses its services have. The files as they were stay beside the new ones, with
+    "before-catchup" in their names. It changes no server, and can be run again at any time.
   - **Step 17 reads and proves; it takes nothing down yet.** Task 17.1 stops, with the names, while a VM, a role,
     an open file, another computer or a move that did not end still needs the old cluster. Task 17.2 reads what is
     still stored on its servers and asks about the backup. Task 17.3 lists what the cluster leaves in Azure, in the
@@ -649,6 +652,12 @@ a server in the field, and each is a line that the wizard reads before it acts:
   - **A VM behind a stopped role is named (step 16, line X-9).** Hyper-V does not list the VM of a cluster role that
     was stopped, so no scan could show it. The line names each such role with its node. The other VMs can move.
   - **Copies are faster (steps 5 and 16).** See "Step 5" above; the way of the files and their check are the same.
+  - **An older copy never takes the place of its VM (steps 5 and 16).** A VM is off for hours while it is copied,
+    and somebody can start it at its old place meanwhile, or a backup makes a checkpoint of it there. So the
+    wizard reads it there once more before the copy is registered, and again before the VM is taken off its old
+    place: its state, the files it stands on, and their size and time. When one of them is another one, the move
+    ends, and the words say which of the two is the VM. A server that is silent at that moment is asked again for
+    some minutes, so that one lost answer does not cost the hours of a copy. 2.7.0 and earlier do not look again.
   - **One guard for every server (steps 13 and 14).** Before a server is prepared, installed or cleared, the wizard
     asks whether it is a node of the new cluster, or one of the old cluster that step 17 has not released. Then it
     is refused, with the reason.
@@ -1289,11 +1298,13 @@ way from an old cluster to a new one that is there already, step by step.
 - **The last three steps stand in the order of the work:** 16 moves the VMs, 17 takes down the old cluster, 18 adds a
   server. Up to 2.7.0 step 16 was "Add a server" and step 18 was "Move VMs to Azure Local". The marks go with their
   steps.
-- **Repairs that matter if you run 2.7.0 or older.** Each is told in full above, under 23 December 2026:
+- **Repairs that matter if you run 2.7.0 or older.** Each is told in full above, under 23 and 24 December 2026:
   - Task 11.4 could end with "Access is denied" and leave the paused node half taken out of the VM placement of
     Azure Local. With 2.7.0 and older, answer no there.
   - After a move that was cut off, a second copy of the same VM could be started when its node was down or paused.
     Now every node is asked before a VM is offered.
+  - A VM that was started at its old place while it was copied, or got a checkpoint there, was replaced by its older
+    copy. Now such a move ends with nothing moved.
   - Old disk files were offered for deletion without asking whether another VM uses them. Now they are asked for.
   - In step 5 a VM that came from another cluster went to the volume of the same name, and not to the chosen one.
 

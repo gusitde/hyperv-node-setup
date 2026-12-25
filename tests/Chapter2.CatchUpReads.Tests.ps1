@@ -133,7 +133,8 @@ Describe 'What the catch-up reads' {
         Set-HVCatchUpReadHere -Ctx $ctx
         Get-CuRoom -Ctx $ctx -K 4 |
             Should -Be ('K-4 OK: the VMs need 8 GB of memory (4 GB on the old cluster, 4 GB on this server); the 1 VM(s) that are off need 4 GB more ' +
-                'once they are started; AZL-REAL has 56 GB for them')
+                'once they are started; not counted: 1 VM(s) of this server that step 5 did not bring here (4 GB: LOCAL-VM-1); AZL-REAL has 56 GB ' +
+                'for them')
         Get-CuRoom -Ctx $ctx -K 5 | Should -Match '^K-5 OK: '
         $global:HVCatchUp.Memory = 14
         $line = @(Get-CatchUpRoomLines -Seen $ctx.CatchUp)[0]

@@ -46,6 +46,20 @@ function Set-MoveCopyAsked {
     $Plan.Asked = @{ State = $State; Disks = @($Plan.Row.files | Where-Object { $_ } | ForEach-Object { "$($_.Path)" }) }
 }
 
+# The files of the disks that a VM ($Vm: read now) stands on, as a list in words, when they are not the ones in $Known, and '' when they are.
+# Asked both ways: after a checkpoint the VM writes to a new file, and the one that was known keeps its size and its time. -Leaf: the names
+# without their folders, for a sentence that is cut when it gets long (Get-MoveErrorLine).
+function Get-MoveDisksOther {
+    param($Plan, $Vm, [string[]]$Known, [switch]$Leaf)
+    $now = @(Get-MoveDiskFiles -Vm $Vm -Fqdn "$($Plan.From)" | Where-Object { $_ } | ForEach-Object { "$($_.Path)" })
+    $new = @($now | Where-Object { $Known -notcontains $_ })
+    $gone = @($Known | Where-Object { $now -notcontains $_ })
+    if ($new.Count + $gone.Count -eq 0) { return '' }
+    if ($now.Count -eq 0) { return 'none' }
+    if ($Leaf) { $now = @($now | ForEach-Object { $_.Split('\')[-1] }) }
+    return ($now -join '; ')
+}
+
 # Why a VM ($Vm: read now) is not the one any more that the question of its move was about, as a sentence without its full stop, or '': it
 # was started or shut down since, or its disks are other files. A checkpoint does that: the VM writes to a new file from then on, and
 # the copy would take the ones that the question knew. An error of the read goes to the caller.
@@ -56,24 +70,45 @@ function Get-MoveCopyChanged {
     $name = "$($Plan.Row.name)"
     if (-not $Vm) { return "$name is not on $(Get-MoveSideText -Plan $Plan -Side 'from') any more" }
     if ("$($Vm.State)" -ne $asked.State) { return "$name was $($asked.State) when its move was asked about, and is $($Vm.State) now" }
-    $now = @(Get-MoveDiskFiles -Vm $Vm -Fqdn "$($Plan.From)" | Where-Object { $_ } | ForEach-Object { "$($_.Path)" })
-    $new = @($now | Where-Object { $asked.Disks -notcontains $_ })
-    $gone = @($asked.Disks | Where-Object { $now -notcontains $_ })
-    if ($new.Count + $gone.Count -eq 0) { return '' }
+    $other = Get-MoveDisksOther -Plan $Plan -Vm $Vm -Known @($asked.Disks)
+    if (-not $other) { return '' }
     return ("the disks of $name are not the files any more that its move was asked about (a checkpoint was made or deleted, or a disk was added or " +
-        "taken off): they are $($now -join '; ') now")
+        "taken off): they are $other now")
 }
 
-# Why a copy is not its VM any more, as a sentence without its full stop, or '': the VM was started at its source while it was copied, or it
-# ran there meanwhile and wrote to a disk. Nothing holds it off for those hours: whoever owns it sees a VM that is off. An error of the
-# read goes to the caller: a source that says nothing proves nothing.
+# How often a source that does not answer is asked again after a copy, and the seconds between: hours of work hang on that one read.
+$script:MoveSourceAsk = @{ Tries = 20; Seconds = 15 }
+
+# The VM at its source as it is now, or $null. A server can be silent for a moment (a restart of a service, a network that comes back): a read
+# that ends with an error is made again for some minutes. The last error goes to the caller.
+function Get-MoveCopySourceNow {
+    param($Plan)
+    $wait = 'The copy is kept, and the server is asked again for some minutes.'
+    for ($try = 1; $try -lt $script:MoveSourceAsk.Tries; $try++) {
+        try { return (Get-MoveCopyVM -Plan $Plan -Side 'from') } catch { $why = (Get-MoveErrorLine $_).TrimEnd('.') }
+        if ($try -eq 1) { Write-Line 'WARN' "$(Get-MoveSideText -Plan $Plan -Side 'from') does not answer: $why. $wait" }
+        Start-Sleep -Seconds $script:MoveSourceAsk.Seconds
+    }
+    return (Get-MoveCopyVM -Plan $Plan -Side 'from')
+}
+
+# Why a copy is not its VM any more, as a sentence without its full stop, or '': the VM was started at its source while it was copied, it
+# ran there meanwhile and wrote to a disk, or it stands on other files now: after a checkpoint it writes to a new one, and the copied disk
+# is only its parent. Nothing holds it off for those hours: whoever owns it sees a VM that is off. An error of the read goes to the
+# caller: a source that says nothing proves nothing.
 function Get-MoveCopyStale {
     param($Plan, $Cfg, [object[]]$List)
     $name = "$($Plan.Row.name)"
     $from = Get-MoveSideText -Plan $Plan -Side 'from'
-    $vm = Get-MoveCopyVM -Plan $Plan -Side 'from'
+    $vm = Get-MoveCopySourceNow -Plan $Plan
     if (-not $vm) { return "$name is not on $from any more" }
     if ("$($vm.State)" -ne 'Off') { return "$name was started on $from while it was copied (it is $($vm.State) now): what it writes there is not in the copy" }
+    $copied = @($List | Where-Object { $_ -and $_.Kind -eq 'disk' } | ForEach-Object { "$($_.Source)" })
+    $other = Get-MoveDisksOther -Plan $Plan -Vm $vm -Known $copied -Leaf
+    if ($other) {
+        return ("$name got a checkpoint on $from while it was copied, or its disks were changed: what was written there since is not in the copy. " +
+            "Its disks there now: $other")
+    }
     foreach ($file in @($List | Where-Object { $_ -and $_.Kind -eq 'disk' })) {
         if (Test-MoveDiskAsRead -File $file -PollSeconds ([int]$Cfg.PollSeconds)) { continue }
         return "$name ran on $from while it was copied: its disk $($file.Source) was written there after it was read, and that is not in the copy"
@@ -118,7 +153,7 @@ function Remove-MoveCopySource {
     $drop = Get-MoveCopyDropText -Plan $Plan
     $said = ''
     try {
-        if (-not (Get-MoveCopyVM -Plan $Plan -Side 'from')) { return }
+        if (-not (Get-MoveCopySourceNow -Plan $Plan)) { return }
         $newer = Get-MoveCopyStale -Plan $Plan -Cfg $Cfg -List $List
         if (-not $newer) {
             try { Remove-VM -VM $Stop.Vm -Force -ErrorAction Stop; return } catch { $said = (Get-MoveErrorLine $_).TrimEnd('.') }

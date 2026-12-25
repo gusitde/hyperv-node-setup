@@ -161,6 +161,37 @@ Describe 'The catch-up: the room for the VMs, and the order of the work' {
         }
     }
 
+    # Given VMs on this server and a record of step 5 that is cut in the middle; When the lines of the room are made; Then both read NOT CHECKED and
+    # say that nobody knows which VMs of this server wait here; So that room for a part of the VMs is never called enough; As measured by the
+    # lines.
+    It 'S-CATCH-121: the room is NOT CHECKED while the record of step 5 cannot be used' {
+        [System.IO.File]::WriteAllText((Get-HVMoveRecordPath), '{ "Moves": ')
+        $ctx = Get-CuSeen
+        $but = 'but the record of the moves of step 5 cannot be used, so nobody knows which VMs of this server wait here'
+        foreach ($id in 'K-4', 'K-5') { Get-HVCatchUpLine -Ctx $ctx -Id $id | Should -Match "^$id NOT CHECKED: .*; $but`$" }
+    }
+
+    # Given a VM of this server that step 5 did not bring, that runs and is larger than the whole new cluster; the same one switched off; and none
+    # at all; When the lines of the room are made; Then K-4 says how many of them run, and K-5 how many there are, with their size and names, as
+    # not counted, and the sums stay without them; a VM that is off is named by K-5 alone; and without one neither line has these words; So that
+    # who wants to move them too knows that their room is in no sum; As measured by the lines.
+    It 'S-CATCH-122: the VMs of this server that step 5 did not bring are named as not counted' {
+        $none = 'not counted: 1 VM\(s\) of this server that step 5 did not bring here'
+        (Get-CuRow 'LOCAL-VM-1').usedGB = 90000
+        $ctx = Get-CuSeen
+        Get-HVCatchUpLine -Ctx $ctx -Id 'K-4' | Should -Match "^K-4 OK: the VMs need 8 GB of memory .*; $none \(4 GB: LOCAL-VM-1\); AZL-REAL has"
+        Get-HVCatchUpLine -Ctx $ctx -Id 'K-5' | Should -Match "^K-5 OK: the VMs need 80 GB of disk .*; $none \(87\.89 TB: LOCAL-VM-1\); AZL-REAL has"
+        $row = Get-CuRow 'LOCAL-VM-1'
+        $row.running = $false
+        $row.state = 'Off'
+        $ctx = Get-CuSeen
+        Get-HVCatchUpLine -Ctx $ctx -Id 'K-4' | Should -Not -Match 'not counted'
+        Get-HVCatchUpLine -Ctx $ctx -Id 'K-5' | Should -Match $none
+        $global:HVAcross.Rows = @($global:HVAcross.Rows | Where-Object { $_.name -ne 'LOCAL-VM-1' })
+        $ctx = Get-CuSeen
+        foreach ($id in 'K-4', 'K-5') { Get-HVCatchUpLine -Ctx $ctx -Id $id | Should -Match "^$id OK: (?!.*not counted)" }
+    }
+
     # Given a VM that stands on the old cluster and on this server; When the room is added up; Then its files count once; So that nobody frees
     # room that is not needed; As measured by the sum of line K-5.
     It 'S-CATCH-108: a VM that stands on both sides needs its room once' {

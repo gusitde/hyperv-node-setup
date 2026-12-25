@@ -223,7 +223,7 @@ function Get-MoveCopyReady {
 }
 
 # The tasks of a move by copy once its mark is written: the shut-down, the copy, a look at the source (a VM that was
-# started there meanwhile is not the copy any more: Get-MoveCopyStale), the registration at
+# started there meanwhile, or got a checkpoint, is not the copy any more: Get-MoveCopyStale), the registration at
 # the destination, and the end at the source. $Run.Stage says how far it got (for the lines of a copy
 # that is broken off). Returns the seconds from its shut-down until it was started again (or
 # registered, for a VM that was off). Throws when it fails; up to the registration nothing was
@@ -237,7 +237,8 @@ function Invoke-MoveCopySteps {
     $Run.Stage = 'copying'
     try {
         Write-Line 'INFO' "The copy of $name to $(Get-MoveSideText -Plan $Plan -Side 'to') starts now. Leave this window open until it has ended."
-        Write-Line 'INFO' "Nobody may start $name on $(Get-MoveSideText -Plan $Plan -Side 'from') meanwhile: the move would end with nothing moved."
+        Write-Line 'INFO' ("Nobody may start $name on $(Get-MoveSideText -Plan $Plan -Side 'from') or make a checkpoint of it there meanwhile: the move " +
+            'would end with nothing moved.')
         Write-Line 'INFO' 'Do not click into this window: Windows holds the copy while text is marked in it. Esc lets it go on.'
         $Run.Sum = Copy-MoveFiles -List $List -Cfg $Cfg
         $stale = Get-MoveCopyStale -Plan $Plan -Cfg $Cfg -List $List
