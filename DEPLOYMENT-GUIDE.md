@@ -152,9 +152,8 @@ Read this before you promise a date to anybody.
    Azure Local, in either direction. The wizard asks Hyper-V first. Where Hyper-V refuses the pair
    of servers, the wizard moves a VM by copy: it shuts the VM down, copies its files, compares each
    copy with its file, registers the VM at the other side with the same identity, and starts it.
-2. **How long.** On a 1 Gbit/s network a VM whose disk files hold 10.4 GB was away 5 minutes and
-   13 seconds on the way to the cluster and 3 minutes and 6 seconds on the way back. Plan with half
-   a minute for each GB of disk files, then measure your own network in stage 11. The lists of the
+2. **How long.** On a network of 1 Gbps plan with about 35 minutes for each 100 GB of disk files (see "Planning the
+   stop time of a VM" at the end of chapter 1). The first VM that you move shows the speed of your own network. The lists of the
    wizard show what the disks of each VM hold.
 3. **The configuration version decides where a VM can go.** A VM moves to a server that runs its
    version or a newer one, never to an older one. A server with Windows Server 2022 takes VMs up to
@@ -165,9 +164,9 @@ Read this before you promise a date to anybody.
    in Azure) out of its cluster, and such a VM cannot be made an Azure Local VM again. The server
    cannot see which VMs were made in Azure, so the wizard asks you for each VM, with the typed word
    `yes`. A VM that arrives on the cluster is a plain Hyper-V VM for Azure: Azure does not show it.
-5. **The old files are removed.** Once the compared copy is registered and started, the wizard
-   takes the VM off the source and removes its old disk files there. From then on the copy is the
-   VM. This is why the backup of stage 1 comes first.
+5. **The old files stay, unless you type yes.** Once the compared copy is registered, the wizard takes the VM off the source.
+   From then on the copy is the VM. Its old disk files are deleted only after the typed word yes; Enter keeps them, and they are your
+   way back. The backup of stage 1 comes first all the same.
 6. **A MAC address that Hyper-V gave changes.** A network card with a dynamic MAC address gets
    another address when the VM starts on another server. A DHCP reservation or a licence that is
    tied to the address breaks. After each move the wizard prints, for each such card, the command
@@ -224,6 +223,7 @@ The wizard checks the server and shows its first page:
      L) Logs: collect them in one zip for support (it only reads, and writes one zip file)
      U) Update: put a newer version of the wizard into this folder (what you have done stays)
      I) Import: bring what an earlier install saved into this folder (its folder is not changed)
+     C) Catch up: read a cluster that was built without this wizard, and show what is left
      X) Exit
 
   Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads
@@ -441,40 +441,26 @@ guest), and 12.4 deletes checkpoints, which cannot be taken back. Plan the stop 
 owner of each VM. Processor compatibility is needed only for a move while the VM runs; a move by
 copy shuts the VM down anyway.
 
-### Stage 11. Step 5: prove the path with the test VM
+### Stage 11. Step 5: prove the path with a test VM
 
-Before a VM that matters moves, the test VM travels the whole way: to a cluster node, under the
-care of the cluster, out of it again, and back. Step 5 moves no other VM until this proof is in
-its record.
+Before a VM that matters moves, a small test VM shows that the way and the rights are right. The wizard makes it in the cluster, with a cluster
+role as your VMs have one, and moves it to this server with the same tasks. This is a rehearsal and not a condition: without it the wizard
+asks one question before it moves VMs.
 
 1. Choose **5** on the first page. The first time, the wizard asks to install the cluster commands
    on the server (the Windows feature `RSAT-Clustering-PowerShell`). Say yes. It needs no restart
    and does not make the server a cluster node.
 2. Read the page. It says what Microsoft supports and what it does not, and what the wizard found
    on this cluster.
-3. Choose **1) Prove the path: move the test VM to a cluster node and back**.
+3. Choose **1) Prove the path: make a test VM in the cluster and move it to this server**. Read the rights that it needs: one that is
+   missing is named, with how it is given.
 4. Choose the node and the volume when the wizard asks. Azure Local keeps the volume
-   `Infrastructure_1` for itself: it is not offered. On the node the test VM lies in a folder of
-   its own, `HVNode-PathTest`, on the volume you chose.
-5. If Hyper-V refuses a direct move between the two servers, the wizard says so and asks "Shut
-   running VMs down for their move?". Say yes: the test VM is then moved by copy.
-6. Go through the tasks. Each asks before it changes something:
+   `Infrastructure_1` for itself: it is not offered.
+5. Go through the tasks. T.1 makes the test VM in the cluster. The tasks I.1 to I.5 then move it to this server, as in stage 12.
 
-   | Task | What it does |
-   |------|--------------|
-   | T.1 Check | reads both sides and finds everything that stops the move |
-   | T.2 To the node | moves the test VM to the node |
-   | T.3 Under the cluster's care | the cluster makes a role for the test VM |
-   | T.4 Hyper-V's answer under the cluster's care | left out where VMs move by copy |
-   | T.5 Out of the cluster's care | removes the role again; the VM keeps running |
-   | T.6 Back to this server | moves the test VM back |
-   | T.7 Verify | reads everything back and writes the proof |
+Done when: the last line says "The path is proven".
 
-Done when: task T.7 is OK and says that the path is proven both ways.
-
-Write down the times of tasks T.2 and T.6 from the results table. They are the stop times of the
-test VM on your network. Divide them by the GB its disks hold, and you have your own figure for
-stage 2.
+The test VM is empty. It shows the way and the rights, and not the speed: that is the line "Copied ... MB/s" of the first real VM.
 
 ### Stage 12. Step 5: move VMs from the cluster to the server
 
@@ -549,7 +535,8 @@ onto the new cluster is part of chapter 2.
 3. Choose the node and the volume, once for all marked VMs. A VM goes back into the folder it came
    from, when the record of the moves names it and it lies on a workload volume; else into a new
    folder on the volume you chose. A folder that still holds files stops the move at task O.1.
-4. Answer "Shut running VMs down for their move?".
+4. Answer "Shut running VMs down for their move?". At "Delete the old disk files at the source after each move?" press Enter: they are your
+   way back.
 5. Go through the tasks of each VM:
 
    | Task | What it does |
@@ -631,7 +618,7 @@ work.
 | The window closed during a copy | The VM is at its source, whole and shut down. | Start it there again. Delete the files copied until then from the folder the wizard named. |
 | The step 5 page offers only "Finish what was left" | A VM is on a node without a cluster role, or an earlier run did not end. | Choose that line: the wizard puts the VM back under the care of the cluster. |
 | A WARN says that a VM is registered on two servers | A twin. Two copies of one VM must never run. | Start neither. Look at both, and decide with the owner of the VM which one is the VM. |
-| "The path is not proven yet" | Step 5 moves no VM before the test VM has travelled the way. | Do stage 11. |
+| "The path is not proven" | No test VM has moved between this cluster and this server yet. | Do stage 11, or answer y to go on without. Then the first VM is the test of the path. |
 | Right after the cluster commands were installed, "Prove the path" stops with "The shared volumes of the cluster could not be read (The name used to access to the cluster is not currently available ...)" | Version 2.1.1 picks the name for the cluster commands before it installs them. Nothing was moved. | Press Enter and choose step 5 again: its page then says that the commands go to a node. Later versions pick the name after the install. |
 | Task 2.6 fails right after the link was written | Active Directory has not brought the change to every domain controller yet. | Wait ten minutes and choose step 2 again. |
 
@@ -657,7 +644,8 @@ copy back. From that, as a first estimate for a network of 1 Gbps, in either dir
 | 20 TB, all VMs together, one after the other | 5 days |
 
 These are estimates. Your network, your disks and the load of the cluster change them. The times
-of tasks T.2 and T.6 of your own path proof (stage 11) are the figures to plan with. Step 16 tells the times from its own last moves, once it has made one.
+of the first VM that you move yourself are the figures to plan with: its line "Copied ... MB/s". Step 16 tells the times from its own last moves,
+once it has made one.
 
 What counts is what the disk files hold now, not the size the disk was made with: a dynamic disk
 of 127 GB with 22 GB written is copied as 22 GB.
@@ -681,7 +669,7 @@ The whole way as a chart, a run of step 16, and what to do when it stops:
 | 18 | Steps 7 and 8: the requirements and the rights | the tools on the loaner; rights in Azure, in Active Directory and on the servers |
 | 19 | Steps 9 and 10: the parameters and the plan | nothing (they write files next to the script) |
 | 20 | Steps 11 and 12: free one node of the old cluster | one node is paused; its VMs move to the others while they run |
-| 21 | Step 13: check the server | nothing (one optional task changes two ports of a switch) |
+| 21 | Step 13: check the server | almost nothing (LLDP is on for a minute; one optional task sets two ports of a switch) |
 | 22 | Step 14: install the server | **the server is erased** and installed anew |
 | 23 | Step 15: form the cluster | Active Directory, Azure and the server |
 | 24 | C, "Catch up": the new cluster stands already | nothing (it writes the parameters file) |
@@ -702,15 +690,16 @@ The whole way as a chart, a run of step 16, and what to do when it stops:
 
 ### Stage 18. Steps 7 and 8: the requirements and the rights
 
-Two people share this stage: the person who does the work, and the administrator who gives that person the rights.
+Two people share this stage: the administrator who gives the rights, and the person who does the work. When no right is
+missing, step 8 is not needed.
 
-1. The person who does the work chooses **7**. After a yes the wizard installs the PowerShell tools of Microsoft on the loaner. It signs in
-   to Azure for this window, and lets you choose the subscription, the resource group and the place in Active Directory from lists.
-2. It reads whether the subscription, the accounts and the loaner are ready, and writes the page `HyperV-Node.rights.html`. The page names
-   every right that is missing.
-3. When a right is missing, the administrator chooses **8**. The step first writes the list of what it is about to give, as a page. Then it
-   asks for each right, with the name of the account typed, and reads each one back.
-4. The person who does the work chooses **7** again.
+1. The administrator chooses **7**. After a yes the wizard installs the PowerShell tools of Microsoft on the loaner. It signs in to Azure for
+   this window, and lets you choose the subscription, the resource group and the place in Active Directory from lists. Task 7.2 asks who you
+   are: answer that you are the administrator, and name the two accounts of the person who does the work.
+2. The administrator chooses **8**. The step first writes the list of what it is about to give, as a page. Then it asks for each right, with the
+   name of the account typed, and reads each one back.
+3. The person who does the work chooses **7** with their own account. It reads whether the subscription, the accounts and the loaner are ready,
+   and writes the page `HyperV-Node.rights.html`, which names every right that is missing.
 
 Done when: no line of step 7 reads MISSING.
 
@@ -723,7 +712,8 @@ Done when: no line of step 7 reads MISSING.
 3. Choose **10**. It reads both sides and makes three sums: can the first node be freed, do the loaner and the first server hold every VM,
    and can the first server start a cluster alone. The page `HyperV-Node.plan.html` says where each VM goes, and in which wave.
 
-Done when: the plan page reads as ready. When a sum does not fit, make room first: going on does not make it fit.
+Done when: the plan page reads as ready. When a sum does not fit, make room first: going on does not make it fit. With two servers at the
+start some of its sums read NOT CHECKED, and the page never reads as ready: read its lines yourself.
 
 ### Stage 20. Steps 11 and 12: free one node of the old cluster
 
@@ -753,8 +743,8 @@ Done when: every task is OK, or you know why a line is open and that it can stay
 
 1. Look once more: nothing that you need is on this server, and there is a backup of every VM.
 2. Choose **14**. The step signs in to the iDRAC of the server, reads its settings and its boot mirror, and shuts its old system down.
-3. Type the service tag when the step asks for it. It installs Azure Local on the boot mirror, sets the first settings, clears the data drives,
-   and registers the server with Azure Arc.
+3. The step asks for the service tag three times: before it shuts the old system down (14.3), before it installs the new one (14.5: from here
+   on there is no way back), and before it clears the data drives (14.7). Then it registers the server with Azure Arc.
 4. When the cluster starts with two servers, do the stages 21 and 22 for the second one too.
 
 Done when: the last task reads the server as connected in Azure.
@@ -772,9 +762,11 @@ Done when: tasks 15.5 and 15.6 are OK. Go on with stage 25.
 ### Stage 24. C, "Catch up": the new cluster stands already
 
 1. Choose **C**, then the new cluster and the old one. It reads both and the loaner, and changes no server.
-2. Read the lines K-4 and K-5. They say whether the new cluster has the memory and the room for every VM that still has to move. When one
-   reads MISSING, make room first or move fewer VMs.
-3. Answer y. The wizard takes over the names and addresses that it read, and marks the steps that the finished cluster has settled.
+2. Answer y. The wizard takes over the names and addresses that it read, and marks the steps that the finished cluster has settled.
+3. Read the lines K-4 and K-5 at the end. They say whether the new cluster has the memory and the room for every VM that still has to move.
+   When one reads MISSING, make room first or move fewer VMs.
+4. **Before the first VM moves, write down the names of all VMs** of the old cluster, those on the loaner too: one name in each line, in a text file
+   `HyperV-Node.vms-before.txt` in the folder of the wizard. Stage 29 asks for them. A scan of step 3 from before the first move does the same.
 
 Done when: the page `HyperV-Node.catchup.html` is there, and you have read what is left to do.
 
@@ -784,7 +776,7 @@ Done when: the page `HyperV-Node.catchup.html` is there, and you have read what 
 2. Choose **16**, the old cluster, the new one, and there a node and a volume. Read the list: it says for every VM whether it can move, and what
    is held against it.
 3. Mark one small VM of 1 GB or more that runs and that nobody misses for ten minutes. Answer each question. At its old disk files press
-   Enter: they are your way back.
+   Enter: they are your way back. A network card with a dynamic MAC address gets another one, and with DHCP often another IP address.
 4. Look at the VM yourself: does it run, has it its address, does its program answer?
 5. Do the same with one VM of each VLAN. A VLAN that the switch ports of the new server do not carry shows only there.
 
@@ -798,7 +790,8 @@ Done when: these VMs work at their new place, and you have seen it.
 3. Look at the window every morning and every evening. The table at the end has a line for every VM.
 4. Domain controllers move last, one at a time, with every question, and only while another one runs.
 
-Done when: the list of step 16 shows no VM any more that has to move.
+Done when: the list of step 16 shows no VM any more that has to move, its lines X-3 and X-9 read OK (a VM whose role was stopped, or that is on a
+node that is down or paused, is in no list), and no name of your list is missing.
 
 ### Stage 27. Step 5: the VMs of the loaner
 
@@ -819,8 +812,8 @@ Done when: every VM of your list has its place on the new cluster, and its backu
 
 ### Stage 29. Step 17: does anybody still need the old cluster?
 
-1. Choose **17**. Task 17.1 proves in twelve lines that nobody needs the old cluster any more. One line that does not hold stops the step, and
-   says what still runs there.
+1. Choose **17**. Task 17.1 reads in twelve lines whether anybody needs the old cluster any more. One of the first nine that does not hold stops
+   the step, and says what still runs there. One of them compares with the names from before the first move (stage 24).
 2. Tasks 17.2 and 17.3 list what is still stored on its servers, and what it leaves in Azure, in Active Directory and in the DNS, each with who
    takes it away.
 

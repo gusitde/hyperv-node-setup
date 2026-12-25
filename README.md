@@ -690,6 +690,10 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **25 December 2026, night: the pages.** Flow charts ("Which way is yours?" above, and [docs/FLOW-CHARTS.md](docs/FLOW-CHARTS.md)), a chapter of the
+  guide on step 16, and the stages of chapter 2 in the [deployment guide](DEPLOYMENT-GUIDE.md). The code is the one of 2.8.1. The guide and
+  the deployment guide in the zip of 2.8.1 are from before this change: read the newer ones here.
+
 - **25 December 2026, evening (2.8.1): the first page says done only for what was done.** An independent reader of 2.8.0 found
   five cases in which it said more than that, and one more was found while they were repaired. See "What is new" below. No VM and no file depended on it.
 

@@ -28,7 +28,7 @@ flowchart TD
     end
     subgraph TWOB["Chapter 2: build the new cluster"]
         direction LR
-        S11["11 Pause<br>one node"]:::change --> S12["12 Hand over<br>the paused node"]:::read --> S13["13 Check<br>a server"]:::read --> S14["14 Install a server<br>ERASES IT"]:::danger --> S15["15 Form<br>the cluster"]:::change
+        S11["11 Pause<br>one node"]:::change --> S12["12 Hand over<br>the paused node"]:::read --> S13["13 Check<br>a server"]:::change --> S14["14 Install a server<br>ERASES IT"]:::danger --> S15["15 Form<br>the cluster"]:::change
     end
     subgraph TWOC["Chapter 2: move over, and clear up"]
         direction LR
@@ -49,6 +49,7 @@ flowchart TD
 
 - **C** changes no server. After your yes it writes what it read into the parameters file of the wizard, and marks the steps that a finished cluster
   has settled.
+- **Step 13** reads, but for two things: it switches LLDP on for a minute, and its last task, which is optional, sets two ports of a Dell switch.
 - **Step 14** erases the server that becomes a node, after its service tag was typed. No other step erases a server.
 - **Step 17** reads in this version: whether anybody still needs the old cluster, what is stored there, and what it leaves behind. It takes
   nothing down. **Step 18** compares a server with the cluster that it is to join. It does not join it yet.
@@ -141,7 +142,9 @@ flowchart TD
     B -->|"yes"| D{"What is the last<br>thing in it?"}
     D -->|"could not be started again yet,<br>or: is still off after ... tries"| E["That VM is off, and nothing<br>else moves until it runs"]:::danger
     E --> E1["The line says why.<br>Bring back what is missing:<br>the next order starts it"]:::mine
-    E --> E2["Or close the window,<br>then start that VM by hand,<br>on one side only"]:::mine
+    E --> E2["Or close the window, look on<br>both sides where it is, and<br>start it on one side only"]:::mine
+    D -->|"does not answer:<br>the copy is kept"| H["That VM is off, and the old<br>server is asked for 12 hours"]:::danger
+    H --> H1["Bring that server back:<br>then the move goes on"]:::mine
     D -->|"the table<br>THE VMS OF THIS RUN"| F{"Does a line say<br>failed, did not start there,<br>could NOT be started again,<br>is still off, or<br>could not be read?"}
     F -->|"yes"| F1["That VM can be off:<br>look at it first. Its line says<br>where it is, and why"]:::danger
     F -->|"no"| F2["No VM is off because<br>of this run. Read what<br>is still open"]:::mine
