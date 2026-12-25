@@ -143,8 +143,8 @@ flowchart TD
     D -->|"could not be started again yet,<br>or: is still off after ... tries"| E["That VM is off, and nothing<br>else moves until it runs"]:::danger
     E --> E1["The line says why.<br>Bring back what is missing:<br>the next order starts it"]:::mine
     E --> E2["Or close the window, look on<br>both sides where it is, and<br>start it on one side only"]:::mine
-    D -->|"does not answer:<br>the copy is kept"| H["That VM is off, and the old<br>server is asked for 12 hours"]:::danger
-    H --> H1["Bring that server back:<br>then the move goes on"]:::mine
+    D -->|"does not answer:<br>the copy is kept"| H["That VM is off, and the old<br>server is asked for 12 hours<br>(5 minutes without the one yes)"]:::danger
+    H --> H1["Bring that server back:<br>as a rule the move<br>then goes on"]:::mine
     D -->|"the table<br>THE VMS OF THIS RUN"| F{"Does a line say<br>failed, did not start there,<br>could NOT be started again,<br>is still off, or<br>could not be read?"}
     F -->|"yes"| F1["That VM can be off:<br>look at it first. Its line says<br>where it is, and why"]:::danger
     F -->|"no"| F2["No VM is off because<br>of this run. Read what<br>is still open"]:::mine

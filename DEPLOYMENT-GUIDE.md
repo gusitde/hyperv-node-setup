@@ -458,9 +458,10 @@ asks one question before it moves VMs.
    `Infrastructure_1` for itself: it is not offered.
 5. Go through the tasks. T.1 makes the test VM in the cluster. The tasks I.1 to I.5 then move it to this server, as in stage 12.
 
-Done when: the last line says "The path is proven".
+Done when: a line at the end says "The path is proven".
 
-The test VM is empty. It shows the way and the rights, and not the speed: that is the line "Copied ... MB/s" of the first real VM.
+The test VM is empty. It shows the way and the rights, and not the speed. That is in the line "Copied ..." of the first real VM: add its two
+times, the copy and the read back.
 
 ### Stage 12. Step 5: move VMs from the cluster to the server
 
@@ -592,7 +593,7 @@ look at".
 1. Keep the folder of the wizard on the loaner. It holds the record of the moves
    (`HyperV-Node.moves.json`), which the next start reads, the migration report
    (`HyperV-Node.migration.html`) and the logs.
-2. Keep the test VM. The path to another cluster is proven with it again.
+2. Keep the test VM of step 1, or delete it: the proof of a path makes a test VM of its own.
 3. Do not clean up the loaner now: it carries workloads until chapter 3. Until the wizard has
    the stages of chapter 3, the chapter "Undo, per step" in [GUIDE.html](GUIDE.html) says how to
    take back by hand what the steps did. The order: the VMs first (step 5 brings them back, and
@@ -611,7 +612,7 @@ work.
 
 | What you see | What it means | What you do |
 |--------------|---------------|-------------|
-| FAIL lines at a check task (I.1, O.1, T.1), and the tasks after it show as not done | Something stops the move. Nothing was changed. | Read the reasons, fix them, and choose the flow again. |
+| FAIL lines at a check task (I.1, O.1), and the tasks after it show as not done | Something stops the move. Nothing was changed. | Read the reasons, fix them, and choose the flow again. |
 | Task 1.4 (the Hyper-V role) or the cluster commands of step 5 stay at "Collecting data", and Windows repeats "The plug-in for Hyper-V is taking more time to load than expected" for more than five minutes | The feature installer of Windows waits in this PowerShell window and will not end there. Nothing was installed. Seen on a real server, after the wizard had shown its windows for the ports and the ISO in the same PowerShell window; the wizard now clears what those windows leave behind, but another program in the same window can cause the same. | Press Ctrl+C: the wizard ends. Close the PowerShell window, open a new one as Administrator, start the wizard again and choose the phase again. Your answers are saved, no window is shown, and the phase goes on at that step. |
 | A task shows FAIL in the results table | The task did not reach its result. The table and the log say why. | Read the line under the task. Where the wizard asks "r = try this task again", type r to try it at once. Otherwise choose the phase again: it goes on with the steps that are not done. |
 | The copy failed before the VM was registered at the other side | The wizard removed its copies and started the VM again where it was. Nothing was moved. | Fix the cause (room, network) and move the VM again. |
@@ -644,7 +645,7 @@ copy back. From that, as a first estimate for a network of 1 Gbps, in either dir
 | 20 TB, all VMs together, one after the other | 5 days |
 
 These are estimates. Your network, your disks and the load of the cluster change them. The times
-of the first VM that you move yourself are the figures to plan with: its line "Copied ... MB/s". Step 16 tells the times from its own last moves,
+of the first VM that you move yourself are the figures to plan with: add the two times in its line "Copied ...", the copy and the read back. Step 16 tells the times from its own last moves,
 once it has made one.
 
 What counts is what the disk files hold now, not the size the disk was made with: a dynamic disk
@@ -695,7 +696,7 @@ missing, step 8 is not needed.
 
 1. The administrator chooses **7**. After a yes the wizard installs the PowerShell tools of Microsoft on the loaner. It signs in to Azure for
    this window, and lets you choose the subscription, the resource group and the place in Active Directory from lists. Task 7.2 asks who you
-   are: answer that you are the administrator, and name the two accounts of the person who does the work.
+   are: answer that you are the administrator, and name the two accounts of the person who does the work. One person who is both answers "Both".
 2. The administrator chooses **8**. The step first writes the list of what it is about to give, as a page. Then it asks for each right, with the
    name of the account typed, and reads each one back.
 3. The person who does the work chooses **7** with their own account. It reads whether the subscription, the accounts and the loaner are ready,
@@ -787,7 +788,9 @@ Done when: these VMs work at their new place, and you have seen it.
 1. Plan what may be off, and when: see "Planning the stop time of a VM" at the end of chapter 1.
 2. Choose **16** again and mark the list. One typed yes can stand for all of it now: a table says from about when each VM is off, and for how
    long. Then they move one after the other without a question. S in the window ends the run after the VM that is moving.
-3. Look at the window every morning and every evening. The table at the end has a line for every VM.
+3. Leave the window open, and look at it every morning and every evening. When its last line says that a VM is off and is tried again, or that a
+   server does not answer, act at once: [MOVE-VMS.md](https://github.com/gusitde/hyperv-node-setup/blob/main/MOVE-VMS.md) says what to do.
+   Never close the window to end a run. The table at the end has a line for every VM.
 4. Domain controllers move last, one at a time, with every question, and only while another one runs.
 
 Done when: the list of step 16 shows no VM any more that has to move, its lines X-3 and X-9 read OK (a VM whose role was stopped, or that is on a

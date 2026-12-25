@@ -50,7 +50,7 @@ From V.2 to V.4 no cluster cares for the VM: it is not started again when its no
 
 **How long a VM is off.** From its shut-down until it is started at the new place. At 1 Gbps between the servers that is about 35 minutes for each 100 GB, for the copy and for reading it back. The list of the step reckons with the speed that the last moves on the same way had.
 
-**A network card with a dynamic hardware address (MAC)** gets another address at the new place, and with DHCP the VM often gets another IP address. V.1 says so and prints the command that gives the card its old address. The line at the end does not say it.
+**A network card with a dynamic hardware address (MAC)** gets another address at the new place, and with DHCP the VM often gets another IP address. V.1 says so. V.5 prints the command that gives the card its old address: it needs the VM off. The line at the end says nothing of it.
 
 **A VM gets an hour to shut down**, and six hours in a run with one yes: a server can install its updates on the way down. A start that fails is ordered again every minute: five times while you are at the window, and for up to three days in a run with one yes. Before each order the wizard looks whether the VM runs on another server already, for two of one VM must never run.
 
@@ -70,7 +70,7 @@ Move these 12 VM(s) to AZN-01 of AZL-NEW one after the other, with no further qu
 - That yes never deletes an old disk file, never starts a VM that was off (unless an earlier run of the step took it down), never turns a VM off that takes no shut-down, and never moves a VM that the directory names a domain controller.
 - A VM that is not as the table showed it any more, or whose own check finds something, stays where it is, and the next one follows.
 - Where the cloud layer of Azure Local runs, that yes also says that none of the marked VMs was made in Azure. A VM that was made there cannot become an Azure VM again on the new cluster.
-- When an old server is silent at the end of a copy, the copy is kept and the server is asked again for up to twelve hours. The VM is off all that time: bring that server back.
+- When an old server is silent at the end of a copy, the copy is kept and the server is asked again for up to twelve hours (in a run with every question for about five minutes). The VM is off all that time: bring that server back. As a rule the move then goes on.
 - It is not offered to an account in the group Protected Users, nor when the domain controllers of the domain could not be read.
 
 ### What the lines at the end say

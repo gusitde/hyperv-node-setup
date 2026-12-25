@@ -55,6 +55,9 @@ At 1 Gbps between the servers, 100 GB are about 35 minutes. Each VM is off for i
 20 TB are about five days and nights without a break. After the first moves the list reckons with the speed that your own
 network showed.
 
+With 10 Gbps on all three servers it is faster, but not ten times: every file is compared by a checksum, and one processor core makes
+160 to 300 MB of it a second. That is reckoned and not measured yet: 12 to 22 minutes for each 100 GB. The first VM shows it.
+
 ## The first VM: small, and with every question
 
 1. Start `Setup-HyperVNode.ps1` in Windows PowerShell as administrator, and type **16**.
@@ -90,8 +93,8 @@ network showed.
    - "... is off and could not be started again yet", and "... is still off after ... tries": it is tried for up to three days.
      The line says why. Bring back what is missing, a server that does not answer for example. Or close the window, look on
      **both** sides where that VM is, and start it by hand on one side only.
-   - "... does not answer: ... The copy is kept, and the server is asked again for at most 12 hours": bring that server back. Then
-     the move goes on, and the hours of copying are not lost.
+   - "... does not answer: ... The copy is kept, and the server is asked again for at most 12 hours": bring that server back. As a
+     rule the move then goes on, and the hours of copying are not lost.
 
 Domain controllers move in a run of their own, with every question: last, one at a time, while another one runs. **Of two VMs that
 bear the same name only one can move:** give the other one another name first. A VM that was off moves with the list and stays
