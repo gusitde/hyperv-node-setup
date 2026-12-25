@@ -59,6 +59,9 @@ Describe 'Step 16: what is said of an open move between two servers of one name'
         $nowhere = New-HVTwinOpen -At 'unclear' -Nodes @()
         @(Get-AcrossLeftFirst -Scan $script:Scan -Now $nowhere) | Should -Be @('It was deleted, or it was moved to a place that this step does not ask. ' +
             "Its files may lie in $($script:Folder) on AZL-N3 of AZL-OLD, or in $at.")
+        $twice = New-HVTwinOpen -At 'unclear' -Nodes 'AZL-N3', 'AZL-N3 of AZL-OLD'
+        @(Get-AcrossLeftLook -Now $twice) | Should -Be @(
+            'Look at each of them before one is started: it was to go from AZL-N3 of AZL-OLD to AZL-N3 of AZL-NEW.')
     }
 
     # Given a move of APP-VM-01 to AZL-N3 of AZL-NEW that was cut off while it was copied, a part of the copy in its folder there, and AZL-N3

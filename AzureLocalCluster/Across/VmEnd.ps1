@@ -101,7 +101,8 @@ function Close-AcrossMoved {
     # no task read the old disk files (task V.3 failed once the VM was off its node): the plan names what was kept
     $kept = @($Ctx.KeptLeft | Where-Object { $_ })
     if ($null -eq $Ctx.KeptLeft) { $kept = @($Ctx.Plan.Kept | Where-Object { $_ }) }
-    if ($kept.Count -gt 0) { $text += "; its old disk files stay on $($Ctx.Node.Name): $($kept -join '; ')" }
+    $at = @("$($Ctx.OldAt)", "$($Ctx.Node.Name)" | Where-Object { $_ })[0]
+    if ($kept.Count -gt 0) { $text += "; its old disk files stay on ${at}: $($kept -join '; ')" }
     $text += Get-MoveOthersText -Others $Ctx.Where.Unasked
     if ($Ctx.Entry) { $null = Close-AcrossEntry -Entry $Ctx.Entry -Result $text -Seconds $Ctx.Seconds -Kept $kept -Sum $Ctx.Sum }
     Add-AcrossResult -Run $Run -Name $Ctx.Name -On "$($Ctx.Scan.Node.Name)" -Kind $kind -Text $text -Seconds $Ctx.Seconds

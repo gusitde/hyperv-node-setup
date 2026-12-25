@@ -173,6 +173,10 @@ cluster (Azure Local 22H2 or later) and on this server. The wizard runs on this 
   read, and why. The server that was taken out for the new cluster often still stands in the list of the old one, as
   down. When both clusters name the same service tag for it, line X-3 of the scan says which server it is by now, and
   nobody has to wait for it.
+- **Before a server is taken out of the old cluster: end every run of step 16 (close its window), and settle the moves
+  that a run left open.** Start the step again afterwards: it reads both clusters anew. The log keeps, for each VM, the
+  command that deletes its old disk files, with the full name of the server. **Never run that command by hand later.** Once
+  that server is a node of the new cluster, the same path there can be the disk that the VM runs on.
 - There is a backup of every VM that you can restore.
 - **Look some days before, for some VMs need work first.** For the VMs of the old cluster choose 16, and answer n to
   "Mark the VMs that move to the other cluster, and move them?". Up to there it changes neither cluster; on this server

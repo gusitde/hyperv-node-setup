@@ -65,3 +65,103 @@ function global:New-HVTwinOpen {
         Vm = [pscustomobject]@{ State = 'Off'; IsClustered = $true }; Files = @{ Of = $Of; Say = $Say }
         Old = @(); OldUse = $null; Set = ''; Twins = @{ From = $true; To = $true } }
 }
+
+# A server joins a cluster of the world, or is taken out of it: that cluster lists it no more.
+function global:Add-HVTwinNode {
+    param([string]$Cluster, [string]$Name, [string]$Domain = 'corp.example')
+    $of = $global:HVAcross.Clusters[$Cluster]
+    if (@($of.Nodes | Where-Object { $_.Name -eq $Name }).Count -gt 0) { return }
+    $of.Nodes = @($of.Nodes) + @([pscustomobject]@{ Name = $Name; Fqdn = "$($Name.ToLowerInvariant()).$Domain"; State = 'Up'; Serial = '' })
+}
+function global:Remove-HVTwinNode {
+    param([string]$Cluster, [string]$Name)
+    $of = $global:HVAcross.Clusters[$Cluster]
+    $of.Nodes = @($of.Nodes | Where-Object { $_.Name -ne $Name })
+}
+
+# AZL-N3 goes over: AZL-OLD lists it no more, or goes on listing it as down (-Listed), and it is a node of AZL-NEW under its old name.
+function global:Move-HVTwinOver {
+    param([switch]$Listed)
+    if ($Listed) { Set-HVAcrossState -Node 'AZL-N3' -State 'Down' } else { Remove-HVTwinNode -Cluster 'AZL-OLD' -Name 'AZL-N3' }
+    Add-HVTwinNode -Cluster 'AZL-NEW' -Name 'AZL-N3'
+}
+
+# The disk of a path as the server of a full name shows it: on AZL-OLD the old one, and on AZL-NEW, under the same path, the one that the VM
+# runs on. A delete is noted with the cluster whose disk it takes. $Then happens right before the look with the number $At (0: never).
+function global:Set-HVTwinFiles {
+    param([int]$At = 0, [scriptblock]$Then = { })
+    $global:HVTwinLook = @{ Count = 0; At = $At; Then = $Then }
+    Mock Get-MoveKeptFile {
+        $global:HVTwinLook.Count++
+        if ($global:HVTwinLook.Count -eq $global:HVTwinLook.At) { & $global:HVTwinLook.Then }
+        $open = "the disk of $(Get-HVAcrossClusterOf -Node (Get-HVAcrossNodeName $Fqdn)) at $Path"
+        if (@($global:HVAcross.Calls) -contains "delete $open") { return @{ Path = "$Path"; Open = $open; State = 'gone'; Bytes = [int64]0 } }
+        $global:HVAcross.Old[$open] = [int64]21474836480
+        @{ Path = "$Path"; Open = $open; State = 'there'; Bytes = [int64]21474836480 }
+    }
+}
+
+# APP-VM-01 is on AZL-N3 of AZL-OLD, which is up, and AZL-NEW has AZN-01 alone. The VM runs, or is off (-Off).
+function global:Reset-HVTwinSource {
+    param([switch]$Off)
+    Reset-HVTwin -New 'AZN-01'
+    Set-HVAcrossState -Node 'AZL-N3' -State 'Up'
+    $row = $global:HVAcross.Rows[0]
+    $row.computer = 'AZL-N3'
+    if ($Off) { $row.state = 'Off'; $row.running = $false }
+}
+
+# Two servers of one name that are both up, in two domains: azl-n3.old.example is AZL-N3 of AZL-OLD, azl-n3.corp.example AZL-N3 of AZL-NEW, and
+# APP-VM-01 is on the first. With -Join AZL-NEW has AZN-01 alone, and APP-VM-01 is on that node of AZL-OLD, whose namesake may join later.
+# What the clusters are asked for the state of, and the servers whose files are looked at, are kept (HVTwinAsked).
+function global:Reset-HVTwinUp {
+    param([string]$Join = '')
+    Reset-HVTwin
+    $global:HVTwinAsked = @{ States = @(); Files = @(); Late = $Join }
+    Set-Item -Path 'function:global:Get-HVAcrossNodeName' -Value (Get-Item -Path 'function:Get-HVTwinNameOf').ScriptBlock
+    Set-Item -Path 'function:global:Get-HVAcrossClusterOf' -Value (Get-Item -Path 'function:Get-HVTwinUpOf').ScriptBlock
+    Set-Item -Path 'function:global:Get-HVAcrossRole' -Value (Get-Item -Path 'function:Get-HVTwinUpRole').ScriptBlock
+    $all = $global:HVAcross.Clusters
+    foreach ($node in $all['AZL-OLD'].Nodes) { $node.State = 'Up'; $node.Fqdn = "$($node.Name.ToLowerInvariant()).old.example" }
+    $global:HVAcross.Rows[0].computer = 'AZL-N3 of AZL-OLD'
+    if ($Join) { $all['AZL-NEW'] = New-HVAcrossCluster -Name 'AZL-NEW' -Nodes 'AZN-01'; $global:HVAcross.Rows[0].computer = $Join }
+    Mock Get-ClusterNodeNow {
+        $global:HVTwinAsked.States += "$Cluster $Name"
+        if (@($global:HVAcross.Clusters[$Cluster].Nodes | ForEach-Object { $_.Name }) -notcontains $Name) { return "$Name could not be read now: not found" }
+        ''
+    }
+    Mock Get-MoveKeptFile {
+        $global:HVTwinAsked.Files += "$Fqdn"
+        $state = 'gone'
+        if ($global:HVAcross.Old.ContainsKey("$Path")) { $state = 'there' }
+        @{ Path = "$Path"; Open = "$Path"; State = $state; Bytes = [int64]$global:HVAcross.Old["$Path"] }
+    }
+}
+
+# For that world: what step 16 calls the node of a full name, the cluster of a node that it calls so, and the role of a VM on such a node.
+function global:Get-HVTwinNameOf {
+    param([string]$Fqdn)
+    $name = ("$Fqdn" -split '\.')[0].ToUpperInvariant()
+    if ($name -eq 'AZL-N3' -and -not $global:HVTwinAsked.Late -and "$Fqdn" -like '*.old.example') { return 'AZL-N3 of AZL-OLD' }
+    if ($name -eq $global:HVTwinAsked.Late -and "$Fqdn" -like '*.corp.example') { return "$name of AZL-NEW" }
+    return $name
+}
+function global:Get-HVTwinUpOf {
+    param([string]$Node)
+    if ($Node -like '* of *') { return ($Node -split ' of ')[1] }
+    if ($Node -eq 'AZN-01' -or ($Node -eq 'AZL-N3' -and -not $global:HVTwinAsked.Late)) { return 'AZL-NEW' }
+    if ($Node -like 'AZL-N*') { return 'AZL-OLD' }
+    return ''
+}
+function global:Get-HVTwinUpRole {
+    param([string]$Cluster, [string]$Id)
+    $key = Get-HVAcrossKey -Cluster $Cluster
+    $name = "$($global:HVAcross.Roles[$key][$Id])"
+    if (-not $name) { return @{ State = 'none'; Group = $null; Why = '' } }
+    $row = @($global:HVAcross.Rows | Where-Object { "$($_.id)" -eq $Id })[0]
+    $state = 'Offline'
+    if ($row.running -and (Get-HVTwinUpOf -Node "$($row.computer)") -eq $key) { $state = 'Online' }
+    $group = Get-HVAcrossCarries -Cluster $key -Id $Id
+    $group += @{ Name = $name; State = $state; Owner = ("$($row.computer)" -split ' of ')[0]; Types = @('Virtual Machine', 'Virtual Machine Configuration') }
+    return @{ State = 'role'; Why = ''; Group = $group }
+}

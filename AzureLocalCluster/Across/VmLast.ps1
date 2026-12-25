@@ -127,14 +127,31 @@ function Get-AcrossOldStop {
     return @{ Stop = $stop; Dark = @($use.Dark) }
 }
 
+# Why nothing is deleted on the node that the VM came from, or '': the server that its full name leads to is asked itself, now, which
+# cluster it is a node of. One that was freed and installed again answers under its old name, and there the path of an old disk file
+# can be the disk that the VM runs on. No answer is no proof. From then on the old files are said to be on the old cluster (OldAt),
+# and not on that server.
+function Get-AcrossOldDoubt {
+    param($Ctx)
+    $of = "$($Ctx.Scan.From.Name)"
+    $now = Find-Cluster -Name "$($Ctx.Node.Fqdn)"
+    if (-not "$($now.Error)" -and "$($now.Name)" -eq $of) { return '' }
+    $Ctx.OldAt = $of
+    if ("$($now.Error)") { return "$($Ctx.Node.Name) did not say which cluster it is a node of now ($("$($now.Error)".TrimEnd('.')))" }
+    return "$($Ctx.Node.Name) is a node of $($now.Name) now, and not of $of"
+}
+
 # Completes task V.7 before its head is shown: each old file as it is now, with its size, the risk and the command.
 # Returns why the task is left out, or ''. The files of a VM that was not moved are no old files: they are the VM. A file
-# that a VM of the old cluster still uses, or may use, is not old either (Get-AcrossOldStop).
+# that a VM of the old cluster still uses, or may use, is not old either (Get-AcrossOldStop), and on a server that is a node of
+# another cluster by now nothing is (Get-AcrossOldDoubt).
 function Set-AcrossOldText {
     param($Ctx, $Step)
     $left = Get-AcrossAfterLeftOut -Ctx $Ctx
     if ($left -and $Ctx.Moved) { return "${left}: its old disk files stay on $($Ctx.Node.Name)" }
     if ($left) { return $left }
+    $doubt = Get-AcrossOldDoubt -Ctx $Ctx
+    if ($doubt) { return "${doubt}: nothing is deleted there" }
     $now = @(Get-AcrossOldFiles -Ctx $Ctx)
     $blind = @($now | Where-Object { $_.State -eq 'unread' } | ForEach-Object { "$($_.Path)" })
     if ($blind.Count -gt 0) { return "$($blind -join '; ') could not be looked at now: the old disk files stay on $($Ctx.Node.Name)" }
@@ -151,10 +168,18 @@ function Set-AcrossOldText {
     return ''
 }
 
-# The work of task V.7: every kept file is looked at again right before it is deleted, and so is who uses it and where the VM is: the
-# question can have waited for hours. When one of these stops it now, or is not known and the question did not say so, nothing is
-# deleted. Then the folders of the VM that are left empty (Remove-AcrossEmptyFolders). However it ends,
-# the files that are still named afterwards are those that were there and were not deleted: a delete that fails
+# The nodes of which it is not known what their VMs use ($Dark), without those that the question of task V.7 named as a risk ($Known). They
+# are compared without the reason: a node that was down then and that its cluster lists no more now is no new risk.
+function Get-AcrossNewDark {
+    param([string[]]$Dark, [string[]]$Known)
+    $told = @($Known | ForEach-Object { "$_" -replace ' \(.*\z', '' })
+    return @($Dark | Where-Object { $_ -and $told -notcontains ("$_" -replace ' \(.*\z', '') })
+}
+
+# The work of task V.7: every kept file is looked at again right before it is deleted, and so is who uses it, where the VM is, and, last
+# of all, whose node the server is: the question can have waited for hours. When one of these stops it now, or is not known and the
+# question did not say so, nothing is deleted. Then the folders of the VM that are left empty (Remove-AcrossEmptyFolders). However it
+# ends, the files that are still named afterwards are those that were there and were not deleted: a delete that fails
 # halfway never leaves a record that names a file as kept which is gone.
 function Remove-AcrossOldFiles {
     param($Ctx)
@@ -163,7 +188,7 @@ function Remove-AcrossOldFiles {
     if ($blind.Count -gt 0) { throw "$($blind -join '; ') could not be looked at now. Nothing was deleted." }
     $there = @($now | Where-Object { $_.State -eq 'there' })
     $look = Get-AcrossOldStop -Ctx $Ctx -Paths @($there | ForEach-Object { "$($_.Path)" })
-    $stop = @(@($look.Stop) + @($look.Dark | Where-Object { @($Ctx.OldDark) -notcontains $_ }) | Where-Object { $_ })
+    $stop = @(@($look.Stop) + @(Get-AcrossNewDark -Dark $look.Dark -Known $Ctx.OldDark) + @(Get-AcrossOldDoubt -Ctx $Ctx) | Where-Object { $_ })
     if ($stop.Count -gt 0) { throw "looked at again right before the delete: $($stop -join '; '). Nothing was deleted." }
     $done = @()
     try {

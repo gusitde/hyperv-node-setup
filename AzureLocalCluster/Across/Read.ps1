@@ -14,11 +14,12 @@ function Get-AcrossSettings {
 }
 
 # Why a node takes no part in a move, or '': it is a server of the other cluster by now (Across/Names.ps1), its cluster
-# does not show it as up, it could not be read, or this server does not reach its files (TCP 445: the files of a VM
-# travel through the administrative share of a node).
+# lists it no more, or does not show it as up, it could not be read, or this server does not reach its files (TCP 445: the
+# files of a VM travel through the administrative share of a node).
 function Get-AcrossNodeWhy {
     param($Node)
     if ("$($Node.Now)") { return "it is $($Node.Now) by now: both clusters name the service tag $($Node.Tag) for it" }
+    if ($Node.Gone) { return 'its cluster lists it no more' }
     if ("$($Node.State)" -ne 'Up') { return "its cluster shows it as $("$($Node.State)".ToLowerInvariant())" }
     if (-not $Node.Facts.Known) { return "it could not be read ($($Node.Facts.Error))" }
     if (-not $Node.Port445) { return 'it does not answer on TCP 445 from this server, so its files cannot be reached' }
@@ -28,11 +29,11 @@ function Get-AcrossNodeWhy {
 # One node as step 16 keeps it: its name, its full name, its state in its cluster, what it says about itself (the
 # facts of a node as chapter 1 reads them: its Windows and its edition number, the configuration versions it runs,
 # its switches), whether its file port answers, and Why: the reason it takes no part, '' when it does. Own, Twin,
-# Now and Tag: Across/Names.ps1.
+# Now, Tag, Gone and Joined: Across/Names.ps1.
 function New-AcrossNode {
     param($Found)
     $node = @{ Name = "$($Found.Name)"; Own = "$($Found.Name)"; Twin = $false; Now = ''; Tag = ''
-        Fqdn = "$($Found.Fqdn)"; State = "$($Found.State)"; Port445 = $false; Why = ''
+        Fqdn = "$($Found.Fqdn)"; State = "$($Found.State)"; Port445 = $false; Why = ''; Gone = [bool]$Found.Gone; Joined = $false
         Facts = @{ Known = $false; Error = 'it is not up'; Versions = @(); Switches = @(); SwitchTypes = @{}; Sku = ''; Os = ''; Build = '' } }
     if ($node.State -eq 'Up') {
         $node.Facts = Get-NodeFacts -Fqdn $node.Fqdn
@@ -49,18 +50,23 @@ function Get-AcrossUsable {
 }
 
 # The state of every node of both clusters, read again: a node that was down at the scan may be up by now, and run a VM. A node
-# whose state has changed is read anew, and one that has joined its cluster since the scan is read and asked from now on. A cluster
-# that does not say it now leaves what was read before. Each node is found by the name that its cluster gives it, and keeps the one that
-# this step gave it (Across/Names.ps1); a node that is up again is no server of the other cluster.
+# whose state has changed is read anew, and one that has joined its cluster since the scan is read and asked from now on. One that its
+# cluster lists no more counts as down (Gone): its full name can lead to the same server with another system, as a node of the other
+# cluster, and what that one answers is not what is meant. A cluster that does not say it now leaves what was read before. Each node is
+# found by the name that its cluster gives it, and keeps the one that this step gave it (Across/Names.ps1); a node that is up again is no
+# server of the other cluster.
 function Read-AcrossStates {
     param($Scan)
     foreach ($cluster in @($Scan.From, $Scan.To)) {
         try { $now = @(Get-ClusterNode -Cluster "$($cluster.Address)" -ErrorAction Stop) } catch { continue }
         foreach ($node in @($cluster.Nodes | Where-Object { $_ })) {
             $own = Get-AcrossOwn -Node $node
-            $state = "$(@($now | Where-Object { "$($_.Name)" -eq $own })[0].State)"
-            if (-not $state -or $state -eq "$($node.State)") { continue }
-            $new = New-AcrossNode -Found @{ Name = $own; Fqdn = "$($node.Fqdn)"; State = $state }
+            $is = @($now | Where-Object { "$($_.Name)" -eq $own })[0]
+            $state = "$($is.State)"
+            $gone = (-not $is -and $now.Count -gt 0)
+            if ($gone) { $state = 'Down' }
+            if (-not $state -or ($gone -and "$($node.Now)") -or ($state -eq "$($node.State)" -and $gone -eq [bool]$node.Gone)) { continue }
+            $new = New-AcrossNode -Found @{ Name = $own; Fqdn = "$($node.Fqdn)"; State = $state; Gone = $gone }
             foreach ($key in @($new.Keys | Where-Object { @('Name', 'Own', 'Twin') -notcontains $_ })) { $node[$key] = $new[$key] }
         }
         $cluster.Nodes = @($cluster.Nodes) + @(Read-AcrossJoined -Cluster $cluster -Now $now)
@@ -68,14 +74,16 @@ function Read-AcrossStates {
     Set-AcrossNames -Scan $Scan
 }
 
-# The nodes that a cluster names now ($Now) and the scan does not know: they joined since then. Their full name is made from their
-# name and the domain of the nodes that are known.
+# The nodes that a cluster names now ($Now) and the scan does not know: they joined since then (Joined). Their full name is made from
+# their name and the domain of the nodes that are known.
 function Read-AcrossJoined {
     param($Cluster, [object[]]$Now)
     $known = @($Cluster.Nodes | Where-Object { $_ } | ForEach-Object { Get-AcrossOwn -Node $_ })
     $domain = "$(@($Cluster.Nodes)[0].Fqdn)" -replace '\A[^.]+', ''
     foreach ($node in @($Now | Where-Object { "$($_.Name)" -and $known -notcontains "$($_.Name)" })) {
-        New-AcrossNode -Found @{ Name = "$($node.Name)"; Fqdn = "$("$($node.Name)".ToLowerInvariant())$domain"; State = "$($node.State)" }
+        $new = New-AcrossNode -Found @{ Name = "$($node.Name)"; Fqdn = "$("$($node.Name)".ToLowerInvariant())$domain"; State = "$($node.State)" }
+        $new.Joined = $true
+        $new
     }
 }
 

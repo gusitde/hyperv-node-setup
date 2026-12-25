@@ -145,11 +145,11 @@ Describe 'Step 16: a move that was cut off is said wherever somebody may look' {
         $null = Invoke-AcrossRun -Answers '', 'y', 'y'
         Get-AcrossText | Should -Match 'Stops the move: the folder for it on AZN-01 is there already and holds files: APP-VM-01\.vhdx'
         Get-AcrossText | Should -Not -Match 'delete them there'
-        # the record of step 5 knows the node that a VM left, not its cluster
+        # the record of step 5 knows the node that a VM left, not its cluster: that is the one that its proof of the path names
         foreach ($case in @(@{ From = 'azn-01.corp.example'; Says = $true }, @{ From = 'azt-01.corp.example'; Says = $false })) {
             Reset-Across
-            $global:HVMoved = @([ordered]@{ id = '11111111-1111-4111-8111-111111111111'; from = $case.From; kept = @($path) })
-            Mock Read-MoveRecord { @{ State = 'ok'; Moves = @($global:HVMoved) } }
+            $global:HVMoved = @([ordered]@{ id = '11111111-1111-4111-8111-111111111111'; from = $case.From; at = '2026-12-20 11:00'; kept = @($path) })
+            Mock Read-MoveRecord { @{ State = 'ok'; Moves = @($global:HVMoved); Proof = @{ cluster = 'AZL-NEW'; at = '2026-12-20 10:00' } } }
             $global:HVAcross.Folders["AZN-01 $script:Folder"] = @('APP-VM-01.vhdx')
             $null = Invoke-AcrossRun -Answers 'y', 'y'
             ((Get-AcrossText) -match 'delete them there') | Should -Be $case.Says

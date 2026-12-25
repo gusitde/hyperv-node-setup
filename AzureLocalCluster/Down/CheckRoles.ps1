@@ -53,7 +53,8 @@ function Get-DownCheckMovesLine {
     }
     foreach ($one in @(Get-MoveCopyOpen -Record $files.Moves)) { $wrong += "step 5 has not ended the copy of $($one.vm) $($one.way), begun $($one.at)" }
     foreach ($one in @(Get-MovesCutOff -Moves $files.Across.Moves | Where-Object { -not $_.Later } | ForEach-Object { $_.Entry })) {
-        $wrong += "step 16 has not ended the move of $($one.name) from $($one.fromNode) to $($one.toNode), begun $($one.startedAt)"
+        $ends = "from $(Get-AcrossEnd -Now @{ Entry = $one } -End 'From') to $(Get-AcrossEnd -Now @{ Entry = $one } -End 'To')"
+        $wrong += "step 16 has not ended the move of $($one.name) $ends, begun $($one.startedAt)"
     }
     $do = 'Choose that step again: it shows what is left of the move, and ends it. A record that cannot be used is moved aside when it holds nothing of ' +
         'this work.'

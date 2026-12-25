@@ -15,7 +15,8 @@
 #   BeatBefore, FromFolder                       its heartbeat and its folder before the move, as task V.1 read them
 #   Verified, KeptLeft, Folders                  task V.5 saw it as it should be; the old disk files still there ($null
 #                                                until a task read them); the folders that task V.7 deleted
-#   OldDark                                      what the question of task V.7 named as not known about these files
+#   OldDark, OldAt                               what the question of task V.7 named as not known about these files; the old cluster, once the
+#                                                server that they were on is not known as a node of it any more (Get-AcrossOldDoubt), else ''
 #   Shut                                         the run's answer to the shut-down of running VMs (Confirm-AcrossRows)
 #   IpsBefore, Answer, NetLost                   its addresses before the move, the one that answered a ping then, and
 #                                                what task V.5 found wrong with its network, or '' (Across/VmNet.ps1)
@@ -30,7 +31,8 @@ function New-AcrossVmCtx {
         RoleRemoved = $false; RoleGone = $false; Started = $false; Seconds = 0
         StateBefore = "$($Row.state)"; Name = "$($Row.name)"; Id = "$($Row.id)"; Moved = $false; CareOn = $false; Where = $null
         BeatBefore = ''; FromFolder = ''; Verified = $false; KeptLeft = $null; Folders = @(); Shut = ($Run.Shut -ne $false); NotSet = @()
-        IpsBefore = @(); Answer = ''; NetLost = ''; Cut = $null; RoleLost = $false; Runs = $false; PlannedHere = $false; OldDark = @() }
+        IpsBefore = @(); Answer = ''; NetLost = ''; Cut = $null; RoleLost = $false; Runs = $false; PlannedHere = $false; OldDark = @()
+        OldAt = '' }
 }
 
 # Why a task after V.1 is left out, or '': task V.1 did not read the VM, or it found what stops the move.

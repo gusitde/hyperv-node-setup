@@ -86,14 +86,14 @@ Describe 'Step 16: a move that was cut off between two other clusters' {
     }
 
     # Given the cluster of a move that was cut off was taken down since; When the scan cannot read it, by its name or by that of
-    # its node; Then the step names that move and asks whether it is certain that the VM does not run there, and after that the
+    # its node (which can be a node of either cluster: both are named then); Then the step names that move and asks whether it is certain
+    # that the VM does not run there, and after that the
     # task fails with the reason of the read; a yes closes the entry, and the first page names it no more; Enter leaves it;
     # and nothing is asked for a cluster that no open move names, nor for a move that a later run settled; So that a move to a
     # cluster that is gone can be closed by a person; As measured by the question, the record, and the row.
     It 'S-ACROSS-67: a cluster that does not answer any more is no reason for a move that stays open for ever' {
         $later = New-AcrossThird
         $later.startedAt = '2026-12-20T12:00:00Z'; $later.endedAt = '2026-12-20T12:20:00Z'; $later.result = 'moved by copy (it was away for 01:35)'
-        $sure = 'Is it certain that APP-VM-01 does not run on AZL-THIRD, and is that move settled\?'
         $cases = @(@{ Name = 'AZL-THIRD'; Answer = 'y'; More = @() }, @{ Name = 'AZL-THIRD'; Answer = ''; More = @() },
             @{ Name = 'azt-01.corp.example'; Answer = 'y'; More = @() }, @{ Name = 'AZL-FOURTH'; Answer = 'y'; More = @() },
             @{ Name = 'AZL-THIRD'; Answer = 'y'; More = @($later) })
@@ -106,11 +106,14 @@ Describe 'Step 16: a move that was cut off between two other clusters' {
             $named = ($case.Name -ne 'AZL-FOURTH' -and -not $settled)
             $closed = ($named -and $case.Answer -eq 'y')
             $because = "$($case.Name) '$($case.Answer)' $settled"
+            $of = 'AZL-THIRD'
+            if ($case.Name -like 'azt-*') { $of = 'AZL-OLD or AZL-THIRD' }
+            $sure = "Is it certain that APP-VM-01 does not run on $of, and is that move settled\?"
             ((Get-AcrossText) -match ('WARN An earlier run began to move APP-VM-01 from AZL-N1 to AZT-01 on 2026-12-20T10:00:00Z and did not end\. ' +
-                'AZL-THIRD could not be read now, so this step cannot say what is left of it\.')) | Should -Be $named -Because $because
+                "$of could not be read now, so this step cannot say what is left of it\.")) | Should -Be $named -Because $because
             ((Get-AcrossAsked) -match $sure) | Should -Be $named -Because $because
             $end = 'started'
-            if ($closed) { $end = 'cut off; settled by an answer: AZL-THIRD could not be read' }
+            if ($closed) { $end = "cut off; settled by an answer: $of could not be read" }
             @(Get-HVAcrossRecord)[0].result | Should -BeExactly $end -Because $because
             ((Get-AcrossFirstPage) -match 'broken off') | Should -Be (-not $closed -and -not $settled) -Because $because
             (Get-AcrossRow $run '16.2').Result | Should -BeExactly 'FAIL' -Because $because

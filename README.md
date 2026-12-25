@@ -321,7 +321,7 @@ of them by SHA-256, and read every other file before and after to show that it w
 last lines say so. For example, on a server where the wizard had saved 97 files:
 
 ```
-  OK    C:\Program Files\HyperV-Node-Setup holds version 2.8.0 now: 473 file(s) of the wizard, each the same as in this folder (SHA-256).
+  OK    C:\Program Files\HyperV-Node-Setup holds version 2.8.0 now: 474 file(s) of the wizard, each the same as in this folder (SHA-256).
   OK    97 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.migration.html, HyperV-Node.moves.json, ..., and 84 log and support file(s).
 ```
 
@@ -654,10 +654,14 @@ a server in the field, and each is a line that the wizard reads before it acts:
   - **A VM behind a stopped role is named (step 16, line X-9).** Hyper-V does not list the VM of a cluster role that
     was stopped, so no scan could show it. The line names each such role with its node. The other VMs can move.
   - **The server that was freed for the new cluster is known (step 16, line X-3).** The old cluster goes on listing it, as
-    down, and it can have the same name in the new one. The wizard tells the two apart now: every line, every question and
-    the record say of which cluster a server is, and an old disk file is never looked for on the other one. When both
-    clusters name the same service tag, the line is OK and says which server it is by now, and no VM waits for its answer.
-    A name alone proves nothing: without that tag the line stays open.
+    down, and it can have the same name in the new one. The wizard tells the two apart now: one of them is said with the
+    name of its cluster ("AZL-N3 of AZL-OLD"), and so are the ends of a move that was cut off. When both clusters name the
+    same service tag, the line is OK and says which server it is by now, and no VM waits for its answer. A name alone
+    proves nothing: without that tag the line stays open.
+  - **Old disk files are deleted only on a server that is still a node of the old cluster (step 16, task V.7).** Before the
+    question, and again right before the delete, the wizard asks that server itself which cluster it is a node of. A server
+    that was freed and installed again answers under its old name, and there the same path can be the disk that the VM runs
+    on. When it names another cluster, or does not answer, nothing is deleted.
   - **Copies are faster (steps 5 and 16).** See "Step 5" above; the way of the files and their check are the same.
   - **An older copy never takes the place of its VM (steps 5 and 16).** A VM is off for hours while it is copied,
     and somebody can start it at its old place meanwhile, or a backup makes a checkpoint of it there. So the
@@ -676,6 +680,10 @@ a server in the field, and each is a line that the wizard reads before it acts:
   - **One guard for every server (steps 13 and 14).** Before a server is prepared, installed or cleared, the wizard
     asks whether it is a node of the new cluster, or one of the old cluster that step 17 has not released. Then it
     is refused, with the reason.
+  - **The zip for support holds the record of step 16 (letter L).** It held nothing of chapter 2 but the logs. Now the
+    record of the moves of step 16 and the parameters of the new cluster are in it, and after your yes to the VM list
+    also the page of step 16 and the notes of steps 11 and 17. The guide lists these files too. The detail log of a run
+    names the build of chapter 2 by its checksum, as it did for chapter 1.
 - **23 December 2026: what two runs from end to end showed, and what was repaired.** In the lab four VMs
   went from a cluster to the loaner, from there to a second cluster, and with step 16 from one cluster to
   the other. Every file arrived as it had been (read inside the VMs, by SHA-256). What was wrong or unclear

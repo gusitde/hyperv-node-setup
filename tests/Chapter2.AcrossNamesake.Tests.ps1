@@ -88,8 +88,8 @@ Describe 'Step 16: a server that the old cluster lists as down, and that the new
             $global:HVLooked | Should -Not -Contain 'azl-n3.corp.example' -Because $because
             $text | Should -Not -Match 'Delete them once|No VM of AZL-OLD uses them' -Because $because
             $text | Should -Match "An earlier run began to move APP-VM-01 from AZL-N3 of AZL-OLD to $($case.New[0])( of AZL-NEW)? on 2026" -Because $because
-            $text | Should -Match "may still be on AZL-N3 of AZL-OLD: $([regex]::Escape($script:Disk))\. Look there once" -Because $because
-            Get-HVAcrossResults | Should -Match 'its old disk files stay on AZL-N3 of AZL-OLD: ' -Because $because
+            $text | Should -Match "may still be on AZL-OLD: $([regex]::Escape($script:Disk))\. Look there once .*, and not through AZL-N3: " -Because $because
+            Get-HVAcrossResults | Should -Match 'its old disk files stay on AZL-OLD: ' -Because $because
         }
     }
 
@@ -136,9 +136,10 @@ Describe 'Step 16: the names of the nodes of both clusters' {
 
     # Given two clusters with a node of one name each, one of them down, or both of them up in two domains; When this step names the nodes; Then
     # no two of them have the same name: the one that is down, or else that of the cluster that the VMs leave, is named with its cluster; and
-    # When their states are read again, When that node is up again in a domain of its own, When a server of that name joins the other
-    # cluster, and When it is the other one that goes down; Then each keeps the name that it has, is asked under its own full name, and is
-    # there once; So that an answer of the one is never taken for an answer of the other; As measured by the nodes.
+    # When their states are read again, When that node is up again in a domain of its own, When a server of a name that is known joins the other
+    # cluster, and When it is the other one that goes down; Then each keeps the name that it has, the one that joined is named with its cluster,
+    # each is asked under its own full name, and is there once; So that an answer of the one is never taken for an answer of the other, and what was
+    # said of a node before is found under its name; As measured by the nodes.
     It 'S-ACROSS-114: no two nodes of the two clusters have one name, for the whole run' {
         $global:HVStates = @{ 'AZL-OLD' = @{ 'AZL-N1' = 'Up'; 'AZL-N3' = 'Down' }; 'AZL-NEW' = @{ 'AZL-N3' = 'Up' } }
         Mock Get-ClusterNode {
@@ -157,13 +158,13 @@ Describe 'Step 16: the names of the nodes of both clusters' {
         $global:HVStates['AZL-NEW']['AZL-N1'] = 'Up'
         foreach ($again in 1, 2) {
             Read-AcrossStates -Scan $scan
-            & $show $scan | Should -Be @('AZL-N1 of AZL-OLD|azl-n1.old.example|Up|True', 'AZL-N3 of AZL-OLD|azl-n3.old.example|Up|True',
-                'AZL-N3|azl-n3.corp.example|Up|True', 'AZL-N1|azl-n1.corp.example|Up|True') -Because "$again"
+            & $show $scan | Should -Be @('AZL-N1|azl-n1.old.example|Up|True', 'AZL-N3 of AZL-OLD|azl-n3.old.example|Up|True',
+                'AZL-N3|azl-n3.corp.example|Up|True', 'AZL-N1 of AZL-NEW|azl-n1.corp.example|Up|True') -Because "$again"
         }
         $global:HVStates['AZL-NEW']['AZL-N3'] = 'Down'
         Read-AcrossStates -Scan $scan
-        & $show $scan | Should -Be @('AZL-N1 of AZL-OLD|azl-n1.old.example|Up|True', 'AZL-N3 of AZL-OLD|azl-n3.old.example|Up|True',
-            'AZL-N3|azl-n3.corp.example|Down|True', 'AZL-N1|azl-n1.corp.example|Up|True')
+        & $show $scan | Should -Be @('AZL-N1|azl-n1.old.example|Up|True', 'AZL-N3 of AZL-OLD|azl-n3.old.example|Up|True',
+            'AZL-N3|azl-n3.corp.example|Down|True', 'AZL-N1 of AZL-NEW|azl-n1.corp.example|Up|True')
         Should -Invoke Get-NodeFacts -Times 1 -Exactly -ParameterFilter { $Fqdn -eq 'azl-n3.old.example' }
         $back = @{ From = @{ Name = 'AZL-NEW'; Nodes = @(, (New-HVTwinNode 'AZL-N3')) }
             To = @{ Name = 'AZL-OLD'; Nodes = @(, (New-HVTwinNode 'AZL-N3' 'Down')) } }
@@ -189,10 +190,14 @@ Describe 'Step 16: the names of the nodes of both clusters' {
 
     # Given the record of step 5, which names the node that a VM left and not its cluster, and a node of that name in both clusters; When the
     # names of the old disk files in a folder are asked for; Then what step 5 kept on that node is not counted for either; and for a node whose
-    # name stands in one cluster it is; So that a file on the one is not called an old file for what was kept on the other; As measured by the names.
+    # name stands in one cluster it is, when the proof of the path names that cluster and is older than the move, and else not: the server can have had
+    # that name in the other cluster, which lists it no more; So that a file on the one is not called an old file for what was kept on the
+    # other; As measured by the names.
     It 'S-ACROSS-116: old files that step 5 kept on a server are not looked for on its namesake' {
-        $global:HVKept = @{ id = $script:One; from = 'AZL-N3'; kept = @('C:\ClusterStorage\UserStorage_1\APP-VM-01\old.vhdx') }
-        Mock Read-MoveRecord { @{ Moves = @(, $global:HVKept) } }
+        $global:HVKept = @{ id = $script:One; from = 'AZL-N3'; at = '2026-12-20 11:00 UTC+01:00'
+            kept = @('C:\ClusterStorage\UserStorage_1\APP-VM-01\old.vhdx') }
+        $global:HVProof = @{ cluster = 'AZL-OLD'; at = '2026-12-20 10:00 UTC+01:00' }
+        Mock Read-MoveRecord { @{ Moves = @(, $global:HVKept); Proof = $global:HVProof } }
         $scan = @{ From = @{ Name = 'AZL-OLD'; Nodes = @((New-HVTwinNode 'AZL-N1'), (New-HVTwinNode 'AZL-N3' 'Down')) }
             To = @{ Name = 'AZL-NEW'; Nodes = @(, (New-HVTwinNode 'AZL-N3')) } }
         Set-AcrossNames -Scan $scan
@@ -202,15 +207,26 @@ Describe 'Step 16: the names of the nodes of both clusters' {
         $global:HVKept.from = 'azl-n1.corp.example'
         @(Get-AcrossKeptNames -Cluster $scan.From @ask) | Should -Be @('old.vhdx')
         @(Get-AcrossKeptNames -Cluster $scan.To @ask).Count | Should -Be 0
+        $later = @{ Name = 'AZL-NEW'; Nodes = @(, (New-HVTwinNode 'AZL-N1')) }
+        @(Get-AcrossKeptNames -Cluster $later @ask).Count | Should -Be 0
+        $global:HVProof.cluster = 'AZL-NEW'
+        @(Get-AcrossKeptNames -Cluster $later @ask) | Should -Be @('old.vhdx')
+        $global:HVProof.at = '2026-12-24 10:00 UTC+01:00'
+        @(Get-AcrossKeptNames -Cluster $later @ask).Count | Should -Be 0
     }
 
-    # Given an open move from AZL-N3 of AZL-OLD to AZL-N3 of AZL-NEW, and a scan that cannot read the cluster named AZL-N3; When the step asks
-    # whether that move is settled; Then the question names both clusters: nobody knows which of them did not answer; and for a name that only
-    # one of them has it names that one; So that a yes is given for both; As measured by the question.
-    It 'S-ACROSS-117: a name that both ends of a move have asks for both clusters' {
-        Set-HVTwinReached -On 'AZL-N3'
+    # Given an open move from AZL-N3 of AZL-OLD to AZL-N3 of AZL-NEW, or to AZN-01 there, and a scan that cannot read the cluster named AZL-N3; When
+    # the step asks whether that move is settled; Then the question names both clusters: a server of that name can be in either, and nobody
+    # knows which of them did not answer; and for the name of a cluster it names that one; So that a yes is given for both; As measured by the
+    # question.
+    It 'S-ACROSS-117: the name of a node asks for both clusters of a move' {
         $global:HVSaid = @()
         Mock Read-YesNo { $global:HVSaid += "$Question"; $false }
+        Set-HVTwinReached -On 'AZN-01'
+        Confirm-AcrossLeftUnread -Name 'AZL-N3'
+        @($global:HVSaid) | Should -Be @('Is it certain that APP-VM-01 does not run on AZL-OLD or AZL-NEW, and is that move settled?')
+        $global:HVSaid = @()
+        Set-HVTwinReached -On 'AZL-N3'
         foreach ($name in 'azl-n3.corp.example', 'AZL-OLD', 'AZL-NEW', 'AZL-N1') { Confirm-AcrossLeftUnread -Name $name }
         $global:HVSaid | Should -Be @('AZL-OLD or AZL-NEW', 'AZL-OLD', 'AZL-NEW' | ForEach-Object {
                 "Is it certain that APP-VM-01 does not run on $_, and is that move settled?" })

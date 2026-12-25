@@ -13,13 +13,15 @@
 #                  run does not read both clusters of the entry)
 #   Known          whether it is known where the VM is: every node of both clusters answered, no cluster has a role for it that
 #                  no node shows, no planned VM of it is left (a copy that Hyper-V read and never imported), and it is not on
-#                  two places. Only then is somebody asked whether its move is settled
+#                  two places, nor on none while the server that it was on is a server of the other cluster by now. Only then is
+#                  somebody asked whether its move is settled
 #   Clear          whether it is known, and it is on one computer. Only such a VM is offered again: another one may run twice
 #   Where, Node, Vm   where it was found (Find-AcrossVm), that node, and the VM as Hyper-V shows it
 #   Files          whose files are in the folder that its copy was to fill (Get-AcrossLeftFolder)
 #   Old, OldUse, Set   its old disk files, when it had reached the other cluster (Get-AcrossLeftOld), who uses them there now
 #                  (Read-AcrossUsers), and what the cluster role that it has now lacks of its old one (Get-AcrossLeftNotSet)
 #   Twins          which end of the entry bears a name that the other cluster has too (Get-AcrossTwins): it is said with its cluster
+#   Lost           why the server that the VM came from is no running node of its cluster now, or '' (Get-AcrossLeftLost)
 
 # By the id of the VM: why a VM that such a run left is not offered at all. It is not proven to be on exactly one computer
 # now: it is on two, on none, a node could not be asked, a copy that was read and never imported is left, or this run does
@@ -144,10 +146,23 @@ function Get-AcrossLeftFirst {
         "Start this step again when every computer answers. Do not start $($entry.name) before: it may run on one that could not be asked. " +
         'A node that is gone for good is taken out of its cluster first: this step asks every node that a cluster names.'
     }
-    elseif ($held.Count -eq 0 -and @(Get-MovePlaces -Where $Now.Where).Count -eq 0) {
-        "It was deleted, or it was moved to a place that this step does not ask. Its files may lie in $($entry.fromFolder) on " +
-        "$(Get-AcrossEnd -Now $Now -End 'From'), or in $($entry.toFolder) on $(Get-AcrossEnd -Now $Now -End 'To')."
+    elseif ($held.Count -eq 0 -and @(Get-MovePlaces -Where $Now.Where).Count -eq 0) { Get-AcrossLeftNowhere -Now $Now }
+}
+
+# What is said of a VM that is on no computer: what became of it, and where its files may lie. A VM without a cluster role is known to its
+# server alone: when that server was taken out of its cluster and installed again (Lost), nobody names the VM any more, and its files are
+# there all the same, on the volumes of that cluster.
+function Get-AcrossLeftNowhere {
+    param($Now)
+    $entry = $Now.Entry
+    $from = Get-AcrossEnd -Now $Now -End 'From'
+    $copy = "or in $($entry.toFolder) on $(Get-AcrossEnd -Now $Now -End 'To')."
+    if (-not $Now.Lost) {
+        return "It was deleted, or it was moved to a place that this step does not ask. Its files may lie in $($entry.fromFolder) on $from, $copy"
     }
+    return ("It was on $from when that run was cut off, and $($Now.Lost). Unless somebody deleted or moved it, only the list that named it is gone, " +
+        "with the system of that server, and its files are there: look in $($entry.fromFolder) on $($entry.fromCluster), through a node that " +
+        "it shows as up, $copy")
 }
 
 # What is to be looked at where the VM is on two places, and whose the files in the folder of the copy are when they are of a VM.

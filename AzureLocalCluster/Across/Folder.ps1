@@ -89,14 +89,17 @@ function Get-AcrossFolderOwner {
 
 # The old disk files of a VM that an earlier move kept in a folder of a cluster, by their names: from the record of this step (the
 # move left that cluster) and from that of step 5 (it left a node of that cluster). The same folder on another cluster holds
-# other files, and may hold the VM of today: the record of step 5 names no cluster, so it says nothing of a node whose name stands in
-# both. $After: only the moves of this step that began after that time: a run that copies into a folder found it without files, so
-# what was kept there before is gone.
+# other files, and may hold the VM of today: a move of step 5 names no cluster, so it counts only for the one that the proof of the path
+# names, when it was made after that proof, and not for a node whose name stands in both clusters. $After: only the moves of this step
+# that began after that time: a run that copies into a folder found it without files, so what was kept there before is gone.
 function Get-AcrossKeptNames {
     param($Cluster, [string]$Id, [string]$Folder, [string]$After = '')
     $nodes = @($Cluster.Nodes | Where-Object { $_ -and -not $_.Twin } | ForEach-Object { Get-AcrossOwn -Node $_ })
     $moves = @((Read-AcrossRecord).Moves | Where-Object { "$($_.fromCluster)" -eq "$($Cluster.Name)" -and "$($_.startedAt)" -gt $After })
-    if (-not $After) { $moves += @((Read-MoveRecord).Moves | Where-Object { $nodes -contains ("$($_.from)" -split '\.')[0] }) }
+    $five = Read-MoveRecord
+    if (-not $After -and "$($five.Proof.cluster)" -eq "$($Cluster.Name)") {
+        $moves += @($five.Moves | Where-Object { $nodes -contains ("$($_.from)" -split '\.')[0] -and "$($_.at)" -ge "$($five.Proof.at)" })
+    }
     $paths = @($moves | Where-Object { "$($_.id)" -eq $Id } | ForEach-Object { $_.kept } | Where-Object { $_ })
     return @($paths | Where-Object { Test-AcrossPathIn -Path "$_" -Places @($Folder) } | ForEach-Object { ("$_" -split '\\')[-1] })
 }

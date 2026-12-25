@@ -4,11 +4,14 @@
 # must not be taken for an answer of the other, and a path on the one is another file than the same path on the other. So a node has,
 # besides what Across/Read.ps1 reads of it:
 #   Name       what this step calls it for the whole run: no two nodes of the two clusters have the same. Of two namesakes, the one
-#              that is down is called '<its name> of <its cluster>', or else the one of the cluster that the VMs leave
+#              that is down is called '<its name> of <its cluster>', or else the one of the cluster that the VMs leave. When one of
+#              them joins during a run, that one is called so: a node that is known keeps its name
 #   Own        its name in its own cluster: a command of that cluster is given this one, and the record holds it
 #   Twin       a node of the other cluster has the same own name
 #   Now, Tag   the server of the other cluster that it is by now, and the service tag that proves it ('' = not proven): both clusters
 #              name that tag. The system that it had is gone from it, so nothing is asked of it and nobody waits for its answer
+#   Gone       its cluster lists it no more: it was taken out while this step ran, and counts as down
+#   Joined     it joined its cluster since the names were given last
 
 # The name of a node in its own cluster.
 function Get-AcrossOwn {
@@ -34,19 +37,20 @@ function Get-AcrossNameOf {
 }
 
 # Gives each of two namesakes a name of its own. Called once both clusters are read, and each time their states are read again (a node
-# can join): two that were told apart before keep their names.
+# can join): two that were told apart before keep their names, and a node that joined is a known one from then on.
 function Set-AcrossNames {
     param($Scan)
     foreach ($from in @($Scan.From.Nodes | Where-Object { $_ })) {
         $own = Get-AcrossOwn -Node $from
         $to = @($Scan.To.Nodes | Where-Object { $_ -and (Get-AcrossOwn -Node $_) -eq $own })[0]
         if (-not $to -or $from.Twin) { continue }
-        $aside = @{ Node = $from; Of = "$($Scan.From.Name)" }
-        if ("$($to.State)" -eq 'Down' -and "$($from.State)" -ne 'Down') { $aside = @{ Node = $to; Of = "$($Scan.To.Name)" } }
-        $aside.Node.Name = "$own of $($aside.Of)"
+        $turn = ("$($to.State)" -eq 'Down' -and "$($from.State)" -ne 'Down')
+        if ([bool]$to.Joined -ne [bool]$from.Joined) { $turn = [bool]$to.Joined }
+        if ($turn) { $to.Name = "$own of $($Scan.To.Name)" } else { $from.Name = "$own of $($Scan.From.Name)" }
         $from.Twin = $true
         $to.Twin = $true
     }
+    foreach ($node in @(@($Scan.From.Nodes) + @($Scan.To.Nodes) | Where-Object { $_ })) { $node.Joined = $false }
 }
 
 # The service tags that a cluster names for its nodes, by the names of these: only what has the form of one (Down/CheckServers.ps1) and

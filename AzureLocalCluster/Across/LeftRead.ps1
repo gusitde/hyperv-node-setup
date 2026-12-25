@@ -24,6 +24,18 @@ function Get-AcrossLeftNode {
     return $node
 }
 
+# Why the server that the VM of an entry came from is no running node of its cluster ($From) now, as the end of a sentence, or '': its files
+# are not looked at through it then, and nobody is sent to it for them. Its name can lead to the same machine as a node of the other
+# cluster, and a path there is another file, maybe the disk that the VM runs on.
+function Get-AcrossLeftLost {
+    param($Entry, $From)
+    $node = @($From.Nodes | Where-Object { $_ -and (Get-AcrossOwn -Node $_) -eq "$($Entry.fromNode)" })[0]
+    if ("$($node.Now)") { return "that server is $($node.Now) by now" }
+    if (-not $node -or $node.Gone) { return "$($From.Name) lists that server no more" }
+    if ("$($node.State)" -eq 'Down') { return "$($From.Name) shows that server as down" }
+    return ''
+}
+
 # The folder that the copy of an entry was to fill, as it is now: @{ Of; Say } ($Now as Read-AcrossLeftOne builds it; $Cluster: the
 # one that was to take the VM; $To: its node, when its files can be looked at). Of: none (nothing is in it), own, other or
 # unknown (Get-AcrossFolderOwner), copy, kept or foreign (no VM of that cluster has anything there: Get-AcrossLeftSorted), or unread.
@@ -84,7 +96,8 @@ function Read-AcrossLeftVm {
     return $null
 }
 
-# Where the VM of an entry is now, and whether that is all: At, Node, Vm, Known and Clear of $Now ($From, $To: the clusters).
+# Where the VM of an entry is now, and whether that is all: At, Node, Vm, Known and Clear of $Now ($From, $To: the clusters). A VM that is on
+# no computer, while the server that it came from is another one by now, may be lost with the system of that server: nobody is asked then.
 function Set-AcrossLeftPlace {
     param($Now, $From, $To)
     $Now.At = 'unclear'
@@ -99,21 +112,21 @@ function Set-AcrossLeftPlace {
         if ($Now.Node) { $Now.At = 'source' }
         if ($Now.Node -and @($To.Nodes | ForEach-Object { "$($_.Name)" }) -contains "$($Now.Node.Name)") { $Now.At = 'destination' }
     }
+    $other = @($From.Nodes | Where-Object { $_ -and "$($_.Now)" -and (Get-AcrossOwn -Node $_) -eq "$($Now.Entry.fromNode)" }).Count -gt 0
     $Now.Known = ($places.Count -lt 2 -and @(Get-AcrossLeftBlind -Now $Now).Count -eq 0 -and @($Now.Where.Planned | Where-Object { $_ }).Count -eq 0)
+    if ($places.Count -eq 0 -and $other) { $Now.Known = $false }
     $Now.Clear = ($Now.Known -and $null -ne $Now.Vm)
 }
 
-# What both clusters show now of one entry that a run left open (Get-MovesCutOff).
+# What both clusters show now of one entry that a run left open (Get-MovesCutOff). The states of the nodes are read anew with the first
+# question (Find-AcrossVm). Its two ends (Twins, Lost) are judged when all such entries are read: Read-AcrossLeft.
 function Read-AcrossLeftOne {
     param($Scan, $Open)
     $entry = $Open.Entry
     $now = @{ Entry = $entry; Later = [bool]$Open.Later; Closed = $false; At = 'other'; Known = $false; Clear = $false; Where = $null; Node = $null
-        Vm = $null; Files = @{ Of = 'none'; Say = '' }; Old = @(); OldUse = $null; Set = ''; Twins = $null }
-    $side = @{ "$($Scan.From.Name)" = $Scan.From; "$($Scan.To.Name)" = $Scan.To }
-    $from = $side["$($entry.fromCluster)"]
-    $to = $side["$($entry.toCluster)"]
+        Vm = $null; Files = @{ Of = 'none'; Say = '' }; Old = @(); OldUse = $null; Set = ''; Twins = $null; Lost = '' }
+    $from, $to = Get-AcrossSidesOf -Scan $Scan -Entry $entry
     if (-not $from -or -not $to) { return $now }
-    $now.Twins = Get-AcrossTwins -From $from -To $to -Entry $entry
     $now.Where = Find-AcrossVm -Scan $Scan -Id "$($entry.id)"
     $now.Where.Held = @(Get-AcrossHeld -Scan $Scan -Id "$($entry.id)" -Where $now.Where)
     Set-AcrossLeftPlace -Now $now -From $from -To $to
@@ -125,11 +138,26 @@ function Read-AcrossLeftOne {
     return $now
 }
 
+# The two clusters of an entry as this run read them: the one that the VM was to leave, and the one that was to take it; $null for one that
+# this run does not read.
+function Get-AcrossSidesOf {
+    param($Scan, $Entry)
+    $side = @{ "$($Scan.From.Name)" = $Scan.From; "$($Scan.To.Name)" = $Scan.To }
+    return $side["$($Entry.fromCluster)"], $side["$($Entry.toCluster)"]
+}
+
 # Every move that an earlier run of this step began and did not end, each as both clusters show it now. A record that is
-# there and cannot be read may hold such a move: Doubt keeps why, and it is said with these moves.
+# there and cannot be read may hold such a move: Doubt keeps why, and it is said with these moves. The two ends are judged once all are read:
+# a server can go over to the other cluster while a later one is read, and nobody may be sent to it for old files then.
 function Read-AcrossLeft {
     param($Scan)
     $record = Read-AcrossRecord
     $Scan.Doubt = "$($record.Doubt)"
-    return @(Get-MovesCutOff -Moves @($record.Moves) | ForEach-Object { Read-AcrossLeftOne -Scan $Scan -Open $_ })
+    $left = @(Get-MovesCutOff -Moves @($record.Moves) | ForEach-Object { Read-AcrossLeftOne -Scan $Scan -Open $_ })
+    foreach ($now in @($left | Where-Object { $_.At -ne 'other' })) {
+        $from, $to = Get-AcrossSidesOf -Scan $Scan -Entry $now.Entry
+        $now.Twins = Get-AcrossTwins -From $from -To $to -Entry $now.Entry
+        $now.Lost = Get-AcrossLeftLost -Entry $now.Entry -From $from
+    }
+    return $left
 }
