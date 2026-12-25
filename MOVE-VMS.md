@@ -4,7 +4,24 @@ For the administrator who moves the VMs of an old Azure Local cluster (22H2 or l
 the wizard. No other step has to run before step 16, and none after it. It reads both clusters itself, shows every VM,
 and moves the ones that you mark, one after the other. A VM is off while it is copied, and only then.
 
-The reasons, and everything that can come up, are in [UPDATE.md](UPDATE.md), "From the old cluster to a new one that is there already".
+The reasons, and everything that can come up, are in [UPDATE.md](UPDATE.md), "From the old cluster to a new one that is there already". What
+each task does is in the chapter "Step 16" of the guide, and as charts in [docs/FLOW-CHARTS.md](docs/FLOW-CHARTS.md).
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Segoe UI, Helvetica, Arial, sans-serif','fontSize':'14px','lineColor':'#64748b','primaryTextColor':'#0f172a','edgeLabelBackground':'#f8fafc'}}}%%
+flowchart LR
+    A["Tick off the list<br>below"]:::mine --> B["<b>One small VM,</b><br>with every question"]:::move
+    B --> C{"Does it work<br>there?"}
+    C -->|"yes"| D["<b>One VM of each<br>other VLAN,</b> the same way"]:::move
+    D --> E["<b>A list that fits into<br>the night,</b> with one yes"]:::move
+    E --> F{"Are VMs<br>left?"}
+    F -->|"yes: the<br>next night"| E
+    F -->|"no"| G["Keep the old files,<br>set up the backup"]:::mine
+    C -->|"no"| H["Stop. Its old files<br>are your way back"]:::danger
+    classDef move fill:#fef3c7,stroke:#d97706,color:#78350f
+    classDef danger fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+    classDef mine fill:#f1f5f9,stroke:#475569,color:#0f172a
+```
 
 ## Before the first move
 
@@ -74,7 +91,7 @@ step took it down.
 ## When it stops
 
 - **At the end, under THE VMS OF THIS RUN, every VM has a line. Look first for "failed", "did not start there", "could NOT be
-  started again" and "is still off": such a VM can be off.** Every VM after the one that failed is where it was, untouched.
+  started again", "is still off" and "could not be read": such a VM can be off.** Every VM after the one that failed is where it was, untouched.
 - **The window was closed, or this server restarted, while a VM was copied:** that VM is off on the old cluster and its files
   are whole. Its role in the old cluster is gone too. Start the wizard, type 16 and let it scan: it names the VM, and the
   commands that put it right. At "Is the move of ... settled as it is?" press **Enter** until that VM runs again.
