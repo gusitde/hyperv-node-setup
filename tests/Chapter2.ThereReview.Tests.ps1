@@ -110,7 +110,7 @@ Describe 'What was made beforehand: the fixes of the second and the third review
         Get-HVChkText | Should -Match "WARN 'hosts' cannot be used: $why\."
         Get-HVChkText | Should -Match 'OK Taken: the OU AzureLocal, there already\. Task 9\.3 reads it'
         & $ask @{} @('2', 'AZL-NEW') | Should -BeExactly 'AZL-NEW|no'
-        $own = @{ unit = 'Hosts'; unitPath = "OU=Hosts,$script:Place" }
+        $own = @{ name = 'AZL-NEW'; unit = 'Hosts'; unitPath = "OU=Hosts,$script:Place" }
         & $ask $own @('2', '') | Should -BeExactly 'Hosts|no'
         $own.unitPath = 'OU=Hosts,OU=Clusters,DC=corp,DC=example'
         & $ask $own @('2', '', 'AZL-NEW') | Should -BeExactly 'AZL-NEW|no'

@@ -16,12 +16,18 @@ function New-ChapterTwoRealStep9x3 {
     return (New-FlowStep @step)
 }
 
-# Why the task is left out this time, or '': the commands for Active Directory are not on this server, or task 9.2
-# has not written the parameters yet.
+# Why the task is left out this time, or '': the cluster of the parameters is formed, the commands for Active Directory
+# are not on this server, or task 9.2 has not written the parameters yet. The names and addresses of a cluster that is
+# formed are taken by itself: this task would advise to choose others.
 function Get-CheckStepLeftOut {
+    $file = Read-ChapterTwoParameters
+    $name = "$($file.cluster.name)"
+    if ($name -and "$($file.formed.cluster)" -eq $name) {
+        return "$name is formed: its names and its addresses are taken by itself. Task 18.2 checks a server that joins it"
+    }
     $tool = @(Get-ChapterTwoToolState | Where-Object { $_.Tool.Name -eq 'RSAT-AD-PowerShell' -and $_.State -ne 'there' })
     if ($tool.Count -gt 0) { return 'a tool for it is not on this server (RSAT-AD-PowerShell): task 7.1 installs it' }
-    if ("$((Read-ChapterTwoParameters).cluster.name)") { return '' }
+    if ($name) { return '' }
     return 'task 9.2 has not written the parameters of the new cluster yet: they are what this task reads'
 }
 

@@ -42,8 +42,34 @@ Describe 'The detail log: its start, its lines, a write that fails, and no detai
         }
         $facts | Should -Contain 'BIOS: not read (UnauthorizedAccessException)'
         $facts | Should -Contain "wizard version: $script:ScriptVersion"
-        @($facts | Where-Object { $_ -match '^kit: \d+ part files, SHA-256 [0-9a-f]{64} ' }).Count | Should -Be 1
+        @($facts | Where-Object { $_ -match '^kit(, chapter 2)?: \d+ part files, SHA-256 [0-9a-f]{64} ' }).Count | Should -Be 2
         @(Get-HVDetailKind -Path $detail -Kind 'END') | Should -Match '^exit code 0 \(0x00000000\), total time \d\d:\d\d:\d\d\.\d; the Windows events '
+    }
+
+    # S-LOG-18 The detail log tells two builds apart that differ in chapter 2 alone.
+    #   Given   the folder of a chapter 2 with its list of two parts; then one part with one byte more; then the parts in another order;
+    #           and a folder without chapter 2,
+    #   When    the fact of its build is read each time,
+    #   Then    each build has a line of its own, with the count of its parts; the same files give the same line; without chapter 2 it
+    #           says that it is not there,
+    #   So that the log of a move between two clusters proves which build made it,
+    #   As measured by the lines.
+    It 'S-LOG-18: a build that differs in one part of chapter 2 has another line in the detail log' {
+        $module = [System.IO.Path]::Combine((Get-HVFolder), 'two')
+        $null = [System.IO.Directory]::CreateDirectory($module)
+        $write = { param($Name, $Text) [System.IO.File]::WriteAllText([System.IO.Path]::Combine($module, $Name), $Text) }
+        Get-DetailKitTwoIdentity -Module $module | Should -BeExactly 'not there'
+        & $write 'Parts.psd1' "@{ Parts = @('A.ps1', 'B.ps1') }"
+        & $write 'AzureLocalCluster.psm1' 'the module'
+        & $write 'A.ps1' 'part a'
+        & $write 'B.ps1' 'part b'
+        $first = Get-DetailKitTwoIdentity -Module $module
+        $first | Should -Match '^2 part files, SHA-256 [0-9a-f]{64} \(AzureLocalCluster\.psm1, then the parts in the order of AzureLocalCluster\\Parts\.psd1\)$'
+        Get-DetailKitTwoIdentity -Module $module | Should -BeExactly $first
+        & $write 'B.ps1' 'part b2'
+        $second = Get-DetailKitTwoIdentity -Module $module
+        & $write 'Parts.psd1' "@{ Parts = @('B.ps1', 'A.ps1') }"
+        @($first, $second, (Get-DetailKitTwoIdentity -Module $module) | Sort-Object -Unique).Count | Should -Be 3
     }
 
     It 'S-LOG-2: a console line of any status: the same status and text, with the UTC time and the time since the start; many lines stay lines' {

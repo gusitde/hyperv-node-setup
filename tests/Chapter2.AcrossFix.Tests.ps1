@@ -1,5 +1,5 @@
-# Step 18 of chapter 2 for real, part 3 (S-ACROSS-15 to S-ACROSS-18): what the first real run of the step showed on
-# two Azure Local systems. A cluster whose own name refuses Kerberos is read through one of its nodes; task 18.4 is
+# Step 16 of chapter 2 for real, part 3 (S-ACROSS-15 to S-ACROSS-18): what the first real run of the step showed on
+# two Azure Local systems. A cluster whose own name refuses Kerberos is read through one of its nodes; task 16.4 is
 # left out when no VM can move; a domain controller is said in the list. The stand-ins: Helpers/Extra.Across.ps1.
 # Fictional names only. ASCII only.
 
@@ -7,7 +7,7 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
     foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
-    function script:Invoke-AcrossRun { param([string[]]$Answers = @()) return (Invoke-HVEntryRun -Key 18 -Ids '18.2', '18.3', '18.4' -Answers $Answers) }
+    function script:Invoke-AcrossRun { param([string[]]$Answers = @()) return (Invoke-HVEntryRun -Key 16 -Ids '16.2', '16.3', '16.4' -Answers $Answers) }
     function script:Get-AcrossText { return (($global:HVLines -join ' ') -replace '\s+', ' ') }
     function script:Get-AcrossAsked { return (($global:HVConsole -join ' ') -replace '\s+', ' ') }
     function script:Get-AcrossRow { param($Run, [string]$Id) return @($Run.Rows | Where-Object { "$($_.Id)" -eq $Id })[0] }
@@ -20,7 +20,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Step 18: what the first real run showed' {
+Describe 'Step 16: what the first real run showed' {
     BeforeEach { Reset-Across }
 
     # Given AZL-OLD is chosen from the clusters of the directory and its own name refuses Kerberos (0x80090322), and
@@ -45,33 +45,35 @@ Describe 'Step 18: what the first real run showed' {
 
     # Given a typed name AZL-OLD that refuses Kerberos (no place in the directory); When the node question is answered
     # with azl-n1; Then AZL-OLD is read through azl-n1 and the VM moves; and when it is answered with AZN-01, a node
-    # of AZL-NEW, the scan fails with that sentence and nothing is moved; So that a node is never taken for a cluster
-    # it does not belong to; As measured by the question, the lines, the row of task 18.2, and the changes.
+    # of AZL-NEW, the scan fails with that sentence and nothing is moved; and the way out for whoever chose the wrong
+    # cluster stands over the question; So that a node is never taken for a cluster it does not belong to, and nobody
+    # is held at a question; As measured by the question, the lines, the row of task 16.2, and the changes.
     It 'S-ACROSS-16: a typed cluster whose name refuses is read through a typed node, and only a node of that cluster counts' {
         $global:HVAcross.Refuse = @('AZL-OLD')
         $run = Invoke-AcrossRun -Answers 'azl-n1', 'y', 'y', 'y', 'y', 'y'
         $run.Exit | Should -Be 0 -Because (Get-AcrossText)
-        Get-AcrossAsked | Should -Match 'The name of one node of AZL-OLD'
+        Get-AcrossAsked | Should -Match ('Was AZL-OLD chosen by mistake\? Then press Enter until the scan ends: r starts it again, with the question ' +
+            'for the cluster\..*The name of one node of AZL-OLD')
         Get-AcrossText | Should -Match 'INFO AZL-OLD is read through its node azl-n1\.'
         Get-AcrossWhere 'APP-VM-01' | Should -BeExactly 'AZN-01'
         Reset-Across
         $global:HVAcross.Refuse = @('AZL-OLD')
         $run = Invoke-AcrossRun -Answers 'AZN-01'
-        (Get-AcrossRow $run '18.2').Result | Should -BeExactly 'FAIL'
-        (Get-AcrossRow $run '18.2').Detail | Should -Match 'AZN-01 is a node of the cluster AZL-NEW, not of AZL-OLD: nothing more was read'
+        (Get-AcrossRow $run '16.2').Result | Should -BeExactly 'FAIL'
+        (Get-AcrossRow $run '16.2').Detail | Should -Match 'AZN-01 is a node of the cluster AZL-NEW, not of AZL-OLD: nothing more was read'
         @($global:HVAcross.Calls).Count | Should -Be 0
         Get-AcrossWhere 'APP-VM-01' | Should -BeExactly 'AZL-N1'
     }
 
     # Given no VM of AZL-OLD can move to the place as it is (each runs a configuration version that AZL-NEW does not);
-    # When the step runs; Then task 18.4 is left out with that reason, and the question to mark VMs is never asked;
-    # So that nobody is asked to mark from an empty list; As measured by the row of task 18.4, the questions asked,
+    # When the step runs; Then task 16.4 is left out with that reason, and the question to mark VMs is never asked;
+    # So that nobody is asked to mark from an empty list; As measured by the row of task 16.4, the questions asked,
     # and the changes (none).
-    It 'S-ACROSS-17: when no VM can move, task 18.4 is left out and asks nothing' {
+    It 'S-ACROSS-17: when no VM can move, task 16.4 is left out and asks nothing' {
         foreach ($row in $global:HVAcross.Rows) { $row.version = '13.0' }
         $run = Invoke-AcrossRun -Answers 'y'
-        (Get-AcrossRow $run '18.4').Result | Should -BeExactly 'SKIP'
-        (Get-AcrossRow $run '18.4').Detail | Should -Match '^no VM can move to the place that task 18\.2 read as it is'
+        (Get-AcrossRow $run '16.4').Result | Should -BeExactly 'SKIP'
+        (Get-AcrossRow $run '16.4').Detail | Should -Match '^no VM can move to the place that task 16\.2 read as it is'
         Get-AcrossAsked | Should -Not -Match 'Mark the VMs that move to the other cluster'
         @($global:HVAcross.Calls).Count | Should -Be 0
     }

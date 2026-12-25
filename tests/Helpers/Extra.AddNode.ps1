@@ -1,4 +1,4 @@
-# The stand-in for task 16.1 of chapter 2: the clusters that the directory knows, the computers that lie next to
+# The stand-in for task 18.1 of chapter 2: the clusters that the directory knows, the computers that lie next to
 # their names, and what a node of a cluster answers. No test reaches a real cluster or a real directory: the reads
 # answer from the lists below, and the one function that would run a script on a node throws. Fictional names only.
 # ASCII only.

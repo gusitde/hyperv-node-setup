@@ -66,6 +66,7 @@ function Get-MoveDeviceBlockers {
     param($Row)
     $found = @(Get-MoveHardwareBlockers -Row $Row)
     if ($Row.tpm) { $found += 'it has a virtual TPM: its key protector must be at the destination first, and this wizard does not carry it' }
+    if ("$($Row.tpmWhy)") { $found += "whether it has a virtual TPM could not be read ($($Row.tpmWhy))" }
     if ([int]$Row.iso -gt 0) { $found += 'an ISO is attached: Hyper-V stops the move with error 0xC03A0014: eject it first' }
     if ($Row.replication) { $found += "Hyper-V Replica is set up for it ($($Row.replication)): the replication does not follow a move made here" }
     if ($null -eq $Row.usedGB) { $found += 'the size of its disks could not be read' }

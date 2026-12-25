@@ -12,10 +12,14 @@
     return gb(VOL.freeGB) + ' free on ' + VOL.letter + ':';
   }
   function fitUnknownOfHost(what) { return fitUnknown({ size: num(VOL.sizeGB) }).indexOf(what) >= 0; }
+  // The VMs that can move as they are. A VM of Azure Local itself is none of them: it stays where it is.
+  function movableNote() {
+    var can = movableVms().filter(function (v) { return !v.platform; }).length;
+    return plural(can, 'VM') + (can === 1 ? ' can move as it is' : ' can move as they are');
+  }
   function kpiRow(list, f, e) {
-    var can = movableVms().length;
     return '<div class="kpis">' +
-      kpi('VMs chosen', list.length + ' of ' + VMS.length, plural(can, 'VM') + (can === 1 ? ' can move as it is' : ' can move as they are'), 'chosen') +
+      kpi('VMs chosen', list.length + ' of ' + VMS.length, movableNote(), 'chosen') +
       kpi('Virtual processors', fmt(f.cpuIncoming),
         f.cpuLogical > 0 ? fmt(f.cpuLogical) + ' logical on this host' : 'this host\'s processors could not be read', 'cpuIncoming') +
       kpi('Memory needed', gb(f.memIncomingGB), memoryKpiNote(f), 'memIncomingGB') +

@@ -45,7 +45,7 @@ Describe 'Step 7, task 7.6: the rights of the account on the servers are read' {
         # the question is the one of this task, not the one of step 11, whose function it uses
         $console = $global:HVConsole -join "`n"
         $console | Should -Match 'Which cluster is the old cluster, whose nodes are read\?'
-        $console | Should -Not -Match 'Which cluster has the node that is paused\?'
+        $console | Should -Not -Match 'Which cluster has the node to pause\?'
         $lines = Get-HVServersLines
         $lines['SV-1'] | Should -Match '^OK SV-1 CORP\\helper is an administrator of \S+\.$'
         $lines['SV-2'] | Should -Be 'OK SV-2 CORP\helper is an administrator of 2 of 2 node(s): RUN-N1, RUN-N2.'

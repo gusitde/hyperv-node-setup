@@ -16,7 +16,7 @@ function New-VMRow {
         checkpoints = $Guard.Checkpoints; clustered = [bool]$Vm.IsClustered
         compat = $Compat.On; compatMode = $Compat.Mode; tpm = $Guard.Tpm; devices = $Guard.Devices; iso = $Guard.Iso
         replication = $Guard.Replication; platform = (Test-PlatformVMName "$($Vm.Name)")
-        flags = ''; blockers = ''; movable = $true; counted = $true; otherSide = ''
+        flags = ''; blockers = ''; movable = $true; counted = $true; otherSide = ''; tpmWhy = "$($Guard.TpmWhy)"
     }
 }
 

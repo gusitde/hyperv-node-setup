@@ -1,7 +1,7 @@
-# Step 15 of chapter 2 once Azure has taken the plan for the deployment (S-FORM-30, S-FORM-31): the servers of a formed
-# cluster know their local administrator under another name, and a step that is chosen again leaves the deployment
-# alone. The stand-ins are Helpers/Extra.Form.ps1 and Helpers/Extra.FormRun.ps1: no test reaches a real cloud or a real
-# server. Fictional names only. ASCII only.
+# Step 15 of chapter 2 once Azure has taken the plan for the deployment (S-FORM-30, S-FORM-31, S-GRD-10): the servers of a formed
+# cluster know their local administrator under another name, a step that is chosen again leaves the deployment
+# alone, and task 15.5 notes that the cluster is formed. The stand-ins are Helpers/Extra.Form.ps1 and
+# Helpers/Extra.FormRun.ps1: no test reaches a real cloud or a real server. Fictional names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -99,5 +99,37 @@ Describe 'Step 15, once Azure has taken the plan for the deployment' {
         @($again.Rows | ForEach-Object { $_.Result }) | Should -Be @('OK', 'OK')
         @($global:HVForm.Users | ForEach-Object { ($_ -split '[\\@]')[1] }) | Should -Be @('Administrator', 'ASBuiltInAdmin')
         @($global:HVForm.Azure.Secrets.Keys).Count | Should -Be 2
+    }
+
+    # Given a cluster whose deployment runs, once in a window that is signed in to Azure and once in one that is not, and then
+    # has ended well; When task 15.5 runs for each, and once more later; Then the parameters file says that the cluster is formed
+    # only after the end of the deployment, with the time of the first look that saw it, also when
+    # the servers could not be read; and the guard then refuses a server of it without asking Azure or the directory; and
+    # when the file cannot be written, the task says what is not noted and goes on; So that the servers of a cluster that carries VMs are
+    # known as such in every window and on every day; As measured by the file, the reason of the guard and the warning.
+    It 'S-GRD-10: task 15.5 notes once that the cluster is formed, and the guard goes by that note' {
+        Set-HVFormSettings -Mode 'Deploy' -State 'InProgress'
+        foreach ($account in "$($global:HVForm.Azure.SignedIn)", '') {
+            $global:HVForm.Azure.SignedIn = $account
+            $row = Get-FormRow (Invoke-FormRun -Ids '15.5') '15.5'
+            $row.Result | Should -Be $(if ($account) { 'SKIP' } else { 'GAPS' })
+            (Read-ChapterTwoParameters).formed | Should -BeNullOrEmpty -Because "signed in as '$account': $($row.Detail)"
+        }
+        Set-HVFormSettings -Mode 'Deploy' -State 'Succeeded'
+        $null = Invoke-FormRun -Ids '15.5' -Typed 'a-wrong-password'
+        "$((Read-ChapterTwoParameters).formed.cluster)" | Should -Be 'AZL-NEW'
+        (Read-ChapterTwoParameters).formed.at | Should -Match '\A\d{4}-\d\d-\d\d \d\d:\d\d UTC\z'
+        Save-ChapterTwoParameters -Sections ([ordered]@{ formed = [ordered]@{ cluster = 'AZL-NEW'; at = '2026-12-01 08:00 UTC' } })
+        (Get-FormRow (Invoke-FormRun -Ids '15.5' -Typed $script:Local) '15.5').Detail | Should -Be '7 of 7 lines are OK'
+        (Read-ChapterTwoParameters).formed.at | Should -Be '2026-12-01 08:00 UTC'
+        Mock Get-GuardAccounts { throw 'the directory is not asked' }
+        Mock Find-ChapterTwoClusterNode { '' }
+        Mock Test-ChapterTwoAzureWindow { throw 'Azure is not asked' }
+        $said = 'AZL-NEW counts as formed \(task 15\.5 read it as formed, 2026-12-01 08:00 UTC\), and its nodes could not be read now'
+        (Get-ServerGuard -Tag 'ABC1231' -Name 'AZN-01').Stop | Should -Match $said
+        Mock Save-ChapterTwoParameters { throw 'the disk is full' }
+        $global:HVLines.Clear()
+        Save-FormFormed -Place @{ Cluster = 'AZL-LATER' }
+        ($global:HVLines -join ' ') | Should -Match 'WARN It could not be noted that AZL-LATER is formed: steps 13 and 14 ask Azure or the directory'
     }
 }

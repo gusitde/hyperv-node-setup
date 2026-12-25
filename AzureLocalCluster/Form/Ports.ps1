@@ -99,7 +99,8 @@ function Get-FormPortsHeld {
 }
 
 # Why the named ports cannot be used for that purpose, or ''. $For: management or storage. $Address: the address
-# of the server, which one of the management ports must hold. $Taken: the ports that are used already.
+# of the server, which one of the management ports must hold. $Taken: the ports that are used already. A port can
+# say itself what uses it (Use: Join/NetRead.ps1 reads it on a server that runs already).
 function Get-FormPortsDoubt {
     param($Ports, [string[]]$Names, [string]$For, [string]$Address = '', [string[]]$Taken = @())
     $chosen = @()
@@ -107,6 +108,7 @@ function Get-FormPortsDoubt {
         $port = @($Ports | Where-Object { "$($_.Name)" -ieq $name })[0]
         if (-not $port) { return "the server has no port named $name" }
         if (-not $port.Up) { return "the port $($port.Name) has no link" }
+        if (@($port.Use | Where-Object { $_ }).Count -gt 0) { return "the port $($port.Name) is not free: $(@($port.Use) -join ', ')" }
         if ($Taken -contains "$($port.Name)") { return "the port $($port.Name) carries management and the VMs already" }
         $chosen += $port
     }
@@ -194,7 +196,7 @@ function Write-FormPortsHelp {
     param([int]$Servers)
     $text = @('Azure Local joins the ports for management and the VMs into one virtual switch: name the ports that are',
         'cabled to the management network, one or two of the same kind. Storage needs two ports of its own, through',
-        'switches, from the second server on: with none now, storage is set when a second server joins (step 16).',
+        'switches, from the second server on: with none now, storage is set when a second server joins (step 18).',
         'Ports are typed by their names as the server shows them, with commas between them, like NIC1, NIC2.')
     if ($Servers -gt 1) {
         $text[2] = 'switches: the first that is named carries the first storage VLAN, the second one the other VLAN.'

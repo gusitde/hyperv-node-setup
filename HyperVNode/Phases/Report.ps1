@@ -41,7 +41,7 @@ function Test-ReportFindings {
 }
 
 # Task 4.4: the report page is written and, on a server with a desktop, opened.
-function Write-ReportPage {
+function Write-SizingPage {
     param($Ctx)
     $Ctx.Page = Write-SizingReport -Data $Ctx.Data
     if (-not $Ctx.Page) { throw 'the report page could not be written' }
@@ -74,7 +74,7 @@ function Get-ReportSteps {
     $steps += New-FlowStep @three -Action { param($c) Write-ReportFindings -Checks $c.Data.checks } -Check { param($c) Test-ReportFindings -Ctx $c }
     $four = @{ Id = '4.4'; Name = 'Report page'; What = 'writes HyperV-Node.report.html next to the script: six tabs, no internet needed.'
         Why = 'the page is what you read, send and plan with; in it you can tick VMs on and off.' }
-    $steps += New-FlowStep @four -Action { param($c) Write-ReportPage -Ctx $c } -Check { param($c) Test-ReportPage -Ctx $c }
+    $steps += New-FlowStep @four -Action { param($c) Write-SizingPage -Ctx $c } -Check { param($c) Test-ReportPage -Ctx $c }
     return $steps
 }
 

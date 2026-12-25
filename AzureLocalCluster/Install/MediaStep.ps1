@@ -18,13 +18,14 @@ function New-ChapterTwoRealStep14x4 {
 }
 
 # Prepares the task before its head is shown: its question names the server. Returns why it is left out, or '': no
-# sign-in to the iDRAC, or a session that cannot ask.
+# sign-in to the iDRAC, or a session that cannot ask. A server that the guard refuses throws: no image is built for it.
 function Set-InstallMediaPlan {
     param($Ctx, $Step)
     $leftOut = Get-InstallStepLeftOut -Ctx $Ctx
     if (-not $leftOut) { $leftOut = Get-InstallDoneReason -Ctx $Ctx }
     if ($leftOut) { return $leftOut }
     if (-not (Test-CanAsk)) { return 'this session cannot ask: the questions of this task are asked at the console of the server' }
+    $null = Assert-ServerGuard -Ctx $Ctx
     $Step.Ask = "Make the install media for $($Ctx.Idrac.Plan.name) and offer it to its iDRAC?"
     return ''
 }
@@ -86,6 +87,7 @@ function Invoke-InstallMediaStep {
     [System.IO.File]::WriteAllText((Join-Path $install.Folder 'port'), "$($install.Media.Port)")
     Test-InstallMediaPath -Ctx $Ctx -Install $install
     Write-Line 'INFO' "The install goes to disk $($install.Plan.Disk), the boot mirror: the installer proves it by its model first."
+    $install.From = Get-InstallImageFacts -Path "$($install.Plan.Image)"
     Write-Line 'INFO' "The install image of $($install.Plan.Name) is built from $(Split-Path -Leaf $install.Plan.Image): about five minutes."
     $install.Bytes = Write-InstallMedia -Install $install
     Write-Line 'INFO' "The iDRAC is given the image as its virtual drive: it reads it from $($install.Own), port $($install.Media.Port)."

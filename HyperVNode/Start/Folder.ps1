@@ -1,8 +1,9 @@
 # Who may change the folder of the wizard, and the files and folders that a task uses. What lies in
 # the folder of the wizard is trusted at the next run (the saved settings name the cluster of step
 # 2) and is run by an administrator (the record of step 2 is the source of its undo). A folder made
-# under C:\ lets every user of the server add files to it: the start says so, and step 1, step 2,
-# step 5 and "Prepare the test VM for a move" do not start from such a folder.
+# under C:\ lets every user of the server add files to it: the start says so, and nothing that changes
+# something starts from such a folder: step 1, step 2, step 5, the RAID page, "Prepare the test VM for a
+# move" and the steps of chapter 2 that change something (Flow/Entry.ps1 of AzureLocalCluster).
 
 # True for an account that may write there without a word: the system, the administrators, the
 # owner entry of Windows, the installer of Windows, the domain's administrator groups, the built-in
@@ -162,7 +163,7 @@ function Get-FolderPlaceProblem {
 
 # Says so and returns $true when the folder of the wizard is not on this server's own disk, or when
 # accounts other than the administrators group, the system and the account that runs the wizard can
-# change it: step 1, step 2, step 5 and "Prepare the test VM for a move" then do not start. What is saved
+# change it: what changes a server then does not start (Write-OpenFolderWarning names it). What is saved
 # in that folder steers the next run (the saved settings name the cluster of step 2), and a domain
 # administrator runs what is saved there (the commands file, the record for the undo): so nothing
 # is changed from a folder that somebody else can write in. $What names what was to start.
@@ -186,13 +187,14 @@ function Stop-AtOpenFolder {
 
 # Says so when the folder of the wizard is not on this server's own disk, and when accounts other
 # than the administrators group, the system and the account that runs the wizard can change it: who,
-# and what. The run goes on, and step 3, step 4 and the entries that only read can be chosen. No
+# and what. The run goes on, and step 3, step 4 and the steps and entries that only read can be chosen. No
 # command that closes the folder is given: closing it afterwards does not make a file trustworthy
 # that somebody put there before.
 function Write-OpenFolderWarning {
     $folder = Get-ScriptFolder
     if (-not $folder) { return }
-    $then = 'step 1, step 2, step 5 and "Prepare the test VM for a move" do not start from it. Copy the folder from the zip again to ' +
+    $then = 'step 1, step 2, step 5, the RAID page, "Prepare the test VM for a move" and the steps of chapter 2 that change something ' +
+        '(7, 8, 11, 13 to 16, 18) do not start from it. Copy the folder from the zip again to ' +
         'C:\Program Files\HyperV-Node-Setup and start the wizard there. Take a saved file along only after you have read it.'
     $place = Get-FolderPlaceProblem -Path $folder
     if ($place) {

@@ -124,6 +124,7 @@ function global:New-HVInstallImage {
 function global:Install-HVInstallMocks {
     Mock Invoke-IdracRequest { Get-HVInstallAnswer -Session $Session -Method $Method -Path $Path -Body $Body }
     Mock Get-InstallImageFiles { @('C:\Images\azl-example.iso') }
+    Mock Get-InstallImageFacts { [ordered]@{ file = (Split-Path -Leaf $Path); bytes = [long]7516192768; sha256 = 'AB' * 32 } }
     Mock Get-InstallOwnAddresses { @($global:HVInstall.Own) }
     Mock Get-ChapterTwoServerBootDisk { [int]$global:HVInstall.BootDisk }
     Mock Test-InstallAnswers { [bool]$global:HVInstall.Answers }

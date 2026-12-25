@@ -23,8 +23,8 @@ function Get-ClusterReadError {
     if ($all -match 'Invalid namespace|0x8004100E') { return "'$Name' answers, but it is not a failover cluster (no cluster service there)." }
     if ($all -match '0x80090322') {
         return "'$Name' could not be asked with Kerberos (0x80090322): the computer that answers under that name signs in under another " +
-            "account. That is always so for the network name of a failover cluster, which belongs to the cluster's own account: " +
-            'give the name of one of its nodes.'
+            "account. The network name of a failover cluster belongs to the cluster's own account, and not every cluster answers " +
+            'under it: give the name of one of its nodes.'
     }
     if ($all -match 'TrustedHosts|not joined to a domain') {
         return "This host cannot sign in to '$Name' with Kerberos: is this host in the domain, and are you signed in with a domain account? ($m)"
@@ -92,7 +92,8 @@ function Get-ClusterNameError {
 }
 
 # Asks the failover cluster for itself and its nodes (CIM, root\MSCluster: no cluster tools are
-# needed on this host). $Name is the cluster's network name or one of its nodes.
+# needed on this host). $Name is the cluster's network name or one of its nodes. When the name is not known, or
+# refuses Kerberos, the error names the Azure Local machines of the directory: one of them is the name to type.
 # Returns @{ Error; Name; Fqdn; Domain; AdDomain; Nodes = @(Name, Fqdn, State) }: Domain is the DNS
 # domain of the cluster's name, AdDomain the Active Directory domain its computers are in.
 function Find-Cluster {
@@ -104,7 +105,7 @@ function Find-Cluster {
     }
     catch {
         $out.Error = Get-ClusterReadError -Name $Name -Message $_.Exception.Message -ErrorId "$($_.FullyQualifiedErrorId)"
-        if ($out.Error -like '*was not found in DNS*') {
+        if ($out.Error -match 'was not found in DNS|could not be asked with Kerberos') {
             $known = @(Get-DirectoryClusterMachines)
             if ($known.Count -gt 0) { $out.Error += " Azure Local machines that Active Directory knows: $($known -join ', ')." }
         }

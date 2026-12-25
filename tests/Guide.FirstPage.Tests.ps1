@@ -100,8 +100,8 @@ Describe 'The first page in the words of the wizard' {
                 [System.IO.File]::ReadAllLines($_) | ForEach-Object { "${file}: $_" }
             })
         # "an entry 33012" is an entry of Hyper-V's own report, with Hyper-V's number: no line of the page.
-        @($lines | Where-Object { $_ -match '\(entry [0-9]+\)|\b[Ee]ntry ([0-9]{1,2}|[RDTPFSLUIX])\b' }) | Should -BeNullOrEmpty
-        @($lines | Where-Object { $_ -match '\b[Hh]elper [RDTPFSLUIX]\b' }).Count | Should -BeGreaterThan 5
+        @($lines | Where-Object { $_ -match '\(entry [0-9]+\)|\b[Ee]ntry ([0-9]{1,2}|[RDTPFSLUICX])\b' }) | Should -BeNullOrEmpty
+        @($lines | Where-Object { $_ -match '\b[Hh]elper [RDTPFSLUICX]\b' }).Count | Should -BeGreaterThan 5
         $letters = @($script:FirstPageHelpers | ForEach-Object { $_.Key })
         $named = @($lines | ForEach-Object { [regex]::Matches($_, '\b[Hh]elper ([A-Z])\b') } | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
         @($named | Where-Object { $letters -notcontains $_ }) | Should -BeNullOrEmpty

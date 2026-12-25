@@ -22,7 +22,9 @@ function Read-ChapterTwoChoice {
 # The list alone, for a session that cannot ask.
 function Write-ChapterTwoList {
     Write-Title 'Chapter 2 - The new cluster: free one node, build the cluster on it, bring the others over'
-    foreach ($entry in @(Get-ChapterTwoPageEntries)) { Write-Host ('    {0,2}) {1}' -f $entry.Key, (ConvertTo-ShownText "$($entry.Text)")) }
+    foreach ($entry in @(Get-ChapterTwoPageEntries)) {
+        Write-Host (Format-ScreenText -Text ('    {0,2}) {1}' -f $entry.Key, (ConvertTo-ShownText "$($entry.Text)")) -Indent 8)
+    }
     Write-Line 'INFO' 'This session cannot ask: start Setup-AzureLocalCluster.ps1 at the console of the server to choose a step.'
     Write-Line 'INFO' 'With -Step 7 to 18 one step is shown and the script ends. A task that would install or change something is left out here.'
 }

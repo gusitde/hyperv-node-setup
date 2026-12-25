@@ -38,7 +38,7 @@ function Add-ResultPart {
 # True when the task of a part does its work in this version: a task that is still a dry run reads nothing.
 function Test-ResultPartReal {
     param($Part)
-    return (Test-Path -LiteralPath "function:New-ChapterTwoRealStep$("$($Part.Task)" -replace '\.', 'x')")
+    return (Test-ChapterTwoTaskReal -Id "$($Part.Task)")
 }
 
 # Why the task is left out, or '': the page needs a right or a requirement that a task read in this run. The tools

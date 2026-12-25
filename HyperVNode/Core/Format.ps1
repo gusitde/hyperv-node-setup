@@ -12,6 +12,18 @@ function Format-Number {
     return $rounded.ToString("N$Decimals", [System.Globalization.CultureInfo]::InvariantCulture)
 }
 
+# A length of time that a person plans with: whole minutes, rounded up, below 90 of them; then hours and minutes; from two days on
+# days and hours.
+function Format-LongTime {
+    param([double]$Seconds)
+    $minutes = [int64][math]::Ceiling([math]::Max([double]0, $Seconds) / 60)
+    if ($minutes -le 1) { return 'less than a minute' }
+    if ($minutes -lt 90) { return "$minutes min" }
+    $hours = [int64][math]::Floor($minutes / 60)
+    if ($hours -lt 48) { return ('{0} h {1:00} min' -f $hours, ($minutes % 60)) }
+    return ('{0} days {1} h' -f [math]::Floor($hours / 24), ($hours % 24))
+}
+
 # The date and time of now as the wizard writes it into its files and file names. By default the local
 # time with this server's offset from UTC, so that a time that is shown says its zone: 2026-12-08 09:41
 # UTC+01:00. A form given in -Format (file names, seconds) is used as it is. It reads the same on every
@@ -20,6 +32,11 @@ function Format-Number {
 function Get-TimeStamp {
     param([string]$Format = 'yyyy-MM-dd HH:mm \U\T\Czzz')
     return (Get-Date).ToString($Format, [System.Globalization.CultureInfo]::InvariantCulture)
+}
+
+# The date and time of now in UTC, as the notes next to the script keep it: 2026-12-08 08:41 UTC. The same on every server.
+function Get-UtcStamp {
+    return "$([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm', [System.Globalization.CultureInfo]::InvariantCulture)) UTC"
 }
 
 # The size of a disk or a volume in the lists of step 1, from bytes, the way the makers of disks

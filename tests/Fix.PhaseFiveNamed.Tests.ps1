@@ -7,7 +7,8 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $script:Copy = 'Copy the folder from the zip again to C:\Program Files\HyperV-Node-Setup and start the wizard there. Take a saved file ' +
         'along only after you have read it.'
-    $script:Then = 'step 1, step 2, step 5 and "Prepare the test VM for a move" do not start from it. ' + $script:Copy
+    $script:Then = 'step 1, step 2, step 5, the RAID page, "Prepare the test VM for a move" and the steps of chapter 2 that change ' +
+        'something (7, 8, 11, 13 to 16, 18) do not start from it. ' + $script:Copy
 }
 AfterAll { Restore-HVEnvironment }
 
@@ -73,6 +74,7 @@ Describe 'the help of the launcher names step 5 among what does not start from a
     It 'the comment help says that step 1, step 2, step 5 and the preparation do not start from such a folder' {
         $path = Join-Path $global:HVRoot 'Setup-HyperVNode.ps1'
         $help = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null).GetHelpContent()
-        $help.Description | Should -Match 'Step 1, step 2, step 5\s+and\s+"Prepare the test VM"\s+do not start from such a folder\.'
+        $help.Description | Should -Match ('Step 1, step 2, step 5, the RAID page, "Prepare\s+the test VM"\s+and the steps of ' +
+            'chapter 2 that change something\s+do not start from such a folder\.')
     }
 }

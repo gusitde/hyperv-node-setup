@@ -28,12 +28,13 @@ function global:New-HVMoveIsolation {
 
 # One network card of a VM. -Vlan / -Mode fill VlanSetting (Mode 'Access', 'Untagged' or 'Trunk'), -Isolation fills
 # IsolationSetting, -Profile is the port profile of the network controller: '' none, 'zeros' all zeros, else a GUID text.
+# Its Id is one that no other card has; Hyper-V keeps it on every server, whatever MAC address the card has there.
 function global:New-HVMoveCard {
     param([string]$Name = 'Network Adapter', [string]$Switch = 'ExtSwitch', [string]$Mac = '', [bool]$Dynamic = $false, [string[]]$Ips = @(),
         [int]$Vlan = 0, [string]$Mode = '', [int]$Isolation = 0, [string]$Profile = '')
     if (-not $Mac) { $Mac = New-HVMoveMac }
     if ($Profile -eq 'zeros') { $Profile = ([guid]::Empty).ToString() }
-    return [pscustomobject]@{ Name = $Name; SwitchName = $Switch; MacAddress = $Mac; DynamicMacAddressEnabled = $Dynamic
+    return [pscustomobject]@{ Id = "Microsoft:CARD-$Mac"; Name = $Name; SwitchName = $Switch; MacAddress = $Mac; DynamicMacAddressEnabled = $Dynamic
         IPAddresses = @($Ips); VlanSetting = (New-HVMoveVlanSetting -Vlan $Vlan -Mode $Mode); IsolationSetting = (New-HVMoveIsolation -Isolation $Isolation)
         ComputerName = ''; TestProfile = $Profile }
 }

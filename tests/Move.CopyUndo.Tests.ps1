@@ -12,6 +12,11 @@ BeforeAll {
     $script:Cfg = @{ SettleSeconds = 0; PollSeconds = 1 }
     function script:New-HVPlanned { param([string]$Class = 'Msvm_PlannedComputerSystem')
         [pscustomobject]@{ Name = $script:Id.ToUpper(); CimSystemProperties = [pscustomobject]@{ ClassName = $Class } } }
+    # The VM at its source is off and has no disk, as its copy found it; at the destination there is none.
+    function script:Set-UndoSource {
+        Mock Get-MoveDiskFiles { }
+        Mock Get-MoveCopyVM { if ($Side -eq 'from') { [pscustomobject]@{ Name = 'APP-COPY03'; State = 'Off'; ConfigurationLocation = 'C:\VMs\APP-COPY03' } } }
+    }
     function script:New-UndoPlan {
         $row = [pscustomobject]@{ name = 'APP-COPY03'; id = $script:Id; startAction = 'StartIfRunning'; files = @(); cards = @() }
         New-MovePlan -Row $row -Vm ([pscustomobject]@{ State = 'Running' }) -From '' -FromLabel '' -To $script:Node -ToLabel 'AZL-N1' -Folder $script:Folder
@@ -61,6 +66,7 @@ Describe 'A planned VM that a move by copy leaves at the destination' {
     #   As measured by the calls of Get-CimInstance and Invoke-CimMethod, their order against the removal and the start, and the error.
     It 'S-COPYUNDO-1: a failed copy discards the planned VM at the destination and reads back that it is gone' {
         $global:HVPlannedOn[$script:Node] = @()
+        Set-UndoSource
         Mock Stop-MoveCopyVM { @{ Ran = $true; Vm = [pscustomobject]@{ Name = 'APP-COPY03' }; Beat = '' } }
         Mock Copy-MoveFiles { }
         Mock Compare-VM { if ($Register) { $global:HVPlannedOn[$script:Node] = @(New-HVPlanned); return @{ VM = 'planned' } }
@@ -141,8 +147,10 @@ Describe 'A planned VM that a move by copy leaves at the destination' {
         Get-MoveBrokenLine -Now $now | Should -BeLike ('*Read now: it is registered on this server, Off (it was Running before the move); no VM of ' +
             'its id is on AZL-N1, but a planned VM of its id is (the copy, read by Hyper-V and never imported); no file of the copy is left in*')
         Mock Get-VM { @() }
+        Mock Get-ClusterResource { @() }
         Mock Remove-MoveBrokenFiles { $global:HVOrder += 'files' }
-        $run = @{ Cfg = $script:Cfg; Nodes = @(@{ Name = 'AZL-N1'; Fqdn = $script:Node }); Others = @() }
+        $run = @{ Cfg = $script:Cfg; Cluster = 'AZL-CLUSTER'; ClusterAddress = $script:Node; Others = @()
+            Nodes = @(@{ Name = 'AZL-N1'; Fqdn = $script:Node }) }
         Set-HVAnswers @('yes')
         Request-MoveBrokenRemove -Run $run -Now $now | Should -BeTrue
         @(Get-HVConsoleMatch 'Discard the planned VM and remove the files of the broken copy of APP-COPY03 on AZL-N1\?').Count | Should -Be 1
@@ -231,7 +239,7 @@ Describe 'A planned VM that a move by copy leaves at the destination' {
             Should -Be 1
 
         $global:HVRefuse = $true; $global:HVOrder = @(); $global:HVPlannedOn[$script:Node] = @(New-HVPlanned)
-        Mock Get-MoveCopyVM { [pscustomobject]@{ Name = 'APP-COPY03'; ConfigurationLocation = 'C:\VMs\APP-COPY03' } }
+        Set-UndoSource
         Mock Get-MoveCopyList { @(@{ Kind = 'configuration'; Leaf = 'A1B2.vmcx' }) }
         Mock Assert-MoveFolderNow { }
         Set-HVAnswers @('y')

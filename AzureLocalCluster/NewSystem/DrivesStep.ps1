@@ -1,7 +1,8 @@
 # Task 14.7 for real: the data drives of the server are cleared, in its new system. A new Azure Local system takes
 # only empty drives, and Microsoft's own page clears them after the install and before the registration. For a
 # server that was a node of an old cluster, the drives hold its share of that cluster's storage: the task reads
-# that cluster first, through another of its nodes, and clears nothing unless every volume of it is online there.
+# that cluster first, through another of its nodes, and clears nothing unless every volume of it is online there. For a
+# server that step 17 released, the old volumes were given up: the guard (Guard/Guard.ps1) says whether it may be cleared.
 # The question names the server, stands under the table of the drives, and is answered with the service tag. It can
 # stand open for long: after the yes everything is read again. What is on the drives is gone for good.
 
@@ -19,9 +20,11 @@ function New-ChapterTwoRealStep14x7 {
 
 # What the head says of the cluster that the server was a node of, as lines; none when it was a node of none. When
 # nobody noted the name that the server had, the lines say that it may be the paused node. A cluster whose volumes are
-# not safe on its other nodes throws: nothing is cleared.
+# not safe on its other nodes throws: nothing is cleared. For a server that step 17 released ($Guard: what the guard said of
+# it) the old cluster is not asked: its volumes were given up with the release.
 function Get-NewDrivesOldLines {
-    param($Ctx)
+    param($Ctx, $Guard)
+    if ($Guard.Released) { return 'Step 17 released this server: what these drives hold of the old cluster is given up.' }
     # the number of the server and the names belong to one state of the file: no other window changes the list in between
     $known = Invoke-ChapterTwoAlone {
         $number = Get-IdracServerNumber -Ctx $Ctx
@@ -78,31 +81,35 @@ function Get-NewDrivesHeadLines {
 }
 
 # Prepares the task before its head is shown: the new system is read, and the head and the question name what is
-# cleared. Returns why the task is left out, or '': no data drive shows, or all of them are empty. A system that is no
-# fresh install, or a read that does not add up, throws: its drives are not cleared.
+# cleared. Returns why the task is left out, or '': no data drive shows, or all of them are empty. A server that the guard
+# refuses, a system that is no fresh install, or a read that does not add up, throws: its drives are not cleared.
 function Set-NewDrivesPlan {
     param($Ctx, $Step)
     $leftOut = Get-NewSystemLeftOut -Ctx $Ctx
     if ($leftOut) { return $leftOut }
+    $guard = Assert-ServerGuard -Ctx $Ctx
     $server = Open-ChapterTwoNewServer -Ctx $Ctx
     $safe = Read-NewDrivesSafe -Server $server
     $read = $safe.Read
     $targets = @($safe.Targets)
     $buses = $script:NewDrivesBuses -join ', '
     if ($targets.Count -eq 0) { return "no data drive of $($server.Name) shows: this task clears drives on $buses alone" }
-    if (@(Get-NewDrivesDirty -Disks $targets).Count -eq 0) { return "the $($targets.Count) data drive(s) of $($server.Name) are empty already" }
+    if (@(Get-NewDrivesDirty -Disks $targets).Count -eq 0) {
+        Save-GuardState -Ctx $Ctx -State 'cleared'
+        return "the $($targets.Count) data drive(s) of $($server.Name) are empty already"
+    }
     $Step.Data.Targets = $targets
     $Step.Data.System = Get-NewDrivesSystemText -Read $read
     $Step.Ask = "Clear the $($targets.Count) data drive(s) of $($server.Name) (service tag $($server.Tag))? What is on them is gone for good."
     $Step.Word = "$($server.Tag)"
     $Step.Hint = "the service tag of the server ($($server.Tag))"
     $Step.Command = "$($Step.Command)" -replace '\(on [^,]+,', "(on $($server.Name),"
-    $Step.What = @($Step.What) + @(Get-NewDrivesOldLines -Ctx $Ctx) + @(Get-NewDrivesHeadLines -Read $read -Targets $targets)
+    $Step.What = @($Step.What) + @(Get-NewDrivesOldLines -Ctx $Ctx -Guard $guard) + @(Get-NewDrivesHeadLines -Read $read -Targets $targets)
     return ''
 }
 
-# After the yes, before anything is cleared: the server and the old cluster of its drives are read again, for the
-# question can stand open for hours. A server that joined a cluster meanwhile, a volume of the old cluster that is not
+# After the yes, before anything is cleared: the server and the old cluster of its drives are read again, and the guard is
+# asked again, for the question can stand open for hours. A server that joined a cluster meanwhile, a volume of the old cluster that is not
 # online any more, or a drive of the table that is no data drive now throws, and nothing is cleared.
 function Assert-NewDrivesStill {
     param($Ctx, $Step)
@@ -110,7 +117,7 @@ function Assert-NewDrivesStill {
     $ids = @((Read-NewDrivesSafe -Server $Ctx.NewServer).Targets | ForEach-Object { "$($_.Id)" })
     $lost = @($Step.Data.Targets | Where-Object { $ids -notcontains "$($_.Id)" } | ForEach-Object { $_.Number })
     if ($lost.Count -gt 0) { throw "disk $($lost -join ', ') of $name changed since the question: it is gone, or no data drive any more. Nothing is cleared" }
-    $null = Get-NewDrivesOldLines -Ctx $Ctx
+    $null = Get-NewDrivesOldLines -Ctx $Ctx -Guard (Assert-ServerGuard -Ctx $Ctx)
 }
 
 # The work of the task: the drives of the table are cleared by their unique ids. What Windows refused is kept for the
@@ -157,6 +164,7 @@ function Test-NewDrivesStep {
     if (-not $now -or $now -ne $was) {
         return (New-StepCheck -Ok $false -Bad "the disk of the system of $($server.Name) is not as it was before the clearing (before: $was; now: $now)")
     }
+    Save-GuardState -Ctx $Ctx -State 'cleared'
     $good = "$(@($Step.Data.Targets).Count) data drive(s) of $($server.Name) are empty; $($read.CanPool) drive(s) can be pooled"
     return (New-StepCheck -Ok $true -Good "$good; the disk of its system is as before")
 }

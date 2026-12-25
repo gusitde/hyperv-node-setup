@@ -26,13 +26,13 @@ function Get-DrainChosenMode {
     return 'found'
 }
 
-# Which node is paused: chosen from the nodes of the cluster, each with its state. $Question: the question over the
+# Which node is to be paused: chosen from the nodes of the cluster, each with its state. $Question: the question over the
 # list; it is that of task 11.1 unless a task gives its own.
 function Read-DrainNodeChoice {
     param($Cluster, [string]$Question = '')
     $nodes = @($Cluster.Nodes)
     $options = @($nodes | ForEach-Object { "$($_.Name): $("$($_.State)".ToLower())" })
-    if (-not $Question) { $Question = "Which node of $($Cluster.Name) is paused, and its workloads moved to the other nodes?" }
+    if (-not $Question) { $Question = "Which node of $($Cluster.Name) is to be paused, and its workloads moved to the other nodes?" }
     $pick = Read-Choice -Question $Question -Options $options
     if ($pick -lt 0) { throw 'no node was chosen' }
     return "$($nodes[$pick].Name)"
@@ -42,7 +42,7 @@ function Read-DrainNodeChoice {
 # that was meant. $Question and $Ask: the question over the list, and the words before a typed name; they are those
 # of task 11.1 unless a task gives its own.
 function Get-DrainClusterOfChoice {
-    param([string]$Question = 'Which cluster has the node that is paused?', [string]$Ask = 'The name of the cluster that has the node')
+    param([string]$Question = 'Which cluster has the node to pause?', [string]$Ask = 'The name of the cluster that has the node')
     $choice = Read-ClusterChoice -Question $Question -Ask $Ask
     $via = Read-ClusterNode -Choice $choice
     try { $cluster = Get-ChapterTwoDrainCluster -Node $via }
@@ -187,7 +187,7 @@ function Invoke-DrainRecordStep {
     $cluster = "$($drain.Cluster.Name)"
     $node = "$($drain.Node)"
     $mine = Get-DrainNodeFacts -Drain $drain -Name $node
-    $record = @{ Cluster = $cluster; Node = $node; RecordedAt = (Get-ChapterTwoDrainNow); PausedAt = ''; ResumedAt = ''
+    $record = @{ Cluster = $cluster; Node = $node; RecordedAt = (Get-ChapterTwoDrainNow); PausedAt = ''; ResumedAt = ''; TakenDownAt = ''
         ReturnOpen = (Get-DrainReturnToCarry -Drain $drain); InPlacement = (Test-DrainOfPlacement -Drain $drain); Vms = @($mine.Vms)
         Roles = @(Get-DrainServicesOf -Cluster $drain.Cluster -Node $node); Found = ($drain.Mode -eq 'found') }
     if ($record.Found) { $record.PausedAt = $record.RecordedAt }

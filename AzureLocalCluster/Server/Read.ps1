@@ -3,15 +3,21 @@
 # no password is asked or sent. Every script here only reads. A read that fails throws: nothing is taken as read.
 
 # Runs a script on a server and gives back what it returns. It is the one place of chapter 2 that runs something on
-# another server.
+# another server. $Seconds: how long a server that does not answer is waited for (0: as long as Windows does by itself).
 function Invoke-ChapterTwoOnServer {
-    param([string]$Server, [scriptblock]$Script, [object[]]$Arguments = @())
-    return (Invoke-Command -ComputerName $Server -Authentication Kerberos -ScriptBlock $Script -ArgumentList $Arguments -ErrorAction Stop)
+    param([string]$Server, [scriptblock]$Script, [object[]]$Arguments = @(), [int]$Seconds = 0)
+    $more = @{}
+    if ($Seconds -gt 0) {
+        $wait = $Seconds * 1000
+        $more.SessionOption = New-PSSessionOption -OpenTimeout $wait -OperationTimeout $wait -CancelTimeout $wait -MaxConnectionRetryCount 1
+    }
+    return (Invoke-Command -ComputerName $Server -Authentication Kerberos -ScriptBlock $Script -ArgumentList $Arguments -ErrorAction Stop @more)
 }
 
 # Who the server is: its name, its domain, its maker and model, its service tag (the serial number its BIOS names),
 # the Windows that runs, whether the cluster service runs, what state the server has as a node of its cluster (Up,
-# Paused; '' when it is no node of a running cluster), and how many VMs it has.
+# Paused; '' when it is no node of a running cluster), whether it carries the database of a cluster (every node does,
+# also when its cluster service has stopped), and how many VMs it has.
 function Get-ChapterTwoServerFacts {
     param([string]$Server)
     $read = {
@@ -31,8 +37,9 @@ function Get-ChapterTwoServerFacts {
         if ($cluster) { $state = "$($cluster.Status)" }
         $node = ''
         if ($state -eq 'Running') { try { $node = "$((Get-ClusterNode -Name $env:COMPUTERNAME -ErrorAction Stop).State)" } catch { $node = '' } }
+        $database = [bool](Get-Item -LiteralPath (Join-Path $env:windir 'Cluster\CLUSDB') -Force -ErrorAction SilentlyContinue)
         @{ Name = "$($cs.Name)"; Domain = "$($cs.Domain)"; Maker = "$($cs.Manufacturer)"; Model = "$($cs.Model)"; Tag = $tag
-            Windows = "$($os.Caption)"; Build = "$($os.Version)"; Cluster = $state; Node = $node; VMs = $vms }
+            Windows = "$($os.Caption)"; Build = "$($os.Version)"; Cluster = $state; Node = $node; Database = $database; VMs = $vms }
     }
     return (Invoke-ChapterTwoOnServer -Server $Server -Script $read)
 }

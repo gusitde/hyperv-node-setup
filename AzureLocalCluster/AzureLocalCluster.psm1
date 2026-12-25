@@ -12,6 +12,10 @@
 # nothing that it did not bring itself. The same parts are loaded by the first page of Setup-HyperVNode.ps1
 # when an entry of chapter 2 is chosen there: chapter 2 is reached both ways.
 
+# Windows PowerShell 5.1 takes 4096 functions in one scope, and here the parts of both chapters are in one: this module may hold more.
+# It counts for this module alone; PowerShell 7 has no such limit.
+$MaximumFunctionCount = 8192
+
 $shared = Join-Path (Split-Path -Parent $PSScriptRoot) 'HyperVNode'
 $sharedList = Join-Path $shared 'Parts.psd1'
 $ownList = Join-Path $PSScriptRoot 'Parts.psd1'

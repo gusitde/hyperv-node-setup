@@ -135,6 +135,7 @@ function Invoke-UpdateFromZip {
 function Invoke-UpdateEntry {
     param($Cfg)
     $null = $Cfg
+    Set-HelperIdle
     Write-Title 'Update: put a newer version of the wizard into this folder'
     $root = "$(Get-ScriptFolder)".TrimEnd('\')
     Write-Line 'INFO' 'It needs the zip of the new version on this server. It changes this folder only, and it asks first.'

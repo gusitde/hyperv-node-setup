@@ -1,9 +1,13 @@
   // ---------------------------------------------------------------- path: node by node
   function answers(up, ok) { return up ? (ok ? badge('OK', 'answers') : badge('WARN', 'no answer')) : '-'; }
-  function setOrMissing(flag) { return flag ? badge('OK', 'set') : badge('FAIL', 'missing'); }
+  // Constrained delegation in one direction. Between two editions of Windows a VM moves by copy, which needs none.
+  function delegation(n, flag) {
+    if (n.twoEditions) return badge('INFO', 'not needed');
+    return flag ? badge('OK', 'set') : badge('FAIL', 'missing');
+  }
   function signIn(n) {
     if (!n.auth) return '-';
-    return n.auth === 'Kerberos' ? badge('OK', 'Kerberos') : badge('WARN', n.auth);
+    return n.auth === 'Kerberos' ? badge('OK', 'Kerberos') : badge(n.twoEditions ? 'INFO' : 'WARN', n.auth);
   }
   function nodeNetworks(n) {
     if (!n.auth) return '-';
@@ -12,7 +16,7 @@
   function checkNodeRow(n) {
     var up = n.state === 'Up';
     return '<tr><td>' + esc(n.name) + '</td><td>' + esc(n.state) + '</td><td>' + answers(up, n.port6600) + '</td><td>' + answers(up, n.port445) +
-      '</td><td>' + setOrMissing(n.delegationTo) + '</td><td>' + setOrMissing(n.delegationFrom) + '</td><td>' + signIn(n) + '</td><td>' +
+      '</td><td>' + delegation(n, n.delegationTo) + '</td><td>' + delegation(n, n.delegationFrom) + '</td><td>' + signIn(n) + '</td><td>' +
       nodeNetworks(n) + '</td><td class="num">' + (num(n.nicGbps) ? fmt(n.nicGbps, 1) + ' Gbps' : '-') + '</td><td class="num">' +
       (n.latencyMs == null ? '-' : fmt(n.latencyMs, 1) + ' ms') + '</td></tr>';
   }

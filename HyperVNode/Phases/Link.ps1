@@ -83,14 +83,31 @@ function Write-LinkPlan {
 
 # True when this host's Kerberos tickets are to be refreshed: after a change of this run, and once
 # when the link was completed outside this wizard (a domain administrator ran the saved commands):
-# step 2 has then never ended as done on this server. Not while a node is left out and nothing is
-# changed: the link is then not complete, and the run that writes the rest refreshes the tickets.
+# step 2 has then never ended as done on this server, or only as not needed. Not while a node is left out and
+# nothing is changed: the link is then not complete, and the run that writes the rest refreshes the tickets.
 function Test-LinkTicketsDue {
     param($Link)
     if (@($Link.Changes).Count -gt 0) { return $true }
     if (@(Get-LinkLeftOut -Link $Link).Count -gt 0) { return $false }
     $note = (Read-PhaseState)['2']
-    return (-not $note -or [int]$note.code -ne 0)
+    return (-not $note -or [int]$note.code -ne 0 -or [bool]"$($note.notNeeded)")
+}
+
+# Asks whether the tasks of step 2 are gone through. Returns $null to go on, else the exit code of the step. When this
+# server and every node run two editions of Windows, no VM needs the link: a no then settles the step (exit code 0),
+# and the first page marks it as not needed for this cluster. A line before the question says so.
+function Confirm-LinkSteps {
+    param($Link)
+    $free = (Test-ClusterLinkTwoEditions -Link $Link)
+    $name = "$($Link.Cluster.Name)"
+    if ($free -and (Test-CanAsk)) {
+        Write-Line 'INFO' "None of this is needed for ${name}: VMs move by copy. Answer no, and the first page marks step 2 as not needed."
+    }
+    $stop = Confirm-PhaseSteps -Phase 2
+    if (-not $free -or $stop -ne 2) { return $stop }
+    Set-PhaseNotNeeded -Cluster $name
+    Write-Line 'OK' "Step 2 is not needed for ${name}: VMs move by copy between this server and its nodes."
+    return 0
 }
 
 # A warning when the signed-in account can never be acted for: it can make the link, but a move
@@ -236,7 +253,7 @@ function Complete-PhaseLink {
 
 # Step 2. Returns the exit code. When this server and every node run two editions of Windows, an
 # INFO line says that VMs move between them by copy and that step 2 is not needed for that; the
-# step stays as it is and can still be run (Move/Pair.ps1).
+# step can still be run (Move/Pair.ps1), and a no at its question settles it (Confirm-LinkSteps).
 function Invoke-PhaseLink {
     param($Cfg)
     Write-Title 'Step 2 - Link with the cluster'
@@ -260,7 +277,7 @@ function Invoke-PhaseLink {
     Write-LinkAccountWarning
     Write-LinkTrustNotes -Link $link
     if (Test-LinkTicketsDue -Link $link) {
-        $stop = Confirm-PhaseSteps -Phase 2
+        $stop = Confirm-LinkSteps -Link $link
         if ($null -ne $stop) { return $stop }
     }
     return (Complete-PhaseLink -Cfg $Cfg -Link $link)

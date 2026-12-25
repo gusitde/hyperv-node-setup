@@ -26,7 +26,8 @@ function Add-ReportInboundCheck {
     Add-ReportCheck -Checks $Checks -Level 'PASS' -Area 'Path' -Title $title -Detail "It takes live migrations on $nets." -Vms @()
 }
 
-# The findings about the nodes: live migration off on a node, its own ports, its sign-in method.
+# The findings about the nodes: live migration off on a node, its own ports, its sign-in method. That method counts for a
+# move that Hyper-V makes itself, not for the copy between two editions of Windows (twoEditions).
 function Add-ReportNodeChecks {
     param($Checks, $Data)
     Add-ReportNetworkCheck -Checks $Checks -Data $Data
@@ -44,7 +45,7 @@ function Add-ReportNodeChecks {
         $title = "TCP 6600 or 445 does not answer on $($closed -join ', ') from this host"
         Add-ReportCheck -Checks $Checks -Level 'WARN' -Area 'Path' -Title $title -Detail $detail -Vms @()
     }
-    $credssp = @($read | Where-Object { $_.auth -ne 'Kerberos' } | ForEach-Object { $_.name })
+    $credssp = @($read | Where-Object { $_.auth -ne 'Kerberos' -and -not $_.twoEditions } | ForEach-Object { $_.name })
     if ($credssp.Count -eq 0) { return }
     $detail = 'With CredSSP a move from such a node works only when it is started while signed in on that node itself.' +
         " For a move started from elsewhere the node must sign in with Kerberos: the cluster's administrator sets it."
@@ -52,10 +53,16 @@ function Add-ReportNodeChecks {
     Add-ReportCheck -Checks $Checks -Level 'WARN' -Area 'Path' -Title $title -Detail $detail -Vms @()
 }
 
-# The finding about constrained delegation between this host and every node.
+# The finding about constrained delegation between this host and every node. The nodes of a cluster run one edition of
+# Windows: when one of them runs another edition than this host, VMs move by copy, and no delegation is needed.
 function Add-ReportDelegationCheck {
     param($Checks, $Data)
     if (@($Data.nodes).Count -eq 0) { return }
+    if (@($Data.nodes | Where-Object { $_.twoEditions }).Count -gt 0) {
+        $title = 'Constrained delegation is not needed: VMs move by copy'
+        Add-ReportCheck -Checks $Checks -Level 'PASS' -Area 'Path' -Title $title -Detail $script:MoveEditionsLinkLine -Vms @()
+        return
+    }
     $open = @($Data.nodes | Where-Object { -not $_.delegationTo -or -not $_.delegationFrom } | ForEach-Object { $_.name })
     if ($open.Count -gt 0) {
         $detail = 'On the first page choose step 2: it sets it both ways, one computer account at a time.'

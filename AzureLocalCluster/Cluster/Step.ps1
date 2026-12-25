@@ -1,4 +1,4 @@
-# Task 16.1 for real: the cluster that gets a new server. It asks which cluster is meant, from the list of the
+# Task 18.1 for real: the cluster that gets a new server. It asks which cluster is meant, from the list of the
 # clusters that Active Directory knows, finds one of its nodes, and reads the cluster through that node: its nodes,
 # the version of its system, where it lives in Azure, its networks, its storage, its witness (Cluster/Read.ps1). It
 # judges what must hold before a server joins (Cluster/Lines.ps1) and shows what a new server must match
@@ -6,7 +6,7 @@
 # from the cluster, not from a text that was typed. The task changes nothing, on no server.
 
 # The task, from its texts in the data file. Its questions are its own: it asks no yes before them.
-function New-ChapterTwoRealStep16x1 {
+function New-ChapterTwoRealStep18x1 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Data = @{ Reads = "$($Data.Reads)"; Lines = @(); Cluster = $null }; Again = $true }
@@ -22,6 +22,9 @@ function Get-ClusterStepLeftOut {
     return 'this session cannot ask: the cluster is chosen at the console of the server'
 }
 
+# Why a task ends that asked for a name and got none.
+$script:ClusterNoName = 'no name was typed in a form that can be used'
+
 # A name of a computer, typed: of a cluster or of one of its nodes. Three tries; then the task ends.
 function Read-ClusterTypedName {
     param([string]$Ask)
@@ -30,23 +33,41 @@ function Read-ClusterTypedName {
         if ($typed -match '\A[A-Za-z0-9]([A-Za-z0-9-]{0,62})(\.[A-Za-z0-9-]{1,63})*\z' -and $typed -notmatch '\A[\d.]+\z') { return $typed }
         Write-Line 'WARN' "'$typed' cannot be used: a computer name like AZL-N1 or azl-n1.corp.example, not an address."
     }
-    throw 'no name was typed in a form that can be used'
+    throw $script:ClusterNoName
+}
+
+# The clusters that the directory knows, for the list of a question: without those of $Without, and with $First on
+# top. None when the directory cannot be read (a WARN line says why).
+function Get-ClusterChoices {
+    param([string]$First, [string[]]$Without)
+    try { $known = @(Get-ChapterTwoClusterNames | Where-Object { $Without -notcontains "$($_.Name)" }) }
+    catch {
+        Write-Line 'WARN' "The clusters of Active Directory could not be read ($((("$($_.Exception.Message)" -split "`r?`n")[0]).Trim()))."
+        return
+    }
+    $known | Where-Object { "$($_.Name)" -eq $First }
+    $known | Where-Object { "$($_.Name)" -ne $First }
 }
 
 # Which cluster is meant: chosen from the clusters that the directory knows. The last line of the list is for a
 # cluster that the list does not have: its name is typed. A directory that cannot be read, or knows no cluster,
 # leaves the typed name. $Question and $Ask: the question over the list, and the words before a typed name; they
-# are those of task 16.1 unless a task gives its own. Returns @{ Name; Place }; Place is '' for a typed name.
+# are those of task 18.1 unless a task gives its own. A task can say more: $First, the cluster that is the likely
+# one, stands first and Enter takes it; the clusters of $Without are not in the list; $None is one more line, for
+# the answer that there is no such cluster. Returns @{ Name; Place }; Place is '' for a typed name, and both are ''
+# for the line $None.
 function Read-ClusterChoice {
-    param([string]$Question = 'Which cluster gets the new server?', [string]$Ask = 'The name of the cluster that gets the new server')
-    $known = @()
-    try { $known = @(Get-ChapterTwoClusterNames) }
-    catch { Write-Line 'WARN' "The clusters of Active Directory could not be read ($((("$($_.Exception.Message)" -split "`r?`n")[0]).Trim()))." }
-    if ($known.Count -eq 0) { return @{ Name = (Read-ClusterTypedName -Ask $Ask); Place = '' } }
-    $options = @($known | ForEach-Object { "$($_.Name)" }) + @('another cluster: its name is typed')
-    $pick = Read-Choice -Question $Question -Options $options
+    param([string]$Question = 'Which cluster gets the new server?', [string]$Ask = 'The name of the cluster that gets the new server',
+        [string]$First = '', [string[]]$Without = @(), [string]$None = '')
+    $known = @(Get-ClusterChoices -First $First -Without $Without)
+    if ($known.Count -eq 0 -and -not $None) { return @{ Name = (Read-ClusterTypedName -Ask $Ask); Place = '' } }
+    $options = @($known | ForEach-Object { "$($_.Name)" }) + @('another cluster: its name is typed') + @($None | Where-Object { $_ })
+    $default = -1
+    if ($First -and $known.Count -gt 0 -and "$($known[0].Name)" -eq $First) { $default = 0 }
+    $pick = Read-Choice -Question $Question -Options $options -Default $default
     if ($pick -lt 0) { throw 'no cluster was chosen' }
     if ($pick -lt $known.Count) { return $known[$pick] }
+    if ($pick -gt $known.Count) { return @{ Name = ''; Place = '' } }
     return @{ Name = (Read-ClusterTypedName -Ask $Ask); Place = '' }
 }
 
@@ -99,7 +120,8 @@ function Invoke-ClusterStep {
     $Step.Data.Cluster = $cluster
     $Ctx.Cluster = $cluster
     Write-Table @(Get-ClusterRows -Cluster $cluster)
-    $Step.Data.Lines = @(Get-ClusterLines -Cluster $cluster)
+    $cluster.Lines = @(Get-ClusterLines -Cluster $cluster)
+    $Step.Data.Lines = $cluster.Lines
     Write-ChapterTwoLines -Lines $Step.Data.Lines
     Write-Line 'INFO' 'What a new server must match, from what was read on the cluster:'
     Write-Table @(Get-ClusterNeedsRows -Cluster $cluster)

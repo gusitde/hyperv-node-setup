@@ -1,8 +1,9 @@
 # Task 13.1 for real: the server. It asks which server of the parameters file is prepared and under which name that
 # server is reached today, reads it through a remote session with the account that runs the wizard, and proves by
-# the service tag that the session reached the server that was meant. A server that still has VMs is never
+# the service tag that the session reached the server that was meant. Then the guard is asked (Guard/Guard.ps1): a node of
+# the new cluster, and an old node that nobody has freed, end the step here. A server that still has VMs is never
 # prepared, and a node of a cluster that runs only when this wizard paused and emptied it (step 11: the record of
-# the pause names it, and the cluster says that it is paused): the step ends here for any other. It changes no
+# the pause names it, and the cluster says that it is paused) or released it (step 17). It changes no
 # server: it writes the name of today into the parameters file, in a section of its own, so that it is asked once.
 
 # The task, from its texts in the data file. Its questions are its own: it asks no yes before them.
@@ -23,17 +24,28 @@ function Get-ServerStepLeftOut {
     return 'task 9.2 has not named the servers of the new cluster yet: one of them is what this step prepares'
 }
 
-# Which server of the parameters is meant: with one server it is told, with more it is chosen from the list.
-# Returns its place in the list, from 1.
+# Stops when the parameters do not have the name or the address of a server: nothing can be prepared without them. The
+# catch-up leaves them open when a server of the cluster has taken the planned ones.
+function Assert-ServerPlan {
+    param($Plan)
+    $open = @('name', 'address' | Where-Object { -not "$($Plan.$_)" })
+    if ($open.Count -eq 0) { return }
+    throw "the parameters have no $($open -join ' and no ') for the server with the service tag $($Plan.serviceTag): task 9.2 asks it"
+}
+
+# Which server of the parameters is meant: with one server it is told ($One: the words before it), with more it is
+# chosen from the list. Returns its place in the list, from 1.
 function Read-ServerChoice {
-    param([object[]]$Servers, [string]$Question = 'Which server of the parameters is prepared now?')
+    param([object[]]$Servers, [string]$Question = 'Which server of the parameters is prepared now?', [string]$One = 'The parameters name one server')
     if ($Servers.Count -eq 1) {
-        Write-Line 'INFO' "The parameters name one server: $($Servers[0].name), service tag $($Servers[0].serviceTag)."
+        Write-Line 'INFO' "${One}: $($Servers[0].name), service tag $($Servers[0].serviceTag)."
+        Assert-ServerPlan -Plan $Servers[0]
         return 1
     }
     $options = @($Servers | ForEach-Object { "$($_.name), service tag $($_.serviceTag), iDRAC $($_.idrac)" })
     $pick = Read-Choice -Question $Question -Options $options
     if ($pick -lt 0) { throw 'no server was chosen' }
+    Assert-ServerPlan -Plan $Servers[$pick]
     return ($pick + 1)
 }
 
@@ -55,21 +67,33 @@ function Read-ServerNameToday {
 }
 
 # The record of a pause that names this server: step 11 paused it as a node of a cluster, or found it paused there, and
-# has not resumed it. $null when there is none.
+# has not resumed it. $null when there is none, and when that cluster was closed as taken down.
 function Get-ServerPauseRecord {
     param($Facts)
-    $open = @((Read-ChapterTwoDrainRecords).Values | Where-Object { "$($_.PausedAt)" -and -not "$($_.ResumedAt)" })
+    $open = @((Read-ChapterTwoDrainRecords).Values | Where-Object { Test-DrainRecordOpen -Record $_ })
     return @($open | Where-Object { "$($_.Node)" -eq "$($Facts.Name)" })[0]
 }
 
-# Why the server is never prepared as it is, or '': it still has VMs, or it is a node of a cluster that runs and
-# is not the node that this wizard paused and emptied. Microsoft takes no node out of an Azure Local system, so
-# the paused node stays a member of its cluster, and is prepared as it is.
-function Get-ServerStop {
+# Why a server whose cluster service does not run is never prepared, or '': it carries the database of a cluster, and
+# step 11 has not paused it. Such a server is a node that nobody can ask: its cluster may still need it.
+function Get-ServerSilentStop {
     param([string]$Name, $Facts)
+    if (-not $Facts.Database -or (Get-ServerPauseRecord -Facts $Facts)) { return '' }
+    $do = 'Start the service (Start-Service ClusSvc), then step 11 pauses it. If that cluster is gone for good, run Clear-ClusterNode on it'
+    return "$Name is a node of a cluster, and its cluster service does not run: nobody can say whether it is still needed there. $do"
+}
+
+# Why the server is never prepared as it is, or '': it still has VMs, the guard refuses it ($Guard: what it said of this
+# server), or it is a node of a cluster that runs and is neither the node that this wizard paused and emptied nor one
+# that step 17 released. Microsoft takes no node out of an Azure Local system, so the paused node stays a member of its
+# cluster, and is prepared as it is.
+function Get-ServerStop {
+    param([string]$Name, $Facts, $Guard)
     $first = 'Step 11 pauses and empties it first'
     if ([int]$Facts.VMs -gt 0) { return "$Name still has $($Facts.VMs) VM(s): a server with VMs is never prepared. They are moved or removed first" }
-    if ("$($Facts.Cluster)" -ne 'Running') { return '' }
+    if ($Guard.Stop) { return "$($Guard.Stop)" }
+    if ($Guard.Released) { return '' }
+    if ("$($Facts.Cluster)" -ne 'Running') { return (Get-ServerSilentStop -Name $Name -Facts $Facts) }
     $record = Get-ServerPauseRecord -Facts $Facts
     if (-not $record) { return "$Name is a node of a cluster that runs, and this wizard has not paused it: it is never prepared. $first" }
     $state = "$("$($Facts.Node)".ToLower())"
@@ -97,8 +121,9 @@ function Invoke-ServerStep {
     if ("$($facts.Tag)" -ne "$($plan.serviceTag)") { throw $other }
     # the plan can have changed in another window while the questions stood open: the name goes to the server with this tag
     $plan = Save-ChapterTwoNameToday -Tag "$($facts.Tag)".Trim() -Node $name
-    $Step.Data.Server = @{ Index = [int]$plan.order; Plan = $plan; Name = $name; Facts = $facts }
-    $Step.Data.Stop = Get-ServerStop -Name $name -Facts $facts
+    $guard = Get-ServerGuard -Tag "$($facts.Tag)" -Name $name -Facts $facts
+    $Step.Data.Server = @{ Index = [int]$plan.order; Plan = $plan; Name = $name; Facts = $facts; Released = $guard.Released }
+    $Step.Data.Stop = Get-ServerStop -Name $name -Facts $facts -Guard $guard
     $Ctx.Server = $Step.Data.Server
     $Ctx.Report = @{}
     Write-Table (Get-ServerRows -Server $Step.Data.Server)
@@ -135,6 +160,7 @@ function Test-ServerStep {
         if ($record.Found) { $by = 'step 11 found paused' }
         $where = "the node that $by in $($record.Cluster)"
     }
+    if ($server.Released) { $where = 'released by step 17' }
     $good = "$($server.Name) (tag $($f.Tag)) is server $($server.Index) of the parameters; $where, no VM"
     return (New-StepCheck -Ok $true -Good $good)
 }

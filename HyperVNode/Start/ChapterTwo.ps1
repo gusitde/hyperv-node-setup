@@ -29,8 +29,55 @@ function Get-ChapterTwoPageLine {
     return "Step $Key of chapter 2: its file cannot be read (copy the folder AzureLocalCluster from the zip again)"
 }
 
+# What a run that moved a VM can leave open, in the words of its entry (Across/VmEnd.ps1 writes them): a task that failed
+# on the way, a VM that is still off because of a run that was cut off, and one that no cluster cares for.
+$script:MoveOpenWords = @('*; task * failed: *', '*; it is still *: it ran until the run of * was cut off*', '*; it is WITHOUT the care of *')
+
+# Whether an entry of the record of step 16 settles an earlier one of the same VM that was cut off ($First): its run moved
+# the VM between the same two clusters, for it looked at no other one, and left nothing open. Version 2.7.0 said nothing of
+# a VM that was still off because of the first run: it noted Off as the state before its own move, and the first one Running.
+function Test-MoveSettled {
+    param($Entry, $First)
+    $said = "$($Entry.result)"
+    if (-not "$($Entry.endedAt)" -or $said -notlike 'moved by copy*') { return $false }
+    if ("$($First.state)" -eq 'Running' -and "$($Entry.state)" -ne 'Running') { return $false }
+    $read = @("$($Entry.fromCluster)", "$($Entry.toCluster)")
+    if ($read -notcontains "$($First.fromCluster)" -or $read -notcontains "$($First.toCluster)") { return $false }
+    return (@($script:MoveOpenWords | Where-Object { $said -like $_ }).Count -eq 0)
+}
+
+# The entries of the record of step 16 that still say "started": a run that was cut off left them. Each comes with
+# whether a later run of that step moved the same VM (Later): what the VM is then, that run left, and it said so. A later
+# run that did not move it, that left something open, or that went to another cluster settles nothing (Test-MoveSettled):
+# the VM may still be off and without its role because of the first one. $Moves: the entries in the order of the file.
+function Get-MovesCutOff {
+    param([object[]]$Moves)
+    $all = @($Moves | Where-Object { $_ })
+    for ($i = 0; $i -lt $all.Count; $i++) {
+        if ("$($all[$i].result)" -ne 'started') { continue }
+        $id = "$($all[$i].id)"
+        $after = @($all | Select-Object -Skip ($i + 1) | Where-Object { "$($_.id)" -eq $id -and (Test-MoveSettled -Entry $_ -First $all[$i]) })
+        @{ Entry = $all[$i]; Later = ($after.Count -gt 0) }
+    }
+}
+
+# The step that moves VMs from one cluster to another, and its line on a page when its record (a file next to the
+# script) holds a move that began and did not end, or cannot be read; else ''. No server is asked here: that step reads what is left.
+$script:ChapterTwoMoveKey = 16
+$script:MoveRecordUnread = 'its record of the moves cannot be read: choose this step, it says why'
+function Get-ChapterTwoLiveMoves {
+    $path = Get-OutputPath 'HyperV-Node.cluster-moves.json'
+    if (-not [System.IO.File]::Exists($path)) { return '' }
+    try { $moves = @(([System.IO.File]::ReadAllText($path) | ConvertFrom-Json -ErrorAction Stop).moves) } catch { return $script:MoveRecordUnread }
+    $names = @(Get-MovesCutOff -Moves $moves | Where-Object { -not $_.Later } | ForEach-Object { "$($_.Entry.name)" } | Select-Object -Unique)
+    if ($names.Count -eq 0) { return '' }
+    if ($names.Count -eq 1) { return "broken off: the move of $($names[0]) did not end" }
+    return "broken off: the moves of $($names.Count) VMs did not end"
+}
+
 # The steps of chapter 2 for a page, in the order of their numbers: each with its line, its number and its Mark:
-# how its last run ended, from the notes of the first page (Get-PhaseMark). None when chapter 2 is not in the kit.
+# how its last run ended, from the notes of the first page (Get-PhaseMark); a move between two clusters that was cut
+# off stands in the line of its step until that step has closed it. None when chapter 2 is not in the kit.
 # Every number of the list above has a line, also when its file is not there: no line ever changes its number.
 function Get-ChapterTwoPageEntries {
     param([hashtable]$State = $null)
@@ -40,8 +87,11 @@ function Get-ChapterTwoPageEntries {
     $out = @()
     foreach ($key in $script:ChapterTwoKeys) {
         $said = Get-PhaseStateText -State $State -Phase $key
+        $live = ''
+        if ($key -eq $script:ChapterTwoMoveKey) { $live = Get-ChapterTwoLiveMoves }
+        if ($live) { $said = $live }
         $text = Get-ChapterTwoPageLine -File (Join-Path $steps "Step$key.psd1") -Key $key -Said $said
-        $out += @{ Text = $text; Phase = 0; Action = 'chapter2'; Key = [int]$key; Mark = (Get-PhaseMark -Note $State["$key"]) }
+        $out += @{ Text = $text; Phase = 0; Action = 'chapter2'; Key = [int]$key; Mark = (Get-PhaseMark -Note $State["$key"] -Live $live) }
     }
     return $out
 }
@@ -80,6 +130,19 @@ function Get-ChapterTwoParts {
         throw "the folder AzureLocalCluster is not as the zip holds it ($($what -join '; ')). Copy the whole folder from the zip again. Nothing was run."
     }
     return @($wanted | ForEach-Object { Join-Path $folder $_ })
+}
+
+# Runs the catch-up from the first page (helper C), in this run, with the parts of chapter 2 loaded as for one of its steps. A folder or
+# a data file that is not as the zip holds it ends here with one FAIL sentence and the exit code 1. It notes no result of its own: it
+# marks the steps whose work it found done (CatchUp/Take.ps1). Returns its exit code.
+function Invoke-CatchUpFromPage {
+    param($Cfg)
+    try { $parts = @(Get-ChapterTwoParts) }
+    catch { Write-Line 'FAIL' "The catch-up cannot start: $($_.Exception.Message)"; return 1 }
+    foreach ($part in $parts) { . $part }
+    try { $null = Get-CatchUpEntry }
+    catch { Write-Line 'FAIL' "The catch-up cannot start: $($_.Exception.Message)"; return 1 }
+    return [int]@(Invoke-CatchUp -Cfg $Cfg)[-1]
 }
 
 # Runs one step of chapter 2 from a page, in this run: the same log, the same questions. The parts of chapter 2

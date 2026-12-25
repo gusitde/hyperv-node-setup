@@ -22,7 +22,7 @@ Describe 'The first page in three groups' {
         $help | Should -BeGreaterThan 0
         $one | Should -BeGreaterThan $help
         $two | Should -BeGreaterThan $one
-        foreach ($key in 'R', 'D', 'T', 'P', 'F', 'S', 'L', 'U', 'I', 'X') {
+        foreach ($key in 'R', 'D', 'T', 'P', 'F', 'S', 'L', 'U', 'I', 'C', 'X') {
             $at = [regex]::Match($text, "(?m)^\s+$key\) ").Index
             $at | Should -BeGreaterThan $help -Because "helper $key stands under Helpers"
             $at | Should -BeLessThan $one -Because "helper $key stands before chapter 1"
@@ -39,7 +39,7 @@ Describe 'The first page in three groups' {
 
     It 'S-CHAP-2: every letter gives its helper, in capitals or not; the numbers 1 to 6 give the steps of chapter 1; X gives nothing' {
         $want = [ordered]@{ 'R' = 'rights'; 'D' = 'storage'; 'T' = 'check'; 'P' = 'prepare'; 'F' = 'fix'; 'S' = 'settings'; 'L' = 'logs'
-            'U' = 'update'; 'I' = 'import' }
+            'U' = 'update'; 'I' = 'import'; 'C' = 'catchup' }
         foreach ($key in $want.Keys) {
             foreach ($typed in "$key", "$key".ToLower()) {
                 Set-HVAnswers @($typed)
@@ -57,7 +57,7 @@ Describe 'The first page in three groups' {
     }
 
     It 'S-CHAP-3: a number of chapter 2 gives that step, and choosing it runs the step in this run' {
-        # Step 17 is the last step that will get real tasks: until then it shows what a dry run of a whole step is.
+        Install-HVDryMocks
         Set-HVAnswers @('17')
         $entry = Read-FirstPageChoice -Cfg $script:Cfg
         $entry.Action | Should -Be 'chapter2'
@@ -65,7 +65,7 @@ Describe 'The first page in three groups' {
         Set-HVCanAsk $false
         Invoke-FirstPageEntry -Entry $entry -Cfg $script:Cfg | Should -Be 0
         ($global:HVConsole -join "`n") | Should -Match 'Step 17 - Take down the old cluster \(dry run\)'
-        ($global:HVConsole -join "`n") | Should -Match 'totals: 0 done, 0 failed, 0 not done; 8 shown as a dry run: nothing was changed'
+        ($global:HVConsole -join "`n") | Should -Match 'totals: 0 done, 0 failed, 0 not done; 9 shown as a dry run: nothing was changed'
     }
 
     It 'S-CHAP-4: Enter takes the next step of chapter 1 or nothing, and never a step of chapter 2' {
@@ -101,7 +101,7 @@ Describe 'The first page in three groups' {
         $text | Should -Match '(?m)^  Chapter 1 - '
         $text | Should -Not -Match 'Chapter 2 - '
         $text | Should -Not -Match '(?m)^\s+([7-9]|1\d)\) '
-        @([regex]::Matches($text, '(?m)^\s+(R|D|T|P|F|S|L|U|I|X)\) ')).Count | Should -Be 10
+        @([regex]::Matches($text, '(?m)^\s+[A-Z]\) ')).Count | Should -Be 10 -Because 'the catch-up (C) is a part of chapter 2'
         $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 steps done$'
         Set-HVAnswers @('7', 'R')
         (Read-FirstPageChoice -Cfg $script:Cfg).Action | Should -Be 'rights'

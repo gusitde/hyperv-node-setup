@@ -54,8 +54,8 @@ function Get-MoveCareOffWhat {
     if (Test-MoveProof -Record $Ctx.Run.Record -Cluster $Ctx.Run.Cluster) { $care = "$($Ctx.Run.Record.Proof.care)" }
     $lines = @(("takes $($Ctx.Name) out of the care of the cluster $($Ctx.Run.Cluster): its cluster role '$($g.Name)' is removed, and with it " +
             "what the role carries: its priority ($(Format-MovePriority $g.Priority)), its preferred owners ($(Format-MoveList $g.Preferred)), its " +
-            "anti-affinity classes ($(Format-MoveList $g.AntiAffinity)), its failover threshold and period ($($g.FailoverThreshold) in " +
-            "$($g.FailoverPeriod) hours) and its failback setting ($($g.AutoFailback))."))
+            "anti-affinity classes ($(Format-MoveList $g.AntiAffinity)), its failover threshold and period " +
+            "($(Format-MoveFailover "$($g.FailoverThreshold)" "$($g.FailoverPeriod)")) and its failback setting ($($g.AutoFailback))."))
     # What the VM does is said for the state it is in: only a running VM keeps running.
     $state = "$($Ctx.StateBefore)"
     $still = 'The VM itself is not changed.'

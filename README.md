@@ -13,14 +13,14 @@ read [the guide](GUIDE.html) first**: `GUIDE.html` is in the zip and in this rep
 it in a browser from the unzipped folder.
 
 <p align="center">
-  <img src="docs/img/first-page.svg" alt="The first page of the wizard in a console window, from a stored run: the helpers under their letters R, D, T, P, F, S, L, U, I and X, chapter 1 with steps 1 to 4 done and steps 5 and 6 not run yet, chapter 2 with steps 7 to 18 not run yet, and the line that explains the marks" width="100%">
+  <img src="docs/img/first-page.svg" alt="The first page of the wizard in a console window, from a stored run: the helpers under their letters R, D, T, P, F, S, L, U, I, C and X, chapter 1 with steps 1 to 4 done and steps 5 and 6 not run yet, chapter 2 with steps 7 to 18 not run yet, and the line that explains the marks" width="100%">
   <br><sub>The first page, from a stored run on the stand-in server. All names are made up.</sub>
 </p>
 
-**At a glance** (`V 2.7.0`): eighteen steps in two chapters, chosen by number on one first page,
+**At a glance** (`V 2.8.0`): eighteen steps in two chapters, chosen by number on one first page,
 every change a task of its own with its command, a sizing report on one page that needs no internet, four pages to read
 before the first run, thirteen stored end-to-end runs, 65 numbered lab checks (L1 to L65) and more
-than 5,900 automated tests that need no server.
+than 7,600 automated tests that need no server.
 
 **On this page:** [Why teams use it](#why-teams-use-it) | [What you get](#what-you-get) | [How it fits together](#how-it-fits-together) | [What it changes](#what-it-changes-and-what-it-never-does) | [See what you get](#see-what-you-get) | [Try it without a server](#try-it-without-a-server) | [On a server](#on-a-server) | [Step 5](#step-5-move-vms) | [What is in the box](#what-is-in-the-box) | [How it is checked](#how-it-is-checked) | [What is new](#what-is-new) | [Known limitations](#known-limitations-and-contributing) | [Licence](#licence)
 
@@ -152,6 +152,8 @@ own, asked first:
   role of each, after your yes for that VM.
 - **Test files** (step 3): the transfer test, only after a yes, writes a 1 GB test file to the data
   volume of this server and one to the temp folder of a node, and deletes both.
+- **Two events in the log of Hyper-V** (every test whether port 6600, the one for live migration, answers): the node
+  that is asked notes 20400 and 22042 in `Microsoft-Windows-Hyper-V-VMMS-Admin`. They come from the test, not from a move.
 - **Its own files** next to the script: the saved answers, the records of step 2 and step 5, the
   scan, the report page, and a log of every run.
 
@@ -166,9 +168,13 @@ own, asked first:
 - It never sets delegation to or from a domain controller or a protected account.
 - It never changes a server, Active Directory or the cluster in a session that cannot ask: steps 1
   and 2 show their dry run only, step 3 leaves out the transfer test, and step 5 reads and reports.
-- Step 5 never deletes a file: a folder that a move leaves behind is named, and you remove it. It
-  promises no recovery: no text of the wizard says that a VM can be turned back into what it was.
-- It does not join the domain and does not install the operating system inside the test VM.
+- It never deletes a file of a VM without your yes for it. Steps 5 and 16 ask for a typed yes before they
+  delete the old disk files of a VM that moved by copy, and only after the copy was compared and is
+  registered at the other side. Enter keeps the old files. A folder that a move leaves behind is named,
+  and you remove it. No step promises a recovery: no text of the wizard says that a VM can be turned back
+  into what it was.
+- Step 1 does not join this server to a domain. It installs no operating system in a VM but its own test
+  VM (task 1.9, which you can leave out).
 
 The wizard has no undo command. The guide chapter "Undo, per step" says how to take each step back
 by hand: step 5 first, then step 2, then step 1 from the last task to the first.
@@ -228,14 +234,14 @@ workloads) is written; its chapters 2 and 3 (the new cluster, more nodes, the cl
 Until then, the wizard's own chapter 2 is described in
 [Chapter 2: build the new Azure Local cluster](#chapter-2-build-the-new-azure-local-cluster) below.
 
-1. Download `HyperV-Node-Setup-2.7.0.zip` from the
+1. Download `HyperV-Node-Setup-2.8.0.zip` from the
    [releases page](https://github.com/gusitde/hyperv-node-setup/releases). Each release holds
    `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the release notes. A version that has not
    yet run on a real server is marked as a pre-release there.
 2. Compare the SHA-256 before you unzip. If it is not the same, do not use the file.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.7.0.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.8.0.zip -Algorithm SHA256
    ```
 
 3. If Windows shows **Unblock** in the properties of the zip, check it before you unzip. Unzip it and
@@ -253,8 +259,9 @@ Until then, the wizard's own chapter 2 is described in
 The wizard does not start when a file of `HyperVNode` is missing or a script was added to it. When
 its folder is on a file share or on a drive that is not fixed, or when accounts other than the
 administrators group, the system and the account that runs the wizard can change it, the wizard
-warns, and step 1, step 2, step 5 and "Prepare the test VM for a move" do not start from that
-folder.
+warns, and nothing that changes something starts from that folder: step 1, step 2, step 5, the RAID
+page, "Prepare the test VM for a move" and the steps of chapter 2 that change something
+(7, 8, 11, 13 to 16, 18).
 
 ### Update from an earlier release
 
@@ -264,8 +271,9 @@ notes of the steps, the scan, the reports and the records next to the script. Th
 them, so the steps you have done stay done. It changes nothing on the server but the folder of the
 wizard.
 
-For the update from 2.6.1, 2.6.0, 2.5.2, 2.5.1 or 2.5.0 to 2.7.0 there is a page of its own, with what the screen shows at each
-task, how to go back, and what to do when it stops: [UPDATE.md](UPDATE.md).
+For the update from 2.7.0, 2.6.1, 2.6.0, 2.5.2, 2.5.1 or 2.5.0 to 2.8.0 there is a page of its own, with what the screen shows at each
+task, how to go back, what to do when it stops, and how to go on when your new cluster was built without the wizard:
+[UPDATE.md](UPDATE.md).
 
 **First, on the server**
 
@@ -313,7 +321,7 @@ of them by SHA-256, and read every other file before and after to show that it w
 last lines say so. For example, on a server where the wizard had saved 97 files:
 
 ```
-  OK    C:\Program Files\HyperV-Node-Setup holds version 2.7.0 now: 382 file(s) of the wizard, each the same as in this folder (SHA-256).
+  OK    C:\Program Files\HyperV-Node-Setup holds version 2.8.0 now: 475 file(s) of the wizard, each the same as in this folder (SHA-256).
   OK    97 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.migration.html, HyperV-Node.moves.json, ..., and 84 log and support file(s).
 ```
 
@@ -361,6 +369,7 @@ Every detail is in the guide, in the chapter on copying the folder to the server
      L) Logs: collect them in one zip for support (it only reads, and writes one zip file)
      U) Update: put a newer version of the wizard into this folder (what you have done stays)
      I) Import: bring what an earlier install saved into this folder (its folder is not changed)
+     C) Catch up: read a cluster that was built without this wizard, and show what is left
      X) Exit
 
   Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads
@@ -381,9 +390,9 @@ Every detail is in the guide, in the chapter on copying the folder to the server
     13) Step 13 - Check a server             not run yet
     14) Step 14 - Install a server           not run yet
     15) Step 15 - Form the cluster           not run yet
-    16) Step 16 - Add a server               not run yet
+    16) Step 16 - Move VMs to Azure Local    not run yet
     17) Step 17 - Take down the old cluster  not run yet
-    18) Step 18 - Move VMs to Azure Local    not run yet
+    18) Step 18 - Add a server               not run yet
 
   Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
   Status: chapter 1: 0 of 6 steps done; chapter 2: 0 of 12 steps done
@@ -395,6 +404,18 @@ Every detail is in the guide, in the chapter on copying the folder to the server
 chapter 1 is the steps 1 to 6, chapter 2 the steps 7 to 18 (chapter 2 is on the `chapter-2` branch,
 see below). A task carries the number of its step: task 14.3 is the third task of step 14. The
 helpers stand around the work and have a letter each.
+
+**What was used, when, and how it ended.** A step that has run says it in its line, and so does a
+helper that was used, with the same marks:
+
+```
+  Helpers
+ √   R) Day 0: validate this server          done (last run 2026-01-31 09:40 UTC+01:00)
+     D) Storage: make a RAID drive for the VMs (before step 1, only where it is needed)
+ !   T) Check the test VM                    not all OK (last run 2026-01-31 10:20 UTC+01:00)
+```
+
+A helper that was never used says what it is for.
 
 Type a letter or a number and press Enter. Enter alone takes the first of the steps 1 to 4 that is not done
 yet (step 4 when all four are done), and never step 5: you type its number. A step can be chosen again at any time: it reads the
@@ -427,6 +448,10 @@ show as DONE, and it goes on with task 1.5.
 For a scheduled task there are two switches: `-Step 3` or `-Step 4` run one step without the
 first page (unattended they only read: the transfer test is left out), and `-CheckReady` prints the
 readiness list. Start PowerShell with `-NonInteractive` for such a run: the wizard then never asks.
+A window that came over SSH with a terminal (`ssh -t`) is no such run: a person sits at it, and the
+wizard asks there as it does at the console. It opens no windows there: you mark with the keys.
+Move VMs at the console or over Remote Desktop: a window over SSH can end with its connection, and a
+VM that is being copied then stays off.
 
 ```powershell
 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "C:\Program Files\HyperV-Node-Setup\Setup-HyperVNode.ps1" -Step 3
@@ -458,6 +483,13 @@ warning at the top of this page and the guide chapter on step 5 before you choos
 | Move VMs from this server to the cluster | The same way back. Putting the VM under the cluster's care (`Add-ClusterVirtualMachineRole`) is asked for each VM |
 | Finish what was left | Offered when a run left a VM on a node without the cluster's care: it puts the VM back under the cluster's care, after your yes |
 
+- **Two clusters.** Once a new cluster is noted as formed and the settings still name the old one, step 5
+  asks first which of the two you mean: the VMs of the old cluster come to this server, and those of this
+  server go to the new cluster.
+- **A move by copy** (between Windows Server and Azure Local) reads the next block of a file while it writes
+  the last one and counts it into the checksum. Between two servers of the lab, over one port of 1 Gbps, that
+  copied 94 MB a second and read back 102 (59 and 96 up to 2.7.0). Every copy is read back and compared by its
+  SHA-256 before the VM is registered.
 - **Hyper-V is asked before every move** (`Compare-VM`), and the move runs on its answer
   (`Move-VM -CompatibilityReport`), with the disks.
 - **VMs made in Azure.** On a cluster that runs Azure Local's cloud layer, this server cannot see
@@ -480,8 +512,8 @@ warning at the top of this page and the guide chapter on step 5 before you choos
 - **The record.** `HyperV-Node.moves.json` (and its `.bak`) belongs with the script: carry both into
   the folder of a new version. A record that another computer wrote is copied to
   `HyperV-Node.moves.<computer>.json` before this server writes its own.
-- **Not seen on real machines yet.** The guide chapter "The lab run" lists what only a real server,
-  domain and cluster can show.
+- **What only real machines can show** stands in the guide chapter "The lab run". What each version ran
+  on real servers is in its note below.
 
 <p align="center">
   <img src="docs/img/moves.svg" alt="The end of a run of step 5 that moved two VMs from the cluster to this server, from a stored run: the Verify task of the last VM, its results table with three tasks, and the lines THE VMS OF THIS RUN with both VMs moved and now on this server" width="100%">
@@ -490,14 +522,15 @@ warning at the top of this page and the guide chapter on step 5 before you choos
 
 ## Chapter 2: build the new Azure Local cluster
 
-> **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 61
-> of its 74 tasks do their work; the table below names the ones that are still a dry run. This section is brought up
-> to date with every change to chapter 2. Last change: 22 December 2026.
+> **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 67
+> of its 77 tasks do their work. Two more (18.3 and 18.4) are built and left out until a run on real servers has
+> shown them, and eight are a dry run: the table below names them. This section is brought up
+> to date with every change to chapter 2. Last change: 25 December 2026.
 
 Chapter 1 gets a loaner server ready and moves the first VMs to it. Chapter 2 does the rest of a move
 from an old cluster to a new Azure Local system: it frees one node of the old cluster, builds the new
 cluster on that server, and brings the other servers over, one in one run. Once the new cluster is
-formed, step 18 moves the VMs of the old cluster to it. It is on the same first
+formed, step 16 moves the VMs of the old cluster to it. It is on the same first
 page, under the numbers 7 to 18, and a task is shown, explained and asked first, as in chapter 1.
 The wizard does the work itself, from the loaner: on a server that becomes a node through a remote
 session, and through that server's iDRAC. Nothing is typed by hand beside it.
@@ -513,17 +546,18 @@ session, and through that server's iDRAC. Nothing is typed by hand beside it.
     13) Step 13 - Check a server             not run yet
     14) Step 14 - Install a server           not run yet
     15) Step 15 - Form the cluster           not run yet
-    16) Step 16 - Add a server               not run yet
+    16) Step 16 - Move VMs to Azure Local    not run yet
     17) Step 17 - Take down the old cluster  not run yet
-    18) Step 18 - Move VMs to Azure Local    not run yet
+    18) Step 18 - Add a server               not run yet
 ```
 
-The steps keep their numbers when one is added, so step 18 stands last in the list. Its place in the
-work is after step 15: the new cluster is formed first, then the workloads move to it.
+The steps stand in the order of the work: the new cluster is formed (15), the workloads move to it (16),
+the old cluster is taken down (17), and its servers join the new one (18). Up to version 2.7.0, moving the
+workloads was step 18 and adding a server was step 16; the marks of the first page follow their steps.
 
 A task is **real** (it does its work) or a **dry run** (it shows what it will do and asks its
 question, and changes nothing). The first page marks a step that still has dry tasks with `~`. In
-this build 61 of the 74 tasks are real:
+this build 67 of the 77 tasks are real:
 
 | Step | What it does | In this build |
 | --- | --- | --- |
@@ -536,14 +570,14 @@ this build 61 of the 74 tasks are real:
 | 13 Check a server | Reads the server, lets Microsoft's own checker judge its hardware and its way to Azure, reads its cables by LLDP, and writes what it read as report pages: readiness, firewall, and the switch and cables. Optional, for storage through Dell switches with SmartFabric OS10: it signs in to the switches of the storage ports, reads what they have for them, and sends lines of these ports only after the name of the switch was typed | every task real; it erases nothing. The optional task (13.7) has not run against a real switch yet |
 | 14 Install a server | Signs in to the iDRAC of the server, reads its settings and its boot mirror, shuts its old system down, builds its install image, installs it on the boot mirror and watches the install; then, in the new system, sets the first settings, clears the data drives, verifies, and registers the server with Azure Arc | every task real |
 | 15 Form the cluster | Makes the unit and the deployment account in Active Directory with Microsoft's own tool; makes the vault, writes its secrets and gives the roles of a deployment in Azure, and makes the witness when the cluster starts with two servers; reads the ports of the servers and asks which of them the cluster uses; lets Azure validate the plan; and, on the typed name of the cluster, lets Azure form the cluster from one server or from two, showing each part as Azure reports it; then reads the formed cluster in Azure and on its servers, line by line, and keeps its volume for the workloads and its switch for the VMs in the parameters file | every task real |
-| 16 Add a server | Reads the cluster that gets the server (its nodes, its version, where it lives in Azure, its networks, its storage, its witness) and judges whether it can take one more | 1 of 6 real |
-| 17 Take down the old cluster | Removes the old cluster as a whole, and everything it left, when it carries nothing any more | dry run |
-| 18 Move VMs to Azure Local | Moves VMs from Azure Local to Azure Local, in the way of chapter 1: scans both clusters from the loaner, lets the place on the one that takes the VMs be chosen (a node and a workload volume), writes the report page, and moves the VMs that you mark, one at a time and by copy: each is shut down, copied straight from its node to the other cluster, compared, registered there with the same identity, put under the care of that cluster, and read back | every task real: the first installs the cluster commands on the loaner when they are missing; the scan and the report change nothing; the page is `HyperV-Node.cluster-move.html`, the record `HyperV-Node.cluster-moves.json` |
+| 16 Move VMs to Azure Local | Moves VMs from Azure Local to Azure Local, in the way of chapter 1: scans both clusters from the loaner, lets the place on the one that takes the VMs be chosen (a node and a workload volume), writes the report page, and moves the VMs that you mark, one at a time and by copy: each is shut down, copied straight from its node to the other cluster, compared, registered there with the same identity, put under the care of that cluster, and read back | every task real: the first installs the cluster commands on the loaner when they are missing; the scan and the report change nothing; the page is `HyperV-Node.cluster-move.html`, the record `HyperV-Node.cluster-moves.json` |
+| 17 Take down the old cluster | Proves that nobody needs the old cluster any more, reads what is still stored on its servers and whether there is a backup, and lists what it leaves in Azure, in Active Directory and in the DNS, each with who takes it away; at the end it looks for all of it again. It ends the old cluster as a whole, once that is built | 4 of 9 real, and all four only read: 17.1, 17.2, 17.3 and 17.9. The five that take something away (17.4 to 17.8) are a dry run |
+| 18 Add a server | Reads the cluster that gets the server (its nodes, its version, where it lives in Azure, its networks, its storage, its witness) and judges whether it can take one more; then reads the server that joins, and compares it with the cluster and with one of its nodes in ten lines (version, old membership, data drives, ports, ports for storage, address, name and time servers, the way between the two, Azure Arc, Active Directory); after a join it judges the storage | 3 of 8 real, and all three only read: 18.1, 18.2 and 18.7. The rights in Azure (18.3) and the storage network (18.4) of the new server are built, and left out until a run on real servers has shown them. The witness, the join itself and the last look (18.5, 18.6, 18.8) are a dry run |
 
 **The rules that chapter 2 keeps.** Each comes from Microsoft's documentation of Azure Local or from
 a server in the field, and each is a line that the wizard reads before it acts:
 
-- **A VM goes from one Azure Local system to another by copy, shut down, and once.** Step 18 moves a
+- **A VM goes from one Azure Local system to another by copy, shut down, and once.** Step 16 moves a
   VM the way that Microsoft names onto Azure Local: shut down. Its files go straight from its node to a
   volume of the other cluster, through the loaner and the administrative shares of the two nodes, and
   every copy is compared with what was read by its SHA-256. The VM is registered on the other cluster
@@ -559,7 +593,7 @@ a server in the field, and each is a line that the wizard reads before it acts:
   that step 11 pauses stays a member of the old cluster, paused, for the rest of the project; its
   server is what the new cluster is built on. The old cluster goes as a whole, in step 17.
 - **A cluster whose storage is cabled server to server takes no further node.** A switchless system
-  of two or more nodes is deployed again to grow, so step 16 reads such a cluster as MISSING and
+  of two or more nodes is deployed again to grow, so step 18 reads such a cluster as MISSING and
   adds nothing. One node becomes two with or without a switch; from two on, only through switches.
 - **One server in one run**, from the install image of the version that the cluster runs.
 - **The plan is checked from what is true now.** Task 10.1 reads both sides in the run of step 10,
@@ -608,6 +642,147 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
+- **24 and 25 December 2026: the wizard goes on from a cluster that was built without it, and step 17 begins.**
+  - **Letter C on the first page, "Catch up".** It asks which cluster is the new one and which the old one, and
+    reads both and this server (CU.1 to CU.4): the servers with their service tags, the version, the place in
+    Azure, the networks, the storage, the witness and the time servers of the new cluster, and the VMs that are
+    still to move. The page `HyperV-Node.catchup.html` shows what is done and what is left. Line K-4 adds up
+    the memory of the VMs that run, and line K-5 the files of every VM that is still to move: both say whether
+    the new cluster has that free, and name the VMs of this server that step 5 did not bring there, because they
+    are in neither sum. After a yes task CU.5 writes what was read into the parameters file, and
+    marks the steps that the finished cluster has settled: 7 to 10 and 12 to 15 (step 9 only when the file
+    lacks nothing). A value that could not be read is said and never filled in: a finished cluster does not say
+    which six addresses its services have. The files as they were stay beside the new ones, with
+    "before-catchup" in their names. It changes no server, and can be run again at any time.
+  - **The first page says of each helper when it was last used, and how that ended.** Its line then has the short name of
+    the helper, `done`, `not all OK` (R and T found something), `not complete`, `stopped by you` or `a task failed`, the
+    time, and the mark of a step. A helper that was opened and left again without doing anything keeps what it said
+    before. The notes are in `HyperV-Node.helpers.json`, next to the script. Versions before 2.8.0 kept none: of what was
+    used with them, the page shows only the update itself.
+  - **A step that did its work reads done (step 16, letter C).** That the VMs do not all fit on the new cluster at once is
+    said as before, as a warning with what to do (lines X-7, X-8, K-4 and K-5), and no longer makes a run "not complete"
+    whose marked VMs all moved, or a catch-up that read everything. And the catch-up settles the steps of a cluster that
+    stands also where an earlier run of such a step did not come to its end. A step that was run for a server which
+    joins later keeps its own line.
+  - **Step 17 reads and proves; it takes nothing down yet.** Task 17.1 stops, with the names, while a VM, a role,
+    an open file, another computer or a move that did not end still needs the old cluster. Task 17.2 reads what is
+    still stored on its servers and asks about the backup. Task 17.3 lists what the cluster leaves in Azure, in the
+    directory and in the DNS, and says of each thing whether the wizard, a person or nobody may take it away; for a
+    cluster that was deployed from Azure it names Microsoft Support first. Task 17.9 reads all of it again and
+    writes the page `HyperV-Node.takedown.html`.
+  - **How long a VM will be off (step 16).** The list, the page and the question before the moves say it for each VM,
+    by the last five moves between the same two clusters. Before the first one they say that it is not known yet,
+    and that one small VM should move first.
+  - **A VM behind a stopped role is named (step 16, line X-9).** Hyper-V does not list the VM of a cluster role that
+    was stopped, so no scan could show it. The line names each such role with its node. The other VMs can move.
+  - **The server that was freed for the new cluster is known (step 16, line X-3).** The old cluster goes on listing it, as
+    down, and it can have the same name in the new one. The wizard tells the two apart now: one of them is said with the
+    name of its cluster ("AZL-N3 of AZL-OLD"), and so are the ends of a move that was cut off. When both clusters name the
+    same service tag, the line is OK and says which server it is by now, and no VM waits for its answer. A name alone
+    proves nothing: without that tag the line stays open.
+  - **Old disk files are deleted only on a server that is still a node of the old cluster (step 16, task V.7).** Before the
+    question, and again right before the delete, the wizard asks that server itself which cluster it is a node of. A server
+    that was freed and installed again answers under its old name, and there the same path can be the disk that the VM runs
+    on. When it names another cluster, or does not answer, nothing is deleted.
+  - **Copies are faster (steps 5 and 16).** See "Step 5" above; the way of the files and their check are the same.
+  - **An older copy never takes the place of its VM (steps 5 and 16).** A VM is off for hours while it is copied,
+    and somebody can start it at its old place meanwhile, or a backup makes a checkpoint of it there. So the
+    wizard reads it there once more before the copy is registered, and again before the VM is taken off its old
+    place: its state, the files it stands on, and their size and time. When one of them is another one, the move
+    ends, and the words say which of the two is the VM. When only the time of a disk changed, the disk is read once
+    more, and then everything is looked at again, for that read can take hours. A server that is silent at that moment
+    is asked again for some minutes, so that one lost answer does not cost the hours of a copy. 2.7.0 and earlier do
+    not look again.
+  - **An account whose sign-in ends after four hours is asked about (steps 5 and 16).** Windows gives a member of the
+    group Protected Users 240 minutes at other servers and no new sign-in after them. A copy that still runs then breaks
+    off, and the same session can neither start the VM again nor clean up. The wizard says so before the first VM, and
+    copies with such an account only after a yes. Times of an hour or more are written with their hours (5:55:12).
+  - **An old disk file that another VM uses stays (step 5).** After the typed yes, step 5 deleted the old disk files
+    of a VM without asking whether another VM uses one of them: as a disk of its own, or as the one that its disk
+    stands on, like a clone and its template. Windows says nothing when that VM is off. Now every VM of that side is
+    read right before. The files stay, and a line says why, when one uses them, when not every VM could be asked, and
+    when the VM that was moved does not answer at its new place although it did before. **With 2.7.0 and earlier press
+    Enter at "Delete the old disk files at the source after each move?".**
+  - **One guard for every server (steps 13 and 14).** Before a server is prepared, installed or cleared, the wizard
+    asks whether it is a node of the new cluster, or one of the old cluster that step 17 has not released. Then it
+    is refused, with the reason.
+  - **The zip for support holds the record of step 16 (letter L).** It held nothing of chapter 2 but the logs. Now the
+    record of the moves of step 16 and the parameters of the new cluster are in it, and after your yes to the VM list
+    also the page of step 16 and the notes of steps 11 and 17. The guide lists these files too. The detail log of a run
+    names the build of chapter 2 by its checksum, as it did for chapter 1.
+- **23 December 2026: what two runs from end to end showed, and what was repaired.** In the lab four VMs
+  went from a cluster to the loaner, from there to a second cluster, and with step 16 from one cluster to
+  the other. Every file arrived as it had been (read inside the VMs, by SHA-256). What was wrong or unclear
+  on the way:
+  - **A move that was cut off is found again.** A window that closes while step 16 copies a VM leaves that
+    VM off and without its cluster role. The first page now says so in the line of step 16 ("broken off: the
+    move of <VM> did not end"), and the scan (task 16.2, also when no VM is left to mark), the page and the list
+    say what is left of it, with the commands that put it right: start the VM, give it its role back, remove the
+    part of the copy. That stays so until it is put right, or a later run has moved the VM between the same two
+    clusters and left nothing open: a second try that fails, or that leaves the VM off, hides nothing. When it is
+    known where the VM is, the scan asks whether such a move is settled as it is, for a VM that was deleted, say:
+    a yes ends the warning. For a cluster that does not answer any more it asks that once the cluster is named. A
+    VM that is not moved then is offered back to the care of its cluster. Before a copy starts, the task says what
+    a closed window would leave behind.
+  - **One VM never runs twice.** Version 2.7.0 looked for a VM only on the nodes that take part in a move, as they
+    were at the scan. The VM of a move that was cut off could lie, and run, on a node that was paused or down
+    then: the list offered it again, and a second copy of it could be started. Every node that is not down is asked
+    now, a paused one too, and before a VM is moved the clusters are asked again which nodes are up. A cluster that
+    has a role for the VM and shows it on no node counts too: a stopped role hides its VM. A node that could not
+    be asked is named with its reason, by the scan, by the check and the last look at a VM, and over the question
+    that starts one. While one was not asked, a VM of a move that was cut off is not offered, and no answer
+    releases it: a node that is gone for good is taken out of its cluster first.
+  - **Files are called a leftover only when they are nobody's.** The folder of a copy that was cut off can hold the
+    disks of a VM by now: of the VM itself, or of one that somebody made from them. Every node of that cluster is
+    asked which of its VMs uses something there, and that VM is named. While one node does not say it, the step says
+    that it is not known whose the files are, and that nothing there is to be deleted. An old disk file that another
+    VM still uses is not deleted by task V.7.
+  - **What the old cluster role carried is written down.** A VM gets a new role on the new cluster. The task
+    and the record name what the old one carried (priority, preferred owners, anti-affinity, failover
+    settings), and the step says what is to be set again by hand.
+  - **The volume that you choose is used.** In step 5 a VM that had come from another cluster went to the
+    volume of the same name, not to the chosen one.
+  - **A VM without an address.** After a move by copy the wizard waited without a word, and then named the
+    VLAN although no DHCP service had answered. It says now what it waits for, and tells the two cases apart.
+    The command that gives a network card its old MAC address back finds that card now.
+  - **The network after a move between two clusters is looked at.** Step 16 read OK for a VM that ran and had no
+    address any more. The check now notes the addresses of the VM, and the last check waits for one: it names
+    the new address, or says that the VM runs without its network and why. The table then reads GAPS, and the
+    question about the old disk files says to keep them. For a card with a dynamic MAC address the command
+    stands there that gives it its old one back.
+  - **Azure Local's own VM no longer makes the page of step 16 "not ready".** Every Azure Local has a control
+    plane VM. Its line now reads OK and says that it stays where it is.
+  - **A VM that a cut-off move had shut down** is not said to be "off before its move" by the next run.
+  - **The proof of the file path** counts only for the cluster that it was made with. Between two editions of
+    Windows the report does not call the delegation missing any more: VMs move by copy there and need none.
+  - **Step 11 takes a node out of the VM placement, and puts it back.** On a real Azure Local system
+    Microsoft's command for the first ended with "Access is denied", and the one for the second never ended,
+    also not with Ctrl+C: both go on from one node to the other, which a remote session may not do. The tasks
+    11.4 and 11.6 now ask for an account that is an administrator of both nodes, and its password (not shown,
+    and not saved by the wizard), and run the command as a task of Windows, for 20 minutes at most. Windows
+    holds the password while that task is there. The task takes itself away at its end, also when the window of
+    the wizard was closed, and Windows removes one that is left, 25 minutes after its start.
+    What an earlier try left on the node is cleared first. Without a password the node is paused or resumed all
+    the same, and the row says what is open. **With 2.7.0 and earlier, answer no in task 11.4.**
+  - **The names of the old cluster are not proposed for the new one.** When step 9 gets another cluster name,
+    the OU, the account, the vault and the witness that carry the earlier name are made anew from it.
+  - **The plan names the third way out for hard disks:** servers with hard disks next to flash drives can start
+    a new cluster when two of them start together (task 9.2). One server alone takes flash drives only.
+  - **Step 12 names a node that is paused in another cluster**, in place of saying that none is.
+  - **"Remove the old files that earlier moves kept"** worked for a minute and a half without a line. It
+    writes each move as soon as it is read, and says so when it did not look at the files.
+  - **No password and no sign-in reaches a log of Windows.** A policy can make a server write down what every
+    command of PowerShell is given (module logging), in two logs. Four secrets stood readable there: the password of
+    another account (steps 2 and 11), the passwords and the key for the vault (step 15), and the Azure sign-in
+    for the new server (task 14.9). A method of Windows gets them now, or they go protected; a test reads the
+    whole code for it. **2.7.0 and earlier have the fault: UPDATE.md says how to look whether it concerns you.**
+  - **Easier to read.** Step 16 writes a heading for each VM ("VM 2 OF 4: <VM>"), and its end names the reason
+    for each VM that was not moved. Long lines and tables keep their words whole in a narrow window.
+- **23 December 2026: the steps 16 to 18 stand in the order of the work.** Step 16 moves the VMs to the
+  new cluster, step 17 takes down the old one, step 18 adds a server. Before, the first and the last of
+  them stood the other way round: the notes below this one still use those numbers (step 16 was "Add a
+  server", step 18 was "Move VMs to Azure Local"). The marks of the first page are read from the notes of
+  an earlier version under the right step, and `-Entry 29` of the launcher starts step 18.
 - **21 December 2026: production VMs are seen working, and nothing is deleted without a yes.** The
   owner's rules for moves of production VMs. In step 18 a VM that ran must run again on the node
   that took it, and answer (heartbeat) when it answered before the move, or task V.5 fails; a VM
@@ -1141,6 +1316,58 @@ with the release.
   byte, so the SHA-256 in the release notes can be made again from the repository at the tag.
 
 ## What is new
+
+**2.8.0: the wizard goes on from a cluster that was built without it, and moves large VMs faster**
+
+To put this version into the folder you use, see "Update from an earlier release" above, or
+[UPDATE.md](UPDATE.md). That page also holds the
+way from an old cluster to a new one that is there already, step by step.
+
+- **New: letter C on the first page, "Catch up".** For a new cluster that was built without this wizard, in the
+  portal of Azure for example. It reads the new cluster, the old one and this server, shows what is done and what
+  is left, says whether the new cluster has room for every VM that is still to move, and takes the real names and
+  addresses over after your yes. The steps after it then work as if the wizard had built the cluster. It changes
+  no server.
+- **The first page shows which helpers ran.** Each one that was used says when that was and how it ended, with the same
+  marks as the steps.
+- **A move by copy takes less time (steps 5 and 16).** Between two servers of the lab, over one port of 1 Gbps:
+  94 MB a second for the copy and 102 for reading it back, where it was 59 and 96. For 12 TB that is about a day
+  less. Every copy is still read back and compared by its SHA-256.
+- **You see how long each VM will be off (step 16)**, by the moves between the same two clusters that this server has
+  made. So move one small VM first.
+- **No VM is overlooked (step 16, line X-9).** A VM whose cluster role was stopped is in no list of Hyper-V. The scan
+  names it now.
+- **The server that you freed for the new cluster leaves no open line (step 16, line X-3).** The old cluster still lists
+  it as down. When both clusters name the same service tag for it, the line says which server it is by now, also when
+  it has the same name in both.
+- **Step 5 asks which cluster you mean** once a new one is noted: the VMs of this server can go straight to the new
+  cluster.
+- **A no settles step 2 when no move needs it.** Between Windows Server and Azure Local VMs move by copy, and the
+  rights of step 2 are not used. Answer its question with no: the first page marks it as not needed, says why, and
+  counts it apart from the steps that ran.
+- **Step 17 begins its work, and takes nothing down yet.** It proves that nobody needs the old cluster any more, and
+  lists what it leaves. The tasks that take something away are a dry run.
+- **Step 18 compares a server with the cluster that it is to join, and does not join it yet.** Azure has no way back
+  from a join, so its tasks come once a run on real servers has shown them.
+- **The last three steps stand in the order of the work:** 16 moves the VMs, 17 takes down the old cluster, 18 adds a
+  server. Up to 2.7.0 step 16 was "Add a server" and step 18 was "Move VMs to Azure Local". The marks go with their
+  steps.
+- **Repairs that matter if you run 2.7.0 or older.** Each is told in full above, under 23, 24 and 25 December 2026:
+  - Task 11.4 could end with "Access is denied" and leave the paused node half taken out of the VM placement of
+    Azure Local. With 2.7.0 and older, answer no there.
+  - After a move that was cut off, a second copy of the same VM could be started when its node was down or paused.
+    Now every node is asked before a VM is offered.
+  - A VM that was started at its old place while it was copied, or got a checkpoint there, was replaced by its older
+    copy. Now such a move ends with nothing moved.
+  - Old disk files were offered for deletion, and deleted after the typed yes of step 5, without asking whether another
+    VM uses them. Now every VM of that side is asked first. With 2.7.0 and older, press Enter at those questions.
+  - In step 5 a VM that came from another cluster went to the volume of the same name, and not to the chosen one.
+- **Seen on real machines.** Trial builds of this version ran on 23 and 24 December 2026, with a Windows Server 2025 server
+  between two Azure Local clusters of two servers each (versions 2606 and 2611). Letter C read both clusters and took the
+  real values over. Four VMs went from one cluster to the other, to that server and back with steps 5 and 16, and their
+  files were the same afterwards, read inside the VMs. Task 17.1 stopped, as it must, at a cluster that is still in use.
+- **Not seen on real machines yet:** the final build from the first step to the last in one go, an old cluster of version
+  22H2, and a new cluster of one server. For these there are tests against stand-ins alone. So move one small VM first.
 
 **2.7.0: a cluster can start with two servers, and an optional look at the switches of the storage ports**
 

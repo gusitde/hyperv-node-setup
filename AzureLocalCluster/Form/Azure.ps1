@@ -58,14 +58,15 @@ function Open-FormAzure {
     return (Get-ChapterTwoAzureAccount)
 }
 
-# The machine of a server as Azure lists it: @{ Name; Id; Status; Identity }, or $null when Azure does not list it.
+# The machine of a server as Azure lists it: @{ Name; Id; Region; Status; Identity }, or $null when Azure does not list it.
 # Identity: the id of the identity that Azure gave the server at its registration.
 function Get-FormMachine {
     param($Place, [string]$Name)
     $path = "$($Place.Scope)/providers/Microsoft.HybridCompute/machines/$($Name)?api-version=2024-07-10"
     if (-not (Test-ChapterTwoAzureThere -Path $path)) { return $null }
     $read = Get-ChapterTwoAzureJson -Path $path
-    return @{ Name = $Name; Id = "$($read.id)"; Status = "$($read.properties.status)"; Identity = "$($read.identity.principalId)" }
+    return @{ Name = $Name; Id = "$($read.id)"; Region = "$($read.location)"; Status = "$($read.properties.status)"
+        Identity = "$($read.identity.principalId)" }
 }
 
 # The id of the object of Azure Local's own service in this tenant. Throws when the tenant does not show it.
@@ -140,9 +141,9 @@ function Add-FormRole {
 function ConvertTo-FormSecretValue {
     param([string]$Name, [System.Security.SecureString]$Secret)
     $plain = "$($Name):$(ConvertFrom-GuestSecret -Secret $Secret)"
-    $coded = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($plain))
+    $held = @{ Text = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($plain)) }
     $plain = $null
-    return (ConvertTo-SecureString -String $coded -AsPlainText -Force)
+    return (ConvertTo-GuestSecret -Held $held)
 }
 
 # Writes one secret into the vault. It is one of the places of step 15 that change Azure. A vault that was just

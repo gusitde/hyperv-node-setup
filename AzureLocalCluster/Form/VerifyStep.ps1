@@ -3,7 +3,8 @@
 # cluster as connected, its place for VMs and its bridge to Azure are there; on the server every node is up, the
 # pool and every volume are healthy, and the witness of two servers is online. Task 15.6, Places for the VMs: the volume for the workloads that Azure made at
 # the deployment, and the virtual switch for the VMs, are read and kept in the parameters file: the move of the
-# VMs reads them there. Both tasks only read the cluster; task 15.6 writes the parameters file and nothing else.
+# VMs reads them there. Both tasks only read the cluster, and write the parameters file and nothing else: task 15.5 notes
+# there that the cluster is formed, and from then on steps 13 and 14 refuse its servers (Guard/Formed.ps1).
 
 # Task 15.5, from its texts in the data file. It asks nothing.
 function New-ChapterTwoRealStep15x5 {
@@ -42,6 +43,15 @@ function Set-FormFormedPlan {
     return "Azure does not report the deployment of $($place.Cluster) as Succeeded ($($found.Found)): task 15.4 forms the cluster"
 }
 
+# Notes in the parameters file that the cluster is formed, once: the first time that task 15.5 saw it.
+function Save-FormFormed {
+    param($Place)
+    if ("$((Read-ChapterTwoParameters).formed.cluster)" -eq "$($Place.Cluster)") { return }
+    $note = [ordered]@{ cluster = "$($Place.Cluster)"; at = (Get-UtcStamp) }
+    $lost = "It could not be noted that $($Place.Cluster) is formed: steps 13 and 14 ask Azure or the directory each time before they touch a server"
+    Save-ChapterTwoNote -Work { Save-ChapterTwoParameters -Sections ([ordered]@{ formed = $note }) } -Lost $lost
+}
+
 # The work of task 15.5: the sign-in, the lines of Azure, then the lines of the server. A cluster that Azure does
 # not report as formed is not read on the server: one line then says so, and nobody is asked a password.
 function Invoke-FormVerifyStep {
@@ -50,6 +60,7 @@ function Invoke-FormVerifyStep {
     $null = Open-FormAzure -Place $place
     $lines = @(Get-FormVerifyAzureLines -Place $place)
     $formed = (@($lines | Where-Object { "$($_.Id)" -eq 'F-1' -and "$($_.Result)" -eq 'OK' }).Count -eq 1)
+    if ($formed) { Save-FormFormed -Place $place }
     if ($formed) { $lines += @(Get-FormVerifyClusterLines -Ctx $Ctx -Place $place) }
     $none = @{ Id = 'F-5'; Text = 'The cluster on the server'; Result = 'NOT CHECKED'; Found = 'the cluster is not formed'; Do = 'Task 15.4 forms it.' }
     if (-not $formed) { $lines += New-ChapterTwoLine @none }

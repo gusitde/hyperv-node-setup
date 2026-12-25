@@ -15,9 +15,9 @@
     under C:\Program Files: what the wizard saves next to itself is trusted at the next run.
     The start says so when the folder is on a file share or on a drive that is not fixed (a
     mapped drive, a USB stick), or when accounts other than the administrators group, the
-    system and the account that runs the wizard may add files to it. Step 1, step 2, step 5
-    and "Prepare the test VM" do not start from such a folder. The wizard does not start in
-    PowerShell 7 (pwsh), and not when a file of the folder HyperVNode is missing or a script was added to it.
+    system and the account that runs the wizard may add files to it. Step 1, step 2, step 5, the RAID page, "Prepare
+    the test VM" and the steps of chapter 2 that change something do not start from such a folder. The wizard does not
+    start in PowerShell 7 (pwsh), and not when a file of the folder HyperVNode is missing or a script was added to it.
 
     THE FIRST PAGE lists what the wizard does, in three groups. You type a letter or a number.
     A chapter has steps, and a step has tasks: task 1.3 is the third task of step 1. Helpers:
@@ -30,6 +30,7 @@
       L  Logs: collect them in one zip for support (it only reads, and writes one zip file)
       U  Update: put a newer version of the wizard into this folder (what you have done stays)
       I  Import: bring what an earlier install saved into this folder (its folder is not changed)
+      C  Catch up: read a cluster that was built without this wizard, and show what is left
       X  Exit
     Chapter 1 - The loaner (the steps 1 to 6):
       1  Step 1 - Set up this node      2  Step 2 - Link with the cluster   3  Step 3 - Scan both sides
@@ -138,8 +139,9 @@
     away (Remove-ClusterGroup) or made again (Add-ClusterVirtualMachineRole) only after your yes,
     with the command shown. Nothing else on the cluster is changed. A VM of Azure Local itself is
     never moved; where Azure Local's cloud layer runs, each VM is confirmed as not made in Azure.
-      Prove the path   the test VM goes to a cluster node and back: needed first, for each cluster.
-      Move VMs         from the cluster to this server, and from this server to the cluster.
+      Prove the path   a rehearsal: a small test VM is made in the cluster and moved to this server.
+      Move VMs         from the cluster to this server, and from this server to the cluster. With a
+                       new cluster noted (step 15, helper C) it asks first which one is meant.
       Finish what was left   puts a VM back under the cluster's care after a run that ended early.
     The cluster commands come with the Windows feature RSAT-Clustering-PowerShell: step 5 offers to
     install it (no cluster service, no restart). The moves are recorded in HyperV-Node.moves.json:
@@ -151,13 +153,12 @@
     is typed, not shown, not saved), shows its disks and RAID drives, and deletes a RAID drive or
     makes one from free disks only after the typed word yes. A new drive is left empty for step 1.
 
-    THE SETTINGS COME FROM ONE OF TWO PLACES
+    THE SETTINGS COME FROM ONE OF TWO PLACES (a value given on the command line wins over both)
       1 Questions: step 1 asks what it needs, with the reason under each question and the
         default in [brackets] (Enter keeps it); step 2 asks for the cluster. The answers are
         saved next to the script in HyperV-Node.answers.json and used again in the next run.
       2 A JSON file: -ConfigFile <file>. Start from HyperV-Node.example.json. No setting is
         asked; every change is still asked. A required setting that is missing stops the step.
-      A value given on the command line wins over both.
 
     A RUN WITHOUT THE FIRST PAGE, for a scheduled task or another script (-Phase is the older name of -Step). Start PowerShell
     with -NonInteractive for such a run (powershell.exe -NonInteractive -File ...): the wizard
@@ -167,14 +168,13 @@
       -Step 1, -Step 2     in a session that cannot ask they show their dry run only. Changes
                            are made at the console, where each one is asked.
       -Step 5              in a session that cannot ask it reads and reports and moves nothing:
-                           exit code 0, or 1 when something was left half done (1 too
-                           when a gate stops it, for example an open folder).
+                           exit code 0, or 1 when something was left half done or a gate stops it.
       -Step 6              writes the migration report of what step 5 moved. It only reads.
       -CheckReady          the readiness list: exit code 0 without a FAIL, else 1.
 
-    NOT done by this wizard: joining the domain, any change on a cluster node (step 2 changes
-    Active Directory; step 5 moves a VM and its cluster role only after your yes for that VM),
-    the operating system inside the VM.
+    NOT done by this wizard: joining this server to the domain. What a step changes outside this
+    server (Active Directory, a VM and its cluster role, in chapter 2 also a server of a cluster,
+    the rights of an account, and Azure) is explained and asked first, every time.
 
     A log of every run is written next to the script, or to the TEMP folder when that is not
     writable (HyperV-Node_<time>.log). Its last line names the exit code.

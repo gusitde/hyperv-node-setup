@@ -9,9 +9,10 @@
     Lead = @(
         'Is the server ready to become a node of the new cluster? From the loaner, through a remote',
         'session: it reads the server, lets Microsoft''s own checker judge the hardware, tests the way',
-        'to Azure, and reads the cables: for that, two of its tasks switch LLDP on for a minute. A node',
-        'that is paused and empty (step 11) is read as it is. The data drives of the server are cleared',
-        'after its install, in its new system (task 14.7).'
+        'to Azure, and reads the cables: for that, two of its tasks switch LLDP on for a minute. A',
+        'node that is paused and empty (step 11) is read as it is. A node of the new cluster is',
+        'refused. The data drives of the server are cleared after its install, in its new system',
+        '(task 14.7).'
     )
     Back = @(
         'Nothing to undo on the server: the step reads it. What the optional task 13.7 sent to a switch is taken back with the',
@@ -25,16 +26,20 @@
             )
             What = @(
                 'asks which server of the parameters file is prepared, and under which name that server is',
-                'reached today: the name of its Windows now, which is often not the name it gets in',
-                'the new cluster. It reads the server through a remote session with your account: the model,',
-                'the service tag, the Windows that runs, whether its cluster service runs, and its VMs. The',
-                'service tag must be the one the parameters file names for this server. The name of today is',
-                'kept in the parameters file, so that it is asked once.'
+                'reached today: the name of its Windows now, which is often not the name it gets in the new',
+                'cluster. It reads the server through a remote session with your account: the model, the',
+                'service tag, the Windows that runs, whether its cluster service runs, and its VMs. The',
+                'service tag must be the one the parameters file names for this server. By that tag the task',
+                'then asks whether the server may be taken: the new cluster, once it is formed, and every old',
+                'cluster that step 11 or step 17 knows are read for it. The name of today is kept in the',
+                'parameters file, so that it is asked once.'
             )
             Why = @(
-                'a node of a running cluster is prepared only when step 11 paused and emptied it, or found it',
-                'paused and empty; and a server that still has VMs never: the step ends here for them. And',
-                'the service tag proves that the session reached the server that was meant.'
+                'a node of an old cluster is prepared only when step 11 paused and emptied it, or found it',
+                'paused and empty, or when step 17 released it. A node of the new cluster, and a server that',
+                'still has VMs, never are: the step ends here for them. When a cluster cannot be read, nobody',
+                'knows, and the step ends as well. And the service tag proves that the session reached the',
+                'server that was meant.'
             )
             Risk = @()
             Command = 'Get-CimInstance Win32_BIOS, Win32_ComputerSystem, Msvm_ComputerSystem; Get-Service ClusSvc (on the server; reads only)'

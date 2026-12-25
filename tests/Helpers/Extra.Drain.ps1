@@ -9,8 +9,15 @@
 $global:HVDrainOwn = @('Invoke-DrainCheckStep', 'Invoke-DrainRecordStep', 'Invoke-DrainPauseStep', 'Invoke-DrainVerifyStep', 'Invoke-DrainResumeStep',
     'Invoke-DrainResumeOnly', 'Set-DrainPausePlan', 'Set-DrainRecordPaused', 'Set-DrainPlacementPlan', 'Set-DrainResumePlan', 'Set-DrainResumeFound',
     'Set-DrainPlacementBack', 'Set-DrainRecordMarks', 'Set-DrainNodeAndMode', 'Resolve-DrainStanding', 'Invoke-DrainPlacementStep',
+    'Invoke-DrainPlacementOut', 'Invoke-DrainPlacementIn', 'Invoke-PlacementTask',
     'Invoke-ChapterTwoDrainPause', 'Invoke-ChapterTwoDrainResume', 'Invoke-ChapterTwoPlacementOut', 'Invoke-ChapterTwoPlacementIn',
     'Invoke-HandCheckStep', 'Invoke-HandServerStep', 'Invoke-HandStaysStep')
+
+# What Drain/Placement.ps1 may call of Windows and of Microsoft's module: the two changes of the placement, in one task.
+$global:HVPlacementMay = @('Invoke-Command', 'New-MocPhysicalNode', 'Remove-Item',
+    'Remove-MocPhysicalNode', 'Stop-ScheduledTask', 'Unregister-ScheduledTask')
+# What Server/Read.ps1 may call: the one call that runs something on another server, and how long it waits for it.
+$global:HVServerMay = @('Invoke-Command', 'New-PSSessionOption')
 
 # One VM of the world.
 function global:New-HVDrainVm {
@@ -27,6 +34,8 @@ function global:New-HVDrainVm {
 # every resume says when the cluster refuses it and the node stays paused.
 # JobsAfter: the numbers of storage jobs that the reads after a resume see, one after the other. StateFailsOnce and
 # PlacementInFailsOnce: what the next read of a node's state, or the next return into the VM placement, throws once.
+# NoAccount: nobody types an account for the placement. PlacementOutFails: what the command that takes a node out says when
+# it ends with an error after the node is out; with PlacementOutStays the node is still in. Accounts: who ran each change.
 function global:Set-HVDrain {
     $global:HVDrain = @{
         Cluster = 'AZL-RUN'
@@ -44,7 +53,7 @@ function global:Set-HVDrain {
         Placement = @{ Known = $true; Nodes = @('RUN-N1', 'RUN-N2') }
         Calls = [System.Collections.Generic.List[string]]::new(); Reads = [System.Collections.Generic.List[string]]::new()
         Stuck = @(); PauseFails = ''; PauseRefused = ''; Unread = @{}; PlacementFails = ''; StateFailsOnce = ''; PlacementInFailsOnce = ''
-        ResumeBreaksOnce = ''; ResumeRefused = ''
+        ResumeBreaksOnce = ''; ResumeRefused = ''; NoAccount = $false; PlacementOutFails = ''; PlacementOutStays = $false; Accounts = @()
     }
 }
 
@@ -131,13 +140,27 @@ function global:Install-HVDrainMocks {
     Mock Get-ChapterTwoDrainState { Assert-HVDrainOnce -Key 'StateFailsOnce'; return (Get-HVDrainState -Node $Node) }
     Mock Invoke-ChapterTwoDrainPause { $global:HVDrain.Calls.Add("pause $Node on $Via"); Invoke-HVDrainPause -Node $Node }
     Mock Invoke-ChapterTwoDrainResume { Add-HVDrainResume -Node $Node -Via $Via -NoFailback:$NoFailback }
+    Install-HVDrainPlacementMocks
+}
+
+# The mocks of the VM placement: the account that is typed, and the two changes.
+function global:Install-HVDrainPlacementMocks {
+    Mock Read-PlacementAccount {
+        if ($global:HVDrain.NoAccount) { return $null }
+        $secret = ConvertTo-SecureString -String 'Pass-word-of-the-test-1' -AsPlainText -Force
+        return (New-Object System.Management.Automation.PSCredential('CORP\cluster-admin', $secret))
+    }
     Mock Invoke-ChapterTwoPlacementOut {
-        $global:HVDrain.Calls.Add("placement out $Node on $Via")
-        $global:HVDrain.Placement.Nodes = @($global:HVDrain.Placement.Nodes | Where-Object { $_ -ne $Node })
+        $w = $global:HVDrain
+        $w.Accounts += "$($Account.UserName)"
+        $w.Calls.Add("placement out $Node on $Via")
+        if (-not $w.PlacementOutStays) { $w.Placement.Nodes = @($w.Placement.Nodes | Where-Object { $_ -ne $Node }) }
+        if ($w.PlacementOutFails) { throw "$($w.PlacementOutFails)" }
         return @($global:HVDrain.Placement.Nodes)
     }
     Mock Invoke-ChapterTwoPlacementIn {
         Assert-HVDrainOnce -Key 'PlacementInFailsOnce'
+        $global:HVDrain.Accounts += "$($Account.UserName)"
         $global:HVDrain.Calls.Add("placement in $Node on $Via")
         $global:HVDrain.Placement.Nodes = @($global:HVDrain.Placement.Nodes) + @($Node)
         return @($global:HVDrain.Placement.Nodes)

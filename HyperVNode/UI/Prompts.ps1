@@ -1,7 +1,8 @@
 # How the wizard asks: explanations, yes or no, a numbered list. The habits are the same everywhere:
 # numbered lists, the default in [ ], a typed yes for anything that erases.
 
-# True when somebody can answer: an interactive session in which the questions are still answered.
+# True when somebody can answer: a session with a desktop, or a window that came over SSH (Test-SshWindow), in which the
+# questions are still answered.
 # After 40 empty answers in a row, or when a question cannot be shown at all, nobody is there. And
 # nobody is asked when PowerShell was started with -NonInteractive in a console window: that is how
 # a scheduled task says that no person sits at it, also when it runs in the session of a signed-in
@@ -9,7 +10,8 @@
 $script:EmptyAnswers = 0
 $script:TypedAnswers = 0
 function Test-CanAsk {
-    if (-not [Environment]::UserInteractive -or $script:EmptyAnswers -ge 40) { return $false }
+    if ($script:EmptyAnswers -ge 40) { return $false }
+    if (-not (Test-DesktopSession) -and -not (Test-SshWindow)) { return $false }
     return (-not (Test-StartedNonInteractive))
 }
 
@@ -52,15 +54,24 @@ function Read-Answer {
 # typed meanwhile would be taken by the next prompt at once.
 function Clear-PendingInput {
     try {
-        if (-not [Console]::IsInputRedirected) { $Host.UI.RawUI.FlushInputBuffer() }
+        if (-not (Test-InputRedirected)) { $Host.UI.RawUI.FlushInputBuffer() }
     }
     catch { $null = $_ }
+}
+
+# The line of a question. Like every text here it is broken between its words in a narrower window (Core/Window.ps1).
+function Write-Question {
+    param([string]$Question)
+    Write-Host ''
+    Write-Host (Format-ScreenText ('  ' + (ConvertTo-ShownText $Question))) -ForegroundColor White
 }
 
 # Explanation lines under a title or a question.
 function Write-Explain {
     param([string[]]$Text)
-    foreach ($line in @($Text)) { Write-Host ('  ' + (ConvertTo-ShownText "$line")) -ForegroundColor DarkGray }
+    foreach ($line in @(Join-SentenceLines -Lines $Text)) {
+        Write-Host (Format-ScreenText ('  ' + (ConvertTo-ShownText "$line"))) -ForegroundColor DarkGray
+    }
 }
 
 # The title of a stage of the run (a step, its dry run, an entry of the first page), with a rule
@@ -81,8 +92,7 @@ function Read-YesNo {
     $hint = 'y/N'
     if ($DefaultYes) { $hint = 'Y/n' }
     for ($try = 1; $try -le 3; $try++) {
-        Write-Host ''
-        Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
+        Write-Question $Question
         Write-Explain $Why
         Write-DetailLog -Kind 'ASK' -Text $Question
         $answer = "$(Read-Answer "  > [$hint]")".Trim()
@@ -98,8 +108,7 @@ function Read-YesNo {
 function Read-TypedYes {
     param([string]$Question, [string[]]$Why = @())
     Clear-PendingInput
-    Write-Host ''
-    Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
+    Write-Question $Question
     Write-Explain $Why
     Write-DetailLog -Kind 'ASK' -Text $Question
     return (Test-Yes (Read-Answer '  Type yes (in English; YES, Yes or yes) to do it (anything else: not done)'))
@@ -110,8 +119,7 @@ function Read-TypedYes {
 function Read-TypedWord {
     param([string]$Question, [string]$Hint, [string]$Word)
     Clear-PendingInput
-    Write-Host ''
-    Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
+    Write-Question $Question
     Write-DetailLog -Kind 'ASK' -Text $Question
     return ("$(Read-Answer "  Type $Hint to do it (anything else: not done)")".Trim() -ieq $Word)
 }
@@ -145,8 +153,8 @@ function Write-ChoiceList {
         }
         $line = '    {0,2}) {1}' -f $labels[$i], (ConvertTo-ShownText "$($texts[$i])")
         $sign = $script:ChoiceMarks["$($Mark["$($labels[$i])"])"]
-        if ($sign) { Write-Host (" $($sign.Sign) " + $line.Substring(3)) -ForegroundColor $sign.Color }
-        else { Write-Host $line }
+        if ($sign) { Write-Host (Format-ScreenText -Text (" $($sign.Sign) " + $line.Substring(3)) -Indent 8) -ForegroundColor $sign.Color }
+        else { Write-Host (Format-ScreenText -Text $line -Indent 8) }
     }
 }
 
@@ -177,12 +185,11 @@ function Read-Choice {
     param([string]$Question, [string[]]$Options, [int]$Default = -1, [int]$From = 1, [string[]]$Key = @(), [string[]]$KeyText = @(),
         [hashtable]$Heading = @{}, [hashtable]$Mark = @{}, [string[]]$Foot = @(), [switch]$KeysFirst)
     Clear-PendingInput
-    Write-Host ''
-    Write-Host ('  ' + (ConvertTo-ShownText $Question)) -ForegroundColor White
+    Write-Question $Question
     Write-Host ''
     Write-ChoiceList -Options $Options -From $From -Key $Key -KeyText $KeyText -Heading $Heading -Mark $Mark -KeysFirst:$KeysFirst
     if (@($Foot).Count -gt 0) { Write-Host '' }
-    foreach ($line in @($Foot)) { Write-Host ('  ' + (ConvertTo-ShownText "$line")) -ForegroundColor DarkGray }
+    Write-Explain $Foot
     $range = "$From to $($Options.Count - 1 + $From)"
     if (@($Key).Count -gt 0) { $range += ", or $(Get-ChoiceKeyText -Key @($Key))" }
     Write-Host ''

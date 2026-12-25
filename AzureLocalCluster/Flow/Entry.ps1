@@ -3,6 +3,13 @@
 # build has for real does its work between them (Tools/Step.ps1 is the first): the head of the step, the list and
 # the results table say which is which.
 
+# True when this build does the work of a task; any other task is a dry run, which only shows what it would do. A text that promises what
+# a task does asks here first.
+function Test-ChapterTwoTaskReal {
+    param([string]$Id)
+    return (Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($Id -replace '\.', 'x')")
+}
+
 # True when a step still has a task that only shows itself. The page then marks a step that ran as shown as a
 # dry run, never as done (Start/ChapterTwo.ps1 of HyperVNode). A step whose tasks are all real is none.
 function Test-ChapterTwoEntryDry {
@@ -31,10 +38,12 @@ function Get-ChapterTwoRealText {
 }
 
 # The lines that open a step: what it is for, where it runs, what kind of step it is, its way back, and which
-# of its tasks do real work in this build: one, some, or all of them.
+# of its tasks do real work in this build: one, some, or all of them. A build for the lab says first that it is one.
 function Write-ChapterTwoEntryHead {
     param($Entry, [object[]]$Steps = @())
     Write-Title "Step $($Entry.Key) - $($Entry.Title)"
+    $lab = Get-LabBuildText
+    if ($lab) { Write-ChapterTwoWrapped -Status 'WARN' -Text $lab }
     Write-Explain @($Entry.Lead)
     Write-Line 'INFO' "Runs on: $($Entry.Runs)."
     Write-Line 'INFO' "$($Entry.Kind)"
@@ -116,11 +125,22 @@ function Invoke-ChapterTwoSteps {
     return @{ Exit = $exit; Rows = @(Get-FlowRows -Steps $Steps -Rows $rows) }
 }
 
-# One step of chapter 2, by its key (7 to 18). Returns its exit code.
+# True when a real task of a step changes something: a server, a cluster, the directory, Azure or a switch. Such a step does not
+# start from a folder of the wizard that others can change (Stop-AtOpenFolder of HyperVNode): what is saved there names the servers
+# that step 14 erases and the files that step 16 deletes. A step that only reads, or writes files of the wizard, can be chosen. The
+# WARN at the start names these steps (Start/Folder.ps1 of HyperVNode; tests/Chapter2.OpenFolder.Tests.ps1 compares the two).
+function Test-ChapterTwoEntryChanges {
+    param([object[]]$Steps)
+    return (@($Steps | Where-Object { $_.Action -and $_.Changes }).Count -gt 0)
+}
+
+# One step of chapter 2, by its key (7 to 18). Returns its exit code: 1, and no task has begun, when the step changes something and
+# the folder of the wizard is open to others.
 function Invoke-ChapterTwoEntry {
     param([int]$Key)
     $entry = Get-ChapterTwoEntry -Key $Key
     $steps = @($entry.Tasks | ForEach-Object { New-ChapterTwoFlowStep -Data $_ })
+    if ((Test-ChapterTwoEntryChanges -Steps $steps) -and (Stop-AtOpenFolder -What "Step $Key")) { return 1 }
     Write-ChapterTwoEntryHead -Entry $entry -Steps $steps
     Write-ChapterTwoDryList -Steps $steps
     $run = Invoke-ChapterTwoSteps -Steps $steps

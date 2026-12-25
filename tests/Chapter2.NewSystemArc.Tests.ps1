@@ -1,5 +1,5 @@
 # Step 14 of chapter 2, task 14.9 for real: the new system registers itself with Azure Arc (S-NEW-8 to S-NEW-10,
-# S-NEW-14 to S-NEW-16).
+# S-NEW-14 to S-NEW-16), and notes the version that was chosen for it (S-IMG-4, S-IMG-5).
 # The stand-ins are Helpers/Extra.NewSystem.ps1 for the new system and for Azure, Extra.Idrac.ps1 for task 14.1:
 # no test reaches a real server or Azure. Fictional names only. ASCII only.
 
@@ -109,6 +109,58 @@ Describe 'Step 14, task 14.9: the new system registers itself with Azure Arc' {
         @($global:HVLines | Where-Object { $_ -eq $text }).Count | Should -Be 1
     }
 
+    # Given a registration that fails, one that ends without a connected agent, one in which Microsoft's command names no version, and one
+    # whose session breaks off after the command named the version that was chosen from its list; When task 14.9 has run, and later the
+    # server is installed again; Then the first three note nothing, the fourth notes the version under the service tag of the server,
+    # with the time, and the new install takes the note away; So that step 18 knows the version of a server, which the number of
+    # its Windows alone does not say; As measured by the note in the parameters file after each of them.
+    It 'S-IMG-4: the version that was chosen for a server is noted when its registration succeeded, until its next install' {
+        $note = { (Get-Content -LiteralPath (Get-ChapterTwoParametersPath) -Raw | ConvertFrom-Json).install.version.ABC1231 }
+        $said = @('Available solution updates:', '1. 12.2606.1003.205', 'Selected version: 12.2606.1003.205', 'the last line of the command')
+        foreach ($status in 'Failed', 'Succeeded') {
+            Reset-ArcCase
+            $global:HVNew.ArcSays = $said
+            $global:HVNew.ArcEnds = @{ Status = $status; Connected = $false; Version = '' }
+            (Get-ArcRow (Invoke-ArcRun)).Result | Should -Be 'FAIL'
+            & $note | Should -BeNullOrEmpty -Because "$status, and no agent is connected"
+        }
+        Reset-ArcCase
+        (Get-ArcRow (Invoke-ArcRun)).Result | Should -Be 'OK'
+        & $note | Should -BeNullOrEmpty
+        Reset-ArcCase
+        $global:HVNew.ArcSays = $said
+        $global:HVNew.ArcBreaks = $true
+        (Get-ArcRow (Invoke-ArcRun)).Result | Should -Be 'OK'
+        @($global:HVLines | Where-Object { $_ -like 'WARN The session to the server ended before the command did*' }).Count | Should -Be 1
+        (& $note).version | Should -Be '12.2606.1003.205'
+        (& $note).at | Should -Match '\A\d{4}-\d\d-\d\d \d\d:\d\d UTC\z'
+        (Get-InstallVersionNote -Index '1').version | Should -Be '12.2606.1003.205'
+        Get-InstallVersionNote -Index '2' | Should -BeNullOrEmpty
+        Save-InstallServerStarted -Index '1'
+        & $note | Should -BeNullOrEmpty
+    }
+
+    # Given a first run of Microsoft's command in which one version was named, then another, and which ends when the update of the system is
+    # installed and the registration has not begun; When the command runs again after r, says that there are no updates, and registers
+    # the server; Then the version is noted after the first run already, it is the last one that was named, and the second run
+    # leaves it; So that the version is known although the run that registered the server named none; As measured by the note
+    # after both runs, and by the version of the note when the question for r is open.
+    It 'S-IMG-5: the version is noted once the update is installed, and a later run that names none leaves it' {
+        $note = { "$((Get-Content -LiteralPath (Get-ChapterTwoParametersPath) -Raw | ConvertFrom-Json).install.version.ABC1231.version)" }
+        $global:HVNew.ArcUpdate = 'stops'
+        $global:HVNew.ArcSays = @('Selected version: 12.2605.1003.9', 'Selected version: 12.2606.1003.205', 'Update completed successfully.')
+        $script:AtAgain = @()
+        Mock Read-Answer {
+            if ($global:HVNew.ArcRuns -eq 1) { $script:AtAgain += & $note; $global:HVNew.ArcSays = @('No updates available.', 'the last line') }
+            Get-HVNextAnswer -Prompt $Prompt
+        }
+        $run = Invoke-ArcRun -Answers 'y', 'r'
+        (Get-ArcRow $run).Result | Should -Be 'OK'
+        $global:HVNew.ArcRuns | Should -Be 2
+        $script:AtAgain | Should -Be @('12.2606.1003.205')
+        & $note | Should -Be '12.2606.1003.205'
+    }
+
     # Given Microsoft's command that writes its lines one after another, a menu of updates and its question among
     # them, and a registration that the server does not answer at the first look, reports with a part at the second
     # and as done at the third; When task 14.9 runs; Then each line of the command is shown as it comes, as
@@ -138,7 +190,7 @@ Describe 'Step 14, task 14.9: the new system registers itself with Azure Arc' {
         Mock Invoke-AzStackHciArcInitialization {
             foreach ($line in "signed in with $ArmAccessToken", 'two', 'three') { $global:HVShownAt.Add($global:HVLines.Count); $line }
         }
-        $given = @('tenant', 'subscription', 'group', 'region', 'sign-in-of-the-test')
+        $given = @('tenant', 'subscription', 'group', 'region', (ConvertTo-GuestSecret -Held @{ Text = 'sign-in-of-the-test' }))
         $null = @(& $script:NewArcRegister @given | ForEach-Object { Write-Line 'INFO' "Microsoft: $_" })
         $steps = @(1, 2 | ForEach-Object { $global:HVShownAt[$_] - $global:HVShownAt[$_ - 1] })
         $steps | Should -Be @(1, 1) -Because 'the script gives each line back as it comes'

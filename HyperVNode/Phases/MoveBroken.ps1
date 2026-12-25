@@ -94,9 +94,44 @@ function Get-MoveBrokenLine {
     $there = @($Now.Files | Where-Object { $_.State -eq 'there' })
     $files = "no file of the copy is left in $($m.folder)"
     if ($there.Count -gt 0) {
-        $files = "files of the copy in $($m.folder): $(@($there | ForEach-Object { "$($_.Path) ($(Format-MoveFileSize $_.Bytes))" }) -join ', ')"
+        $names = @($there | ForEach-Object { "$($_.Path) ($(Format-MoveFileSize $_.Bytes))" }) -join ', '
+        $files = "files of the copy in $($m.folder) (a size does not say that a file is whole): $names"
     }
     return "${head}. Read now: $src; $dst; $files."
+}
+
+# The command that starts the VM of a mark on one side ($Fqdn: '' = this server), as a person types it.
+function Get-MoveBrokenRunText {
+    param([string]$Id, [string]$Fqdn)
+    $get = "Get-VM -Id $(ConvertTo-QuotedLiteral $Id)"
+    if ($Fqdn) { $get += " -ComputerName $(ConvertTo-QuotedLiteral $Fqdn)" }
+    return "$get | Start-VM"
+}
+
+# The line of a mark whose VM is at the destination alone. One that ran before and is off now was cut off right before its start there: nothing
+# else says so, and nobody would start it.
+function Write-MoveBrokenEnded {
+    param($Now)
+    $m = $Now.Mark; $s = $Now.Sides
+    $said = "$($m.vm) is on $($s.ToText) alone: the move ended after all, and the record says so now."
+    if ("$($m.state)" -ne 'Running' -or "$($Now.Dst.State)" -ne 'Off') { Write-Line 'INFO' $said; return }
+    Write-Line 'WARN' "$said It ran before the move and is off now. Start it there: $(Get-MoveBrokenRunText -Id "$($m.id)" -Fqdn $s.To)"
+}
+
+# The line of a mark whose VM is registered on both sides: it was cut off between the registration of the copy and the end at the source. Nobody
+# started the copy until then, so the one at the source is the VM, unless the copy was started since.
+function Get-MoveBrokenBothText {
+    param($Now)
+    $m = $Now.Mark; $s = $Now.Sides
+    $head = "Nothing is offered for $($m.vm): it is registered on both sides. Two copies of one VM must never run."
+    if ("$($Now.Dst.State)" -ne 'Off') {
+        return ("$head The one on $($s.ToText) was started since (it is $($Now.Dst.State) now). When the one on $($s.FromText) did not run since " +
+            "$($m.at), the one on $($s.ToText) is the VM, and the other one is removed on $($s.FromText). When both ran, look at both before one is removed.")
+    }
+    $drop = Get-MoveDropCommand -Id "$($m.id)" -Fqdn $s.To -Folder "$($m.folder)"
+    $said = "$head As long as nobody started the one on $($s.ToText), the one on $($s.FromText) is the VM. Take the copy away: $drop."
+    if (-not (Test-MoveBrokenStartDue -Now (@{ Why = ''; Src = $Now.Src; Dst = $null; Mark = $m }))) { return $said }
+    return "$said Then start it on $($s.FromText): $(Get-MoveBrokenRunText -Id "$($m.id)" -Fqdn $s.From)"
 }
 
 # The lines of the first page: every copy that began and did not end, read now. Nothing is asked here.

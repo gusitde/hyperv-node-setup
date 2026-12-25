@@ -39,7 +39,7 @@ BeforeAll {
     function script:Get-MovedText { return (((@($global:HVLines) + @($global:HVConsole) + @($global:HVPrompts)) -join ' ') -replace '\s+', ' ') }
 }
 AfterAll {
-    $names = 'HVWho', 'HVIdrac', 'HVInstall', 'HVNew', 'HVServers', 'HVServerReads', 'HVOldAsked', 'HVSwap', 'HVNet', 'HVCables'
+    $names = 'HVWho', 'HVIdrac', 'HVInstall', 'HVNew', 'HVServers', 'HVServerReads', 'HVOldAsked', 'HVOldTags', 'HVSwap', 'HVNet', 'HVCables'
     Remove-Variable -Name $names -Scope Global -ErrorAction SilentlyContinue
     Restore-HVEnvironment
 }
@@ -67,6 +67,7 @@ Describe 'Task 9.2 in another window gives the place of a server to another one 
         Mock Get-ChapterTwoClusterNames { @{ Name = 'AZL-OLD'; Place = 'OU=Old,DC=corp,DC=example' } }
         Mock Get-ChapterTwoClusterNodeGuesses { @('OLD-N1', 'OLD-N2') }
         Mock Find-ChapterTwoClusterNode { @($Guesses)[0] }
+        Install-HVOldNodeMocks -Tags @{ 'OLD-N1' = 'ABC1231'; 'OLD-N2' = 'ABC1232' }
         Mock Get-ChapterTwoDrainCluster {
             $global:HVOldAsked.Add("$Node")
             return @{ Volumes = @(@{ Name = 'Volume1'; State = 'Offline' }); Disks = @(@{ Name = 'Volume1'; Health = 'Warning' }) }

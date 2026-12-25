@@ -18,8 +18,8 @@ BeforeAll {
         return ($global:HVConsole -join "`n")
     }
     $script:StepSeven = @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 7 }
-    # Step 17 is the last step that will get real tasks: until then it is the step whose tasks are all a dry run. Every
-    # task of step 7 does its work since task 7.7 does: its reads are not stood in here, so it ends as not complete.
+    # Step 17 stands for a step whose tasks are all a dry run (Install-HVDryMocks makes it one). Every task of step 7 does
+    # its work: its reads are not stood in here, so it ends as not complete.
     $script:StepLast = @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 17 }
 }
 AfterAll { Restore-HVEnvironment }
@@ -28,6 +28,7 @@ Describe 'The marks of the first page' {
     BeforeEach {
         Reset-HV
         Install-HVMocks
+        Install-HVDryMocks -Like '17.*', '18.8'
     }
 
     It 'S-MARK-1: a step that is done carries the check mark, one that ended any other way carries !, and no other line has a sign' {
@@ -52,7 +53,7 @@ Describe 'The marks of the first page' {
     }
 
     It 'S-MARK-3: a step of chapter 2 that has dry-run tasks carries ~, never the check mark, and its line and the status say so' {
-        Set-HVAnswers @('AZL-OLD', 'AZL-OLD', 'yes', 'yes')
+        Set-HVAnswers @('AZL-N1', 'AZL-OLD', 'AZL-OLD', 'AZL-OLD', 'AZL-OLD')
         Invoke-FirstPageEntry -Entry $script:StepLast -Cfg $script:Cfg | Should -Be 0
         $note = (Read-PhaseState)['17']
         $note.code | Should -Be 0
@@ -61,10 +62,10 @@ Describe 'The marks of the first page' {
         $text | Should -Match '(?m)^ ~  17\) Step 17 - Take down the old cluster\s+has dry-run tasks \(step ended '
         $text | Should -Not -Match "(?m)^ $($script:Check) +([7-9]|1[0-7])\) "
         $text | Should -Match '(?m)^  Status: chapter 1: 0 of 6 steps done; chapter 2: 0 of 12 steps done, 1 with dry-run tasks$'
-        # a step with real tasks and dry ones is noted the same way: step 16, whose first task alone does its work
+        # a step with real tasks and dry ones is noted the same way: step 18, whose last task is a dry run here
         Mock Invoke-ChapterTwoEntry { 0 }
-        Invoke-FirstPageEntry -Entry @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 16 } -Cfg $script:Cfg | Should -Be 0
-        (Read-PhaseState)['16'].dry | Should -BeTrue
+        Invoke-FirstPageEntry -Entry @{ Text = 'x'; Phase = 0; Action = 'chapter2'; Key = 18 } -Cfg $script:Cfg | Should -Be 0
+        (Read-PhaseState)['18'].dry | Should -BeTrue
     }
 
     It 'S-MARK-10: a step of chapter 2 that read a line as missing or not checked carries !, not ~: it is not complete' {
@@ -169,20 +170,22 @@ Describe 'The marks of the first page' {
     }
 
     # Given a notes file that an earlier version wrote, with the notes of chapter 2 under the numbers 20 to 30; When
-    # the first page reads it; Then each note counts under the number its step has now (20 under 7, 27 under 14), a
+    # the first page reads it; Then each note counts under the number its step has now (20 under 7, 29 under 18), a
     # note under a number of today wins over an old one of the same step, and the next save writes the numbers of
     # today alone; So that nobody loses the marks of the work that is done when the wizard is updated; As measured by
     # the notes that are read, the lines of the page and the numbers in the file after a save.
-    It 'S-MARK-12: notes that an earlier version kept under 20 to 30 are read under 7 to 17, and saved under them' {
+    It 'S-MARK-12: notes that an earlier version kept under 20 to 30 are read under 7 to 18, and saved under them' {
         Save-PhaseResult -Phase 1 -Code 0
         $file = Get-Content -LiteralPath $global:HVPhaseStatePath -Raw | ConvertFrom-Json
         $file | Add-Member -NotePropertyName '20' -NotePropertyValue ([pscustomobject]@{ code = 0; at = 'then'; dry = $true })
         $file | Add-Member -NotePropertyName '27' -NotePropertyValue ([pscustomobject]@{ code = 3; at = 'then' })
+        $file | Add-Member -NotePropertyName '29' -NotePropertyValue ([pscustomobject]@{ code = 1; at = 'then' })
         $file | Add-Member -NotePropertyName '30' -NotePropertyValue ([pscustomobject]@{ code = 0; at = 'then' })
+        $file.PSObject.Properties.Remove('_steps')
         $file | Add-Member -NotePropertyName '17' -NotePropertyValue ([pscustomobject]@{ code = 2; at = 'now' })
         ConvertTo-Json -InputObject $file -Depth 3 | Set-Content -LiteralPath $global:HVPhaseStatePath -Encoding UTF8
         $state = Read-PhaseState
-        @($state.Keys | Sort-Object { [int]$_ }) | Should -Be @('1', '7', '14', '17')
+        @($state.Keys | Sort-Object { [int]$_ }) | Should -Be @('1', '7', '14', '17', '18')
         $state['7'].dry | Should -BeTrue
         $state['14'].code | Should -Be 3
         $state['17'].at | Should -Be 'now' -Because 'the note of today wins over the one that was kept under 30'
@@ -191,6 +194,21 @@ Describe 'The marks of the first page' {
         $text | Should -Match '(?m)^ !  14\) Step 14 - Install a server\s+a task failed \(step ended then\)$'
         Save-PhaseResult -Phase 2 -Code 0
         $after = Get-Content -LiteralPath $global:HVPhaseStatePath -Raw | ConvertFrom-Json
-        @($after.PSObject.Properties.Name | Where-Object { $_ -match '^\d+$' } | Sort-Object { [int]$_ }) | Should -Be @('1', '2', '7', '14', '17')
+        @($after.PSObject.Properties.Name | Where-Object { $_ -match '^\d+$' } | Sort-Object { [int]$_ }) | Should -Be @('1', '2', '7', '14', '17', '18')
+    }
+
+    # Given a notes file of version 2.7.0 or older, in which 16 is Add a server and 18 is Move VMs to Azure Local;
+    # When the first page reads it, another step is noted, and the file is read again; Then each of the two notes
+    # counts under the number that its step has now, both times; So that an update never shows the mark of one step
+    # at the other; As measured by the two notes before and after the save, and the key _steps of the file.
+    It 'S-MARK-14: the notes of steps 16 and 18 of an earlier version follow their steps to the new numbers, once' {
+        $old = [ordered]@{ _computer = 'HV-NODE-01'; '16' = @{ code = 1; at = 'add' }; '18' = @{ code = 0; at = 'move' } }
+        ConvertTo-Json -InputObject $old -Depth 3 | Set-Content -LiteralPath $global:HVPhaseStatePath -Encoding UTF8
+        foreach ($round in 1, 2) {
+            $state = Read-PhaseState
+            @($state['16'].at, $state['18'].at) | Should -Be @('move', 'add') -Because "round $round"
+            Save-PhaseResult -Phase 2 -Code 0
+        }
+        (Get-Content -LiteralPath $global:HVPhaseStatePath -Raw | ConvertFrom-Json)._steps | Should -Be 2
     }
 }

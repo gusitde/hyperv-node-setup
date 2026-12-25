@@ -15,7 +15,7 @@ function New-ChapterTwoRealStep11x6 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
         Changes = 'old cluster'; Ask = 'Resume the node and bring its workloads home?'; Command = "$($Data.Command)"
-        Data = @{ Reads = "$($Data.Reads)"; Cluster = $null }; Again = $true }
+        Data = @{ Reads = "$($Data.Reads)"; Cluster = $null; NoAccount = $false }; Again = $true }
     $step.Ready = { param($c, $s) Set-DrainResumePlan -Ctx $c -Step $s }
     $step.Action = { param($c, $s) Invoke-DrainResumeStep -Ctx $c -Step $s }
     $step.Check = { param($c, $s) Test-DrainResumeStep -Ctx $c -Step $s }
@@ -139,7 +139,8 @@ function Assert-DrainResumed {
 # The work of task 11.6: resume (not for a node that this run or an earlier one resumed: a task that is tried again goes
 # on after it), the VM placement, the wait for the storage. Each part is noted in the record of the node (the one of the
 # cluster, or one that was set aside) as soon as it is done. A placement that cannot be read stays open in the record: a
-# later run offers the return.
+# later run offers the return. The account for the placement is asked first, so that nobody has to wait at the console;
+# without one the node is resumed all the same, and its return stays open in the record.
 function Invoke-DrainResumeStep {
     param($Ctx, $Step)
     $drain = $Ctx.Drain
@@ -148,12 +149,14 @@ function Invoke-DrainResumeStep {
     $was = [bool]$drain.Record.InPlacement
     $back = ($was -and $drain.Placement.Known -and @($drain.Placement.Nodes) -notcontains $node)
     $unread = ($was -and -not $drain.Placement.Known)
+    $account = $null
+    if ($back) { $account = Read-PlacementAccount -Via $via -Node $node }
+    $Step.Data.NoAccount = ($back -and -not $account)
     if ($drain.Mode -ne 'placement' -and -not "$($drain.Record.ResumedAt)") { Invoke-DrainResumeOnly -Drain $drain -Back ($back -or $unread) }
-    $marks = @{ PlacementPending = $unread; ReturnOpen = '' }
+    $marks = @{ PlacementPending = ($unread -or $Step.Data.NoAccount); ReturnOpen = '' }
     if (-not "$($drain.Record.ResumedAt)") { $marks.ResumedAt = Get-DrainReturnTime -Record $drain.Record }
-    if ($back) {
-        Write-Line 'INFO' "$node goes back into the VM placement of Azure Local (New-MocPhysicalNode)."
-        $drain.Placement.Nodes = @(Invoke-ChapterTwoPlacementIn -Via $via -Node $node)
+    if ($account) {
+        $drain.Placement.Nodes = @(Invoke-DrainPlacementIn -Drain $drain -Account $account)
         $marks.PlacementInAt = Get-ChapterTwoDrainNow
     }
     $drain.Record = Set-DrainRecordMarks -Cluster "$($drain.Record.Cluster)" -Marks $marks
@@ -170,13 +173,14 @@ function Test-DrainResumeStep {
     $state = Get-ChapterTwoDrainState -Via "$($drain.Via)" -Node $node
     if ("$($state.State)" -ne 'Up') { return (New-StepCheck -Ok $false -Bad "$node is $("$($state.State)".ToLower()), not up") }
     $out = [bool]$drain.Record.InPlacement -and $drain.Placement.Known -and @($drain.Placement.Nodes) -notcontains $node
-    if ($out) { return (New-StepCheck -Ok $false -Bad "$node is up, and not in the VM placement of Azure Local again") }
+    if ($out -and -not $Step.Data.NoAccount) { return (New-StepCheck -Ok $false -Bad "$node is up, and not in the VM placement of Azure Local again") }
     $good = "$node is up and owns $(@($state.Owns).Count) role(s)"
     $cluster = $Step.Data.Cluster
     $rest = Test-DrainStorageAtRest -Cluster $cluster
     if ($rest) { $good += '; the storage is healthy and at rest' }
     else { $good += "; the storage still catches up ($($cluster.Jobs) storage job(s) run): pause no other node until it is done" }
     $open = [bool]$drain.Record.PlacementPending
-    if ($open) { $good += "; whether $node is in the VM placement of Azure Local could not be read: choose this step again" }
+    if ($Step.Data.NoAccount) { $good += "; no account was typed: $node is not in the VM placement of Azure Local yet, choose this step again" }
+    elseif ($open) { $good += "; whether $node is in the VM placement of Azure Local could not be read: choose this step again" }
     return (New-StepCheck -Ok $true -Good $good -Gaps:($open -or -not $rest))
 }

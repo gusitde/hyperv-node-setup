@@ -57,12 +57,14 @@ function Test-ClusterLinkTwoEditions {
     return ($nodes.Count -gt 0 -and @($nodes | Where-Object { -not $_.TwoEditions }).Count -eq 0)
 }
 
-# True when a run moves by copy for all that the editions say: every node of the link makes a pair
-# of two editions with this server, or a marked VM is on a node that does. Asked for a run without
-# a proof of the path: the proof notes the method otherwise.
+# True when a run moves by copy for all that the editions say: every node of the link, or every node
+# that the run works with, makes a pair of two editions with this server, or a marked VM is on a node
+# that does. A node that does not answer decides nothing: the run works without it. Asked for a run
+# without a proof of the path: the proof notes the method otherwise.
 function Test-MoveRunCopy {
     param($Run, [object[]]$Rows)
     if ($Run.Link -and (Test-ClusterLinkTwoEditions -Link $Run.Link)) { return $true }
+    if (Test-ClusterLinkTwoEditions -Link @{ Nodes = $Run.Nodes }) { return $true }
     $two = @($Run.Nodes | Where-Object { $_ -and $_.TwoEditions } | ForEach-Object { "$($_.Name)" })
     return (@($Rows | Where-Object { $_ -and $two -contains "$($_.computer)" }).Count -gt 0)
 }

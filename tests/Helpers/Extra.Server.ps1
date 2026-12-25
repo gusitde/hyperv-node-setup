@@ -44,6 +44,7 @@ function global:New-HVServer {
 # The mocks: a server of the list answers with what the list holds; any other name cannot be reached. The function
 # that would run a script on a real server throws: no test may get there.
 function global:Install-HVServerMocks {
+    Install-HVGuardMocks
     Mock Invoke-ChapterTwoOnServer { throw "test guard: a test tried to reach the server $Server" }
     Mock Get-ChapterTwoServerFacts {
         $global:HVServerReads.Add("facts $Server")

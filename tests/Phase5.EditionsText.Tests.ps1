@@ -26,3 +26,25 @@ Describe 'The check tasks between two editions' {
         }
     }
 }
+
+Describe 'The failover threshold of a cluster role' {
+    BeforeEach { Reset-HV; Install-HVMocks }
+
+    # S-MOVEWORDS-1 A threshold that nobody set is said in words.
+    #   Given   a cluster role with the failover threshold 4294967295 (it is left to the cluster), or with one that somebody set (3),
+    #   When    the plan of a move and task I.2 (out of the cluster's care) say what the role carries,
+    #   Then    the first reads "the cluster's default in 6 hours" and the number stands nowhere, the second "3 in 6 hours",
+    #   So that a reader is not asked to understand a number that Windows keeps for "not set",
+    #   As measured by the line of the plan and the What of task I.2 for both roles.
+    It 'S-MOVEWORDS-1: 4294967295 is the cluster''s default, any other number stays a number' {
+        foreach ($case in @{ Set = '4294967295'; Says = "the cluster's default in 6 hours" }, @{ Set = '3'; Says = '3 in 6 hours' }) {
+            $group = @{ Name = 'VM01'; Owner = 'node1'; Priority = 2000; Preferred = @(); AntiAffinity = @(); FailoverThreshold = $case.Set
+                FailoverPeriod = '6'; AutoFailback = '0' }
+            $ctx = @{ Name = 'VM01'; Group = $group; StateBefore = 'Running'; Node = @{ Name = 'node1' }; Run = @{ Record = @{}; Cluster = 'AZL-OLD' } }
+            foreach ($text in (Get-MoveGroupLine -Group $group), ((Get-MoveCareOffWhat -Ctx $ctx) -join ' ')) {
+                $text | Should -Match "failover threshold and period:? \(?$($case.Says)"
+                $text | Should -Not -Match '4294967295'
+            }
+        }
+    }
+}

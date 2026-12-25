@@ -1,4 +1,4 @@
-# Step 18 of chapter 2 for real, part 5 (S-ACROSS-24 to S-ACROSS-28): what the review of 21 December 2026 found. A
+# Step 16 of chapter 2 for real, part 5 (S-ACROSS-24 to S-ACROSS-28): what the review of 21 December 2026 found. A
 # delete of task V.7 that fails halfway names only the files that are still there; task V.6 and task V.1 go by what
 # task V.1 reads, not by the scan, so a VM that was started since the scan is never started twice, and never shut down
 # after a no to the shut-down of running VMs; a move that fails once the VM is off its node still names the old disk
@@ -11,7 +11,7 @@ BeforeAll {
     foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
     $script:Disk1 = 'C:\ClusterStorage\UserStorage_1\APP-VM-01\Virtual Hard Disks\APP-VM-01.vhdx'
     $script:Disk2 = 'C:\ClusterStorage\UserStorage_1\APP-VM-01\Virtual Hard Disks\APP-VM-01-data.vhdx'
-    function script:Invoke-AcrossRun { param([string[]]$Answers = @()) return (Invoke-HVEntryRun -Key 18 -Ids '18.2', '18.3', '18.4' -Answers $Answers) }
+    function script:Invoke-AcrossRun { param([string[]]$Answers = @()) return (Invoke-HVEntryRun -Key 16 -Ids '16.2', '16.3', '16.4' -Answers $Answers) }
     function script:Get-AcrossText { return (($global:HVLines -join ' ') -replace '\s+', ' ') }
     function script:Get-AcrossAsked { return (($global:HVConsole -join ' ') -replace '\s+', ' ') }
     function script:Get-AcrossRow { param($Run, [string]$Id) return @($Run.Rows | Where-Object { "$($_.Id)" -eq $Id })[0] }
@@ -34,7 +34,7 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Step 18: what the review of 21 December 2026 found' {
+Describe 'Step 16: what the review of 21 December 2026 found' {
     BeforeEach { Reset-Across }
 
     # Given APP-VM-01 with two disks, both kept on AZL-N1; When task V.7 is answered with the typed word yes and the
@@ -46,7 +46,7 @@ Describe 'Step 18: what the review of 21 December 2026 found' {
         $row.files = @($row.files) + @(@{ Path = $script:Disk2; Parents = @() })
         Mock Remove-Item -ParameterFilter { "$LiteralPath" -like '*APP-VM-01-data.vhdx' } { throw 'The file is in use by another process.' }
         $run = Invoke-AcrossRun -Answers 'y', 'y', 'y', 'y', 'y', 'yes'
-        (Get-AcrossRow $run '18.4').Result | Should -BeExactly 'FAIL'
+        (Get-AcrossRow $run '16.4').Result | Should -BeExactly 'FAIL'
         @(Get-AcrossDeletes) | Should -Be @("delete $script:Disk1")
         @(@(Get-HVAcrossRecord)[0].kept) | Should -Be @($script:Disk2)
         Get-AcrossText | Should -Match "its old disk files stay on AZL-N1: $([regex]::Escape($script:Disk2))"
@@ -89,7 +89,7 @@ Describe 'Step 18: what the review of 21 December 2026 found' {
     It 'S-ACROSS-27: a move that fails once the VM is off its node still names the old disk files it kept' {
         $global:HVAcross.FailsAfter = 'APP-VM-01 did not start on AZN-01'
         $run = Invoke-AcrossRun -Answers 'y', 'y', 'y', 'y', 'y', ''
-        (Get-AcrossRow $run '18.4').Result | Should -BeExactly 'FAIL'
+        (Get-AcrossRow $run '16.4').Result | Should -BeExactly 'FAIL'
         (Get-AcrossVm 'APP-VM-01').computer | Should -BeExactly 'AZN-01'
         @(@(Get-HVAcrossRecord)[0].kept) | Should -Be @($script:Disk1)
         Get-AcrossText | Should -Match "its old disk files stay on AZL-N1: $([regex]::Escape($script:Disk1))"

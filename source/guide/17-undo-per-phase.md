@@ -165,5 +165,5 @@ They change nothing on a server. If a WARN said that a transfer test file could 
 
 Delete them by hand when you do not need them. Delete `HyperV-Node.delegation-record.json` only after the undo of step 2 is done, and `HyperV-Node.moves.json` only after the undo of step 5 is done.
 
-- Next to the script: `HyperV-Node.answers.json`, `HyperV-Node.port-names.json`, `HyperV-Node.phases.json`, `HyperV-Node.delegation-record.json`, `HyperV-Node.delegation-commands.txt`, `HyperV-Node.delegation-commands.txt.old`, `HyperV-Node.moves.json`, `HyperV-Node.moves.json.bak`, `HyperV-Node.moves.<computer>.json`, `HyperV-Node.scan.json`, `HyperV-Node.vms.csv`, `HyperV-Node.report.html` and the logs `HyperV-Node_<time>.log`.
+- Next to the script: `HyperV-Node.answers.json`, `HyperV-Node.port-names.json`, `HyperV-Node.phases.json`, `HyperV-Node.helpers.json`, `HyperV-Node.delegation-record.json`, `HyperV-Node.delegation-commands.txt`, `HyperV-Node.delegation-commands.txt.old`, `HyperV-Node.moves.json`, `HyperV-Node.moves.json.bak`, `HyperV-Node.moves.<computer>.json`, `HyperV-Node.scan.json`, `HyperV-Node.vms.csv`, `HyperV-Node.report.html` and the logs `HyperV-Node_<time>.log`.
 - The folders `V:\Hyper-V` and `V:\ISO` on the data volume, when you do not need them.

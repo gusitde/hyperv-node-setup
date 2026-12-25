@@ -89,7 +89,7 @@ function Get-MoveCards {
     param($Vm)
     $cards = @()
     foreach ($nic in @(Get-VMNetworkAdapter -VM $Vm -ErrorAction Stop)) {
-        $card = @{ Name = "$($nic.Name)"; Switch = "$($nic.SwitchName)"; Mac = (ConvertTo-MoveMac "$($nic.MacAddress)")
+        $card = @{ Id = "$($nic.Id)"; Name = "$($nic.Name)"; Switch = "$($nic.SwitchName)"; Mac = (ConvertTo-MoveMac "$($nic.MacAddress)")
             DynamicMac = [bool]$nic.DynamicMacAddressEnabled; Ips = @($nic.IPAddresses | Where-Object { $_ } | ForEach-Object { "$_" })
             Vlan = (Get-MoveCardVlan -Nic $nic); Profile = ''; ProfileWhy = '' }
         try { $card.Profile = Get-MoveCardProfile -Nic $nic } catch { $card.ProfileWhy = Get-MoveErrorLine $_ }
@@ -111,19 +111,40 @@ function Get-MoveDiskParents {
     return $parents
 }
 
-# Every disk file of a VM with the chain of its parents: @( @{ Path; Parents } ). A pass-through disk
-# has no file and is not listed (the row counts it). $Fqdn is the computer of the VM ('' = this
-# server). An error goes to the caller.
-function Get-MoveDiskFiles {
-    param($Vm, [string]$Fqdn)
+# The disk files of these drives, each with the chain of its parents: @{ Path; Parents }. A
+# pass-through disk has no file and is not listed (the row of the VM counts it). An error goes to the caller.
+function Get-MoveDriveFiles {
+    param([object[]]$Drives, [string]$Fqdn)
     $remote = @{}
     if ($Fqdn) { $remote['ComputerName'] = $Fqdn }
-    $out = @()
-    foreach ($drive in @(Get-VMHardDiskDrive -VM $Vm -ErrorAction Stop)) {
-        if ($null -ne $drive.DiskNumber -or -not "$($drive.Path)") { continue }
-        $out += @{ Path = "$($drive.Path)"; Parents = @(Get-MoveDiskParents -Remote $remote -Path "$($drive.Path)") }
+    foreach ($drive in @($Drives | Where-Object { $_ -and $null -eq $_.DiskNumber -and "$($_.Path)" })) {
+        @{ Path = "$($drive.Path)"; Parents = @(Get-MoveDiskParents -Remote $remote -Path "$($drive.Path)") }
     }
-    return $out
+}
+
+# Every disk file of a VM with the chain of its parents: @( @{ Path; Parents } ). $Fqdn is the computer
+# of the VM ('' = this server). An error goes to the caller.
+function Get-MoveDiskFiles {
+    param($Vm, [string]$Fqdn)
+    return @(Get-MoveDriveFiles -Drives @(Get-VMHardDiskDrive -VM $Vm -ErrorAction Stop) -Fqdn $Fqdn)
+}
+
+# Every disk file that a VM uses: its disks, and those that only one of its checkpoints holds (a disk that
+# was taken off the VM after it). By this it is judged whether a file is an old one that nobody uses:
+# a checkpoint whose disk is gone cannot be gone back to. An error goes to the caller, with the name of the
+# VM: one disk that cannot be read is found by it, and does not look like a computer that does not answer.
+function Get-MoveUsedFiles {
+    param($Vm, [string]$Fqdn)
+    try {
+        $out = @(Get-MoveDiskFiles -Vm $Vm -Fqdn $Fqdn)
+        foreach ($shot in @(Get-VMSnapshot -VM $Vm -ErrorAction Stop | Where-Object { $_ })) {
+            $known = @($out | ForEach-Object { "$($_.Path)"; @($_.Parents) })
+            $drives = @(Get-VMHardDiskDrive -VMSnapshot $shot -ErrorAction Stop | Where-Object { $known -notcontains "$($_.Path)" })
+            $out += @(Get-MoveDriveFiles -Drives $drives -Fqdn $Fqdn)
+        }
+        return $out
+    }
+    catch { throw "the disks of $($Vm.Name): $(Get-MoveErrorLine $_)" }
 }
 
 # Adds to a row of the VM list what a move needs beyond the report: path (the VM's folder), cards,

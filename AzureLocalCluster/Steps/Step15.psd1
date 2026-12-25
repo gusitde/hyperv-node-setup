@@ -12,9 +12,10 @@
         'in the directory, lets Azure validate the plan, and only then lets Azure form the cluster.'
     )
     Back = @(
-        'Before task 15.4: remove what was made, each object is listed. After it: remove the cluster in',
-        'Azure, switch the server off at its iDRAC, install it again (step 14: it leaves a server that',
-        'still answers as it is), and choose this step again.'
+        'Before task 15.4: remove what was made, each object is listed. After a deployment that stopped:',
+        'remove the cluster in Azure, switch the server off at its iDRAC, install it again (step 14: it',
+        'leaves a server that still answers as it is), and choose this step again. A cluster that was',
+        'formed is not taken back: step 14 installs none of its nodes again.'
     )
     Tasks = @(
         @{
@@ -123,9 +124,9 @@
                 'this is the new cluster.'
             )
             Risk = @(
-                'the data drives of the server are taken into the pool. To start over, the cluster is removed in',
-                'Azure, the server is switched off at its iDRAC and installed again (step 14), and this step is',
-                'chosen again.'
+                'the data drives of the server are taken into the pool. To start over after a deployment that',
+                'stopped, the cluster is removed in Azure, the server is switched off at its iDRAC and installed',
+                'again (step 14), and this step is chosen again. A formed cluster is not taken back.'
             )
             Command = 'the settings that Azure validated are sent again, in deploy mode'
             Shows = @()
@@ -136,13 +137,16 @@
         },
         @{
             Id = '15.5'; Name = 'Verify'
-            Marks = @()
+            Marks = @(
+                'WRITES ONE FILE'
+            )
             What = @(
                 'reads what the formed cluster shows, in seven lines. In Azure: the deployment says',
                 'Succeeded, the cluster is connected, its place for VMs and its bridge to Azure are there. On',
                 'the server: every node is up, the pool and every volume are healthy. With two servers an',
                 'eighth line reads the witness. A line that cannot be read says so, and is never taken for a',
-                'good one.'
+                'good one. When Azure says that the cluster is formed, the parameters file gets a note of it:',
+                'from then on steps 13 and 14 refuse the servers of this cluster.'
             )
             Why = @(
                 'a deployment that says Succeeded is proven by what the cluster and Azure show.'

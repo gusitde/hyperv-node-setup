@@ -50,10 +50,14 @@ Describe 'Check the rights: the rows' {
     It 'S-RIGHTS-01: with everything there and proved, every row is a PASS and the exit code is 0' {
         $global:HVRights.Tools = $true
         $global:HVRights.Access = @(New-AccessRow -Sid 'S-1-5-32-544')
-        $global:HVRights.Proof = @{ at = '2026-12-09 10:55'; by = 'CORP\hvadmin' }
+        $global:HVRights.Proof = @{ at = '2026-12-09 10:55'; by = 'CORP\hvadmin'; cluster = 'AZL-OLD' }
         Invoke-CheckRights -Cfg (Get-Cfg) | Should -Be 0
         (Get-HVLineMatch '^OK Every row was tested and is a PASS: 12 of 12\.$').Count | Should -Be 1
         (Get-HVLineMatch '^(FAIL|WARN) ').Count | Should -Be 0
+        $global:HVRights.Proof.cluster = 'AZL-NEXT'
+        $row = Get-Row @(Get-RightsRows -Cfg (Get-Cfg)) 'Path'
+        $row.Result | Should -Be 'NOT KNOWN'
+        $row.Found | Should -Match 'with the cluster AZL-NEXT, not with AZL-OLD$'
     }
     It 'S-RIGHTS-02: on day 0 the cluster commands and the proof of the path are not there: NOT KNOWN, never PASS, exit code 1' {
         $rows = @(Get-RightsRows -Cfg (Get-Cfg))
@@ -228,7 +232,7 @@ Describe 'Check the rights: the helper R of the first page' {
     It 'an answer that is neither a number of the list nor a letter is asked again, and the letters are named' {
         Set-HVAnswers @('q', 'R')
         (Read-FirstPageChoice -Cfg (New-HVCfg)).Action | Should -Be 'rights'
-        (Get-HVLineMatch '^WARN Choose 1 to 18, or R, D, T, P, F, S, L, U, I or X\.$').Count | Should -Be 1
+        (Get-HVLineMatch '^WARN Choose 1 to 18, or R, D, T, P, F, S, L, U, I, C or X\.$').Count | Should -Be 1
     }
     It 'a list without a letter is as it was: only its numbers are taken' {
         Set-HVAnswers @('R', '2')

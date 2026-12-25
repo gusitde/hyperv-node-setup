@@ -51,6 +51,7 @@ function Invoke-RaidMenu {
         if ($record.Error) { Write-Line 'WARN' "$($record.Error). No RAID drive is made until it can be read." }
         Show-RaidState -State $state -LeftOut $record.LeftOut
         $pick = Read-Choice -Question 'What would you like to do with the RAID drives?' -Options $script:RaidMenu
+        if ($pick -in 0, 1, 2) { Set-HelperIdle $false }
         if ($pick -eq 0) { $code = [int]@(Invoke-RaidDelete -Cfg $Cfg -Session $Session -State $state)[-1] }
         elseif ($pick -eq 1) { $code = [int]@(Invoke-RaidMake -Cfg $Cfg -Session $Session -State $state)[-1] }
         elseif ($pick -eq 2) { $code = [int]@(Invoke-RaidOnline -Cfg $Cfg -State $state)[-1] }
