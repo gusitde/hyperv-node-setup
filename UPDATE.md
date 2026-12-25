@@ -204,8 +204,10 @@ cluster (Azure Local 22H2 or later) and on this server. The wizard runs on this 
 - **While one window copies, choose step 5 and step 16 in no other one**, also not in another sign-in, and do nothing of
   what another window says about that VM. It cannot see that the copy still runs: it calls the move broken off, and names
   commands that would end it. The hours of copying are lost then.
-- **Restart a VM that has updates waiting, before its move.** A VM gets ten minutes to shut down. One that installs updates
-  while it shuts down needs longer: its move ends with nothing moved, and the VM goes off later by itself.
+- **Restart a VM that has updates waiting, before its move.** One that installs them while it shuts down is off for that much
+  longer. In step 16 a VM gets an hour to shut down, and six hours in a run with one yes. In step 5 it gets ten minutes (the
+  setting `GuestStopMinutes`). When it needs longer, its move ends with nothing moved, and it goes off later by itself: look
+  at it then, and start it.
 - **Do not click into the window of the wizard while it copies.** A click marks text there, and Windows holds the
   program until the mark is gone: the copy stands still and the VM stays off. When the title of the window begins with
   "Select", press Esc.
@@ -218,14 +220,21 @@ old cluster and the new one itself, shows every VM with its size, and moves the 
 2. Choose the cluster that the VMs leave, then the one that takes them, there a node and a volume. Up to here nothing is
    changed. The page `HyperV-Node.cluster-move.html` says for each VM whether it can move, and what is held against it.
 3. **Mark one small VM of 1 GB or more, and answer each question.** Look at it yourself on the new cluster: does it run, has
-   it its address, does its program answer?
+   it its address, does its program answer? Do the same with one VM of every VLAN that your VMs are in: a VLAN that the
+   switch ports of the new server do not carry shows only there.
 4. Choose 16 again and mark the others. **Now one typed yes can stand for all of them.** Before it a table says from about
    when each VM is off, and for how long: mark only as many as may be off in that time. With yes no further question comes:
    each VM is checked, shut down, copied, compared, registered with a cluster role and started again when it ran.
 5. Such a run stops at the first VM that fails, or that comes back without its network or its cluster role. The VMs after
-   it stay where they are. A VM whose own check finds something is left where it is, and the next one follows. Never
-   covered by that yes: old disk files (they all stay on the old cluster), a VM that was off (it stays off), a VM that
-   could only be turned off, and a domain controller. Those move in a run of their own, with every question.
+   it stay where they are. A VM whose own check finds something, or that is not as the list showed it any more, is left where
+   it is, and the next one follows. **To end the run after the VM that is moving, press S in the window.** Never close the
+   window for that: the VM that is being copied then stays off.
+6. Never covered by that yes: old disk files (they all stay on the old cluster), a VM that was off (it stays off, unless an
+   earlier run of this step took it down), a VM that could only be turned off, and a domain controller. The wizard knows a
+   domain controller only by its name in the directory: look at the list yourself. Those VMs move in a run of their own, with
+   every question.
+7. In the morning read the table at the end of the window. Each VM has its line. "Its network is not proven" means that the VM
+   answered no ping and took no connection from this server before its move, so the wizard could not compare: look at it.
 
 **The order, when the whole work is done with the wizard**
 

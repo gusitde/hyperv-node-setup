@@ -1,30 +1,11 @@
-# Step 16 of chapter 2, one typed yes for all marked VMs (S-ONEYES-1 to -5; Across/OneYes.ps1), and the step on a server that is no Hyper-V host
-# (S-ACROSS-142, S-ACROSS-143). The stand-ins: Helpers/Extra.Across.ps1 and Extra.AcrossCut.ps1. Fictional names only. ASCII only.
+# Step 16 of chapter 2, one typed yes for all marked VMs (S-ONEYES-1 to -7; Across/OneYes.ps1), and the step on a server that is no Hyper-V host
+# (S-ACROSS-142, -143). The stand-ins: Helpers/Extra.Across.ps1, Extra.AcrossCut.ps1 and Extra.AcrossYes.ps1. Fictional names only. ASCII only.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
     foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
     $script:Ask = 'Move these 3 VM\(s\) to AZN-01 of AZL-NEW one after the other, with no further question\?'
-    # Three VMs are marked: 01 runs, 02 is off, 03 runs. Without -First this step has moved a VM on the same way before.
-    function script:Reset-YesWorld {
-        param([switch]$First)
-        Reset-HV; Install-HVMocks; Set-HVAcross; Install-HVAcrossMocks
-        Mock Get-MoveDiskFiles { @(@($global:HVAcross.Rows | Where-Object { "$($_.id)" -eq "$($Vm.VMId)" })[0].files) }
-        $third = New-HVAcrossRow -Name 'APP-VM-03' -Id '33333333-3333-4333-8333-333333333333' -On 'AZL-N2' -UsedGB 40
-        $global:HVAcross.Rows = @($global:HVAcross.Rows) + @($third)
-        $global:HVAcross.Roles['AZL-OLD'][$third.id] = 'APP-VM-03'
-        $global:HVAcross.Mark = @('APP-VM-01', 'APP-VM-02', 'APP-VM-03')
-        $global:HVPrompts.Clear()
-        if ($First) { return }
-        Save-HVAcrossMoves -Moves @([ordered]@{ id = [guid]::NewGuid().ToString(); name = 'SRV-OLD'; fromCluster = 'AZL-OLD'; fromNode = 'AZL-N1'
-                fromFolder = 'x'; toCluster = 'AZL-NEW'; toNode = 'AZN-01'; toFolder = 'y'; startedAt = '2026-12-20T10:00:00Z'
-                endedAt = '2026-12-20T11:00:00Z'; result = 'moved by copy'; state = 'Running'; role = ''; seconds = 630; bytes = [int64]30GB
-                copySeconds = 600; disks = @(); kept = @(); group = $null })
-    }
-    # Where each VM is now, and its state, in one line; and the lines of the end table.
-    function script:Get-YesPlaces { return (@($global:HVAcross.Rows | ForEach-Object { "$($_.name) $($_.computer) $($_.state)" }) -join ', ') }
-    function script:Get-YesDeletes { return @(@($global:HVAcross.Calls) -like 'delete *').Count }
 }
 AfterAll {
     Remove-Variable -Name 'HVAcross' -Scope Global -ErrorAction SilentlyContinue
@@ -37,14 +18,14 @@ Describe 'Step 16: one yes for all marked VMs' {
     # ran run again, the one that was off stays off, each has a cluster role in AZL-NEW, and no old disk file is deleted; So that nobody has to
     # sit at the window for days; As measured by the questions, the places, the roles, the deletes and the exit code.
     It 'S-ONEYES-1: one typed yes moves all marked VMs, with no question between them, and deletes and starts nothing that was not asked' {
-        Reset-YesWorld
+        Reset-HVYesWorld
         $run = Invoke-HVAcrossRun -Answers 'y', 'yes'
         $text = Get-HVAcrossText
         @($global:HVPrompts).Count | Should -Be 2 -Because ($global:HVPrompts -join ' / ')
         Get-HVAcrossAsked | Should -Match $script:Ask
-        Get-YesPlaces | Should -Be 'APP-VM-01 AZN-01 Running, APP-VM-02 AZN-01 Off, APP-VM-03 AZN-01 Running' -Because $text
+        Get-HVYesPlaces | Should -Be 'APP-VM-01 AZN-01 Running, APP-VM-02 AZN-01 Off, APP-VM-03 AZN-01 Running' -Because $text
         @($global:HVAcross.Roles['AZL-NEW'].Values | Sort-Object) | Should -Be @('APP-VM-01', 'APP-VM-02', 'APP-VM-03')
-        Get-YesDeletes | Should -Be 0
+        Get-HVYesDeletes | Should -Be 0
         $run.Exit | Should -Be 0 -Because $text
         $rows = @(($global:HVConsole -join "`n") -split "`r?`n" | Where-Object { $_ -match '^\s*APP-VM-0\d\s.*\d{4}-\d\d-\d\d \d\d:\d\d' })
         $rows.Count | Should -Be 3
@@ -57,12 +38,12 @@ Describe 'Step 16: one yes for all marked VMs' {
     # where they are with the reason, nothing is changed for them, and the VM after them moves; So that the one yes covers nothing that cannot be
     # taken back; As measured by the places, the reasons and the calls.
     It 'S-ONEYES-2: a VM that could only be turned off, and a domain controller, are left out with the reason, and the next one moves' {
-        Reset-YesWorld
+        Reset-HVYesWorld
         $global:HVAcross.Controllers = @('app-vm-02.corp.example')
         Mock Test-MoveCopyHard { "$($Plan.Vm.Name)" -eq 'APP-VM-01' }
         $run = Invoke-HVAcrossRun -Answers 'y', 'yes'
         $text = Get-HVAcrossText
-        Get-YesPlaces | Should -Be 'APP-VM-01 AZL-N1 Running, APP-VM-02 AZL-N2 Off, APP-VM-03 AZN-01 Running' -Because $text
+        Get-HVYesPlaces | Should -Be 'APP-VM-01 AZL-N1 Running, APP-VM-02 AZL-N2 Off, APP-VM-03 AZN-01 Running' -Because $text
         $text | Should -Match 'APP-VM-01 \(now on AZL-N1\): not moved: its check found what stops the move .*it could only be turned off'
         $text | Should -Match 'APP-VM-02 \(now on AZL-N2\): not moved: its check found what stops the move .*names it a domain controller: the one yes'
         @(@($global:HVAcross.Calls) -match 'APP-VM-0[12]').Count | Should -Be 0 -Because (@($global:HVAcross.Calls) -join ' | ')
@@ -74,22 +55,22 @@ Describe 'Step 16: one yes for all marked VMs' {
     # further VM is started; When instead the first VM comes back without its network; Then no further VM is started either; So that one cause does
     # not take down every VM of the list while nobody is there; As measured by the places, the roles, the lines and the exit codes.
     It 'S-ONEYES-3: the run stops at the first VM that fails or comes back without its network, and puts a role back by itself' {
-        Reset-YesWorld
+        Reset-HVYesWorld
         $global:HVAcross.CopyFails = 'the network path was lost'
         $run = Invoke-HVAcrossRun -Answers 'y', 'yes'
         $text = Get-HVAcrossText
-        Get-YesPlaces | Should -Be 'APP-VM-01 AZL-N1 Running, APP-VM-02 AZL-N2 Off, APP-VM-03 AZL-N2 Running' -Because $text
+        Get-HVYesPlaces | Should -Be 'APP-VM-01 AZL-N1 Running, APP-VM-02 AZL-N2 Off, APP-VM-03 AZL-N2 Running' -Because $text
         @($global:HVAcross.Roles['AZL-OLD'].Values | Sort-Object) | Should -Be @('APP-VM-01', 'APP-VM-03')
         foreach ($name in 'APP-VM-02', 'APP-VM-03') { $text | Should -Match "$name \(now on AZL-N2\): not started: a VM before it in this run failed" }
         @($global:HVPrompts).Count | Should -Be 2 -Because ($global:HVPrompts -join ' / ')
         $run.Exit | Should -Be 3
-        Reset-YesWorld
+        Reset-HVYesWorld
         Mock Wait-ForValue { @(& $Read) }
         @($global:HVAcross.Rows)[0].cards[0].Ips = @('10.10.50.21')
         $global:HVAcross.NewIps = @('169.254.7.9')
         $run = Invoke-HVAcrossRun -Answers 'y', 'yes'
         $text = Get-HVAcrossText
-        Get-YesPlaces | Should -Be 'APP-VM-01 AZN-01 Running, APP-VM-02 AZL-N2 Off, APP-VM-03 AZL-N2 Running' -Because $text
+        Get-HVYesPlaces | Should -Be 'APP-VM-01 AZN-01 Running, APP-VM-02 AZL-N2 Off, APP-VM-03 AZL-N2 Running' -Because $text
         foreach ($name in 'APP-VM-02', 'APP-VM-03') {
             $text | Should -Match "$name \(now on AZL-N2\): not started: APP-VM-01 before it came back without its network" -Because $text
         }
@@ -100,24 +81,55 @@ Describe 'Step 16: one yes for all marked VMs' {
     # and Given an earlier move, When Enter is the answer, or the word is not the whole yes; Then the questions come as before; So that the first VM
     # always moves with a person at the window, and nobody gives the one yes by a slip; As measured by the questions and the places.
     It 'S-ONEYES-4: it is offered only after a first move on the same way, and only the whole word gives it' {
-        Reset-YesWorld -First
+        Reset-HVYesWorld -First
         $null = Invoke-HVAcrossRun -Answers 'y'
         $text = Get-HVAcrossText
-        $text | Should -Match 'One yes for all marked VMs is offered once this step has moved a VM of 1 GB or more from AZL-OLD to AZL-NEW\.'
+        $text | Should -Match 'One yes for all marked VMs is offered once this step has moved a VM of 1 GB or more from AZL-OLD to AZL-NEW, and that VM'
         Get-HVAcrossAsked | Should -Not -Match $script:Ask
         Get-HVAcrossAsked | Should -Match 'Shut running VMs down for their move\?'
         foreach ($word in '', 'y') {
-            Reset-YesWorld
+            Reset-HVYesWorld
             $null = Invoke-HVAcrossRun -Answers 'y', $word, 'n'
             Get-HVAcrossAsked | Should -Match "$($script:Ask).*Shut running VMs down for their move\?"
-            Get-YesPlaces | Should -Be 'APP-VM-01 AZL-N1 Running, APP-VM-02 AZL-N2 Off, APP-VM-03 AZL-N2 Running' -Because "the answer was '$word'"
+            Get-HVYesPlaces | Should -Be 'APP-VM-01 AZL-N1 Running, APP-VM-02 AZL-N2 Off, APP-VM-03 AZL-N2 Running' -Because "the answer was '$word'"
         }
+    }
+
+    # Given a run that one yes covers; When a VM that was off in the list runs by the time that its turn comes, and when a planned VM of an earlier try
+    # is left for another one; Then both stay where they are, with the reason, and no question comes for them; and Given the domain controllers could
+    # not be read; Then the one yes is not offered at all; So that the yes counts for what the person saw, and no question waits in the middle of the
+    # night; As measured by the places, the reasons and the questions.
+    It 'S-ONEYES-7: a VM that is another one than in the list is left out, no question waits, and unknown domain controllers end the offer' {
+        Reset-HVYesWorld
+        # the list keeps the row that it read; the world has a changed copy of it from the first copy on
+        Mock Set-AcrossRunStop {
+            $new = @($global:HVAcross.Rows)[1].PSObject.Copy()
+            $new.state = 'Running'; $new.running = $true
+            $global:HVAcross.Rows = @(@($global:HVAcross.Rows)[0], $new, @($global:HVAcross.Rows)[2])
+        }
+        Mock Find-AcrossVm {
+            $where = @{ Here = $false; Nodes = @(@($global:HVAcross.Rows | Where-Object { "$($_.id)" -eq "$Id" })[0].computer); Unread = @(); Unasked = @()
+                Planned = @(); Held = @() }
+            if ("$Id" -like '3333*' -and $where.Nodes[0] -ne 'AZN-01') { $where.Planned = @('AZN-01') }
+            $where
+        }
+        $null = Invoke-HVAcrossRun -Answers 'y', 'yes'
+        $text = Get-HVAcrossText
+        Get-HVYesPlaces | Should -Be 'APP-VM-01 AZN-01 Running, APP-VM-02 AZL-N2 Running, APP-VM-03 AZL-N2 Running' -Because $text
+        $text | Should -Match 'it was Off in the list that the one yes was given for, and is Running now: somebody works with it'
+        $text | Should -Match 'a planned VM of its id is left on AZN-01 from an earlier try, and its end is asked for: move it in a run of its own'
+        @($global:HVPrompts).Count | Should -Be 2 -Because ($global:HVPrompts -join ' / ')
+        Reset-HVYesWorld
+        $global:HVAcross.Controllers = @()
+        $null = Invoke-HVAcrossRun -Answers 'y', 'n'
+        Get-HVAcrossAsked | Should -Not -Match $script:Ask
+        Get-HVAcrossText | Should -Match 'One yes for all marked VMs is not offered in this run: the domain controllers of the domain could not be read'
     }
 
     # Given Azure Local's cloud layer runs on AZL-OLD; When the one yes is asked; Then the risk of a VM that was made in Azure stands under it in
     # Microsoft's words, once, and no VM is asked for that again; So that the yes is given with that risk in view; As measured by the questions.
     It 'S-ONEYES-5: the risk of a VM that was made in Azure stands under the one question' {
-        Reset-YesWorld
+        Reset-HVYesWorld
         $global:HVAcross.Cloud = 'yes'
         $run = Invoke-HVAcrossRun -Answers 'y', 'yes'
         $asked = Get-HVAcrossAsked
@@ -126,10 +138,25 @@ Describe 'Step 16: one yes for all marked VMs' {
         $asked | Should -Not -Match 'was NOT made in Azure: move it\?'
         $run.Exit | Should -Be 0
     }
+
+    # Given a run that one yes covers, and one with every question; When a VM is copied; Then the first tells the move that nobody is there: a VM may take
+    # six hours to shut down, and one that ran is ordered to start for three days, once a minute; and in the second it has an hour, and a person takes
+    # over after some minutes; So that a VM is not left off for a night because of its updates or because the network was gone for a moment; As
+    # measured by the settings of the move.
+    It 'S-ONEYES-6: a run without a person gives a VM hours to shut down, and tries for days to start one that ran' {
+        foreach ($case in @{ Answers = @('y', 'yes'); Want = '4320 360' }, @{ Answers = @('y', '', 'y', 'y', 'y'); Want = '0 60' }) {
+            Reset-HVYesWorld
+            $global:HVYesTries = ''
+            Mock Invoke-MoveCopySteps { $global:HVYesTries = "$([int]$Cfg.StartTries) $([int]$Cfg.StopMinutes)"; throw 'the network path was lost' }
+            $null = Invoke-HVAcrossRun -Answers $case.Answers
+            $global:HVYesTries | Should -Be $case.Want -Because (Get-HVAcrossText)
+        }
+        Remove-Variable -Name 'HVYesTries' -Scope Global -ErrorAction SilentlyContinue
+    }
 }
 
 Describe 'Step 16 on a server that is no Hyper-V host' {
-    BeforeEach { Reset-YesWorld }
+    BeforeEach { Reset-HVYesWorld }
 
     # Given a server without the commands of Hyper-V, and without its role; When step 16 is chosen first of all; Then task 16.1 installs what is
     # missing after a yes, and nothing that is there already; So that the step works alone, on any server; As measured by the features that are

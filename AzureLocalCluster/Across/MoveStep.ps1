@@ -69,7 +69,11 @@ function Confirm-AcrossRows {
         return @()
     }
     $Run.OneYes = Confirm-AcrossOneYes -Run $Run -Rows $Rows
-    if ($Run.OneYes) { return @($Rows) }
+    if ($Run.OneYes) {
+        $Run.Cfg.StartTries = $script:AcrossStartTries
+        $Run.Cfg.StopMinutes = $script:AcrossStopMinutes
+        return @($Rows)
+    }
     $shut = $true
     if (@($Rows | Where-Object { "$($_.state)" -eq 'Running' }).Count -gt 0) {
         $shut = [bool](Read-YesNo -Question 'Shut running VMs down for their move?' -Why $script:AcrossShutWords)
@@ -99,8 +103,9 @@ function Invoke-AcrossVm {
     $ctx = New-AcrossVmCtx -Run $Run -Row $Row
     $title = "Move $($ctx.Name) to $($Run.Scan.Node.Name) of $($Run.Scan.To.Name)"
     Write-Section "${Place}: $($ctx.Name)"
+    if ($Run.OneYes) { Write-Line 'INFO' 'Your one yes covers this run. To end it after this VM, press S in this window.' }
     $flow = Invoke-FlowSteps -Title $title -Steps @(Get-AcrossVmSteps -Ctx $ctx) -Ctx $ctx
-    Complete-AcrossVm -Run $Run -Ctx $ctx -Flow $flow
+    Complete-AcrossVmSurely -Run $Run -Ctx $ctx -Flow $flow
     Set-AcrossRunStop -Run $Run -Ctx $ctx
 }
 
@@ -122,7 +127,7 @@ function Write-AcrossEndTable {
 function Invoke-AcrossMoveStep {
     param($Ctx, $Step)
     $scan = $Ctx.Across
-    $run = @{ Scan = $scan; Cfg = (Get-AcrossSettings); Chosen = @{}; Results = @(); OneYes = $false; Stop = '' }
+    $run = @{ Scan = $scan; Cfg = (Get-AcrossSettings); Chosen = @{}; Results = @(); OneYes = $false; Switched = $false; Stop = '' }
     $Step.Data.Run = $run
     Write-MoveLists -Can $scan.List.Can -Cannot $scan.List.Cannot -Warn $scan.List.Warn
     $scan.Left = @(Read-AcrossLeft -Scan $scan)
@@ -132,7 +137,7 @@ function Invoke-AcrossMoveStep {
     if ([int]$pick.Code -ne 0) { return }
     Write-AcrossPace -Scan $scan -Rows @($pick.Rows) -Word 'are marked'
     $rows = @(Confirm-AcrossRows -Run $run -Rows @($pick.Rows))
-    if ($rows.Count -gt 0) { $run.Chosen = Select-AcrossSwitches -Scan $scan -Rows $rows }
+    if ($rows.Count -gt 0 -and -not $run.Switched) { $run.Chosen = Select-AcrossSwitches -Scan $scan -Rows $rows }
     for ($i = 0; $i -lt $rows.Count; $i++) { Invoke-AcrossVm -Run $run -Row $rows[$i] -Place "VM $($i + 1) OF $($rows.Count)" }
     Write-AcrossEndTable -Run $run
 }

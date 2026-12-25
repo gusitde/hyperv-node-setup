@@ -138,16 +138,15 @@ function Clear-MoveCopyPlanned {
 }
 
 # Starts the VM again where it was, when it ran before its copy, and returns what was put back ($Said) with it, as the end of an error
-# sentence. A VM that somebody has started there meanwhile runs already.
+# sentence. A VM that somebody has started there meanwhile runs already. A start that fails is ordered again (Start-MoveVMAgain).
 function Restore-MoveCopyVM {
-    param($Plan, $Stop, [string]$Said)
+    param($Plan, $Stop, [string]$Said, $Cfg)
     if (-not $Stop.Ran) { return "$Said." }
     $name = "$($Plan.Row.name)"
-    $now = ''
-    try { $now = "$((Get-MoveCopyVM -Plan $Plan -Side 'from').State)" } catch { $null = $_ }
-    if ($now -eq 'Running') { return "$Said, and $name runs where it was." }
-    try { Start-VM -VM $Stop.Vm -ErrorAction Stop; return "$Said, and $name was started again where it was." }
-    catch { return "$Said. $name could NOT be started again where it was ($(Get-MoveErrorLine $_)): start it there." }
+    $start = Start-MoveVMAgain -Cfg $Cfg -Name $name -Vm $Stop.Vm -Read { Get-MoveCopyVM -Plan $Plan -Side 'from' }
+    if ($start.Ran) { return "$Said, and $name runs where it was." }
+    if (-not $start.Why) { return "$Said, and $name was started again where it was." }
+    return "$Said. $name could NOT be started again where it was ($($start.Why)): start it there."
 }
 
 # After a move by copy that failed before the VM was imported at the destination: the planned VM
@@ -161,14 +160,14 @@ function Undo-MoveCopy {
     if ($Importing) { $there = Get-MoveCopyThereText -Plan $Plan }
     if ($there) {
         $off = "Nothing was taken off $(Get-MoveSideText -Plan $Plan -Side 'from')"
-        return "$(Restore-MoveCopyVM -Plan $Plan -Stop $Stop -Said $off) $there"
+        return "$(Restore-MoveCopyVM -Plan $Plan -Stop $Stop -Said $off -Cfg $Cfg) $there"
     }
     $planned = Clear-MoveCopyPlanned -Plan $Plan -Cfg $Cfg
     if ($planned) { $planned = " $planned" }
     $left = @(Remove-MoveCopies -List $List)
     $said = 'Nothing was moved: the copies were removed'
     if ($left.Count -gt 0) { $said = "Nothing was moved, but these copies could not be removed: $($left -join '; ')" }
-    return "$(Restore-MoveCopyVM -Plan $Plan -Stop $Stop -Said $said)$planned"
+    return "$(Restore-MoveCopyVM -Plan $Plan -Stop $Stop -Said $said -Cfg $Cfg)$planned"
 }
 
 # Before the shut-down of a move by copy: a planned VM of its id at the destination (a copy read there

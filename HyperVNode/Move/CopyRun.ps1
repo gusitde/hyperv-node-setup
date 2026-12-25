@@ -72,7 +72,9 @@ function Send-MoveCopyStop {
 # when the move task said so and got the typed word yes (Plan.Hard; $Run.Off then says 'turned off',
 # for the lines of a copy that is broken off). Returns @{ Vm; Ran; Beat }: the VM as it is now,
 # whether it ran, and the heartbeat it gave while it ran. Throws, with nothing moved, when it is in
-# another state or does not go off.
+# another state or does not go off. How long it may take: GuestStopMinutes, or StopMinutes of $Cfg when
+# the run says so (step 16): a server can install its updates for hours while it shuts down, and one that
+# is given up in the middle of that goes off later, when nobody looks.
 function Stop-MoveCopyVM {
     param($Plan, $Cfg, [hashtable]$Run = @{})
     $name = "$($Plan.Row.name)"
@@ -88,9 +90,11 @@ function Stop-MoveCopyVM {
     if (-not $soft) { $Run.Off = 'turned off' }
     $said = Send-MoveCopyStop -Vm $vm -Name $name -Soft $soft
     if ($said -and "$((Get-MoveCopyVM -Plan $Plan -Side 'from').State)" -eq 'Running') { throw "$name could not be shut down.$said Nothing was moved." }
-    if (-not (Wait-MoveCopyState -Plan $Plan -Side 'from' -State 'Off' -Cfg $Cfg)) {
+    $minutes = [int]$Cfg.StopMinutes
+    if ($minutes -le 0) { $minutes = [int]$Cfg.GuestStopMinutes }
+    if (-not (Wait-MoveCopyState -Plan $Plan -Side 'from' -State 'Off' -Cfg @{ GuestStopMinutes = $minutes; PollSeconds = [int]$Cfg.PollSeconds })) {
         $now = "$((Get-MoveCopyVM -Plan $Plan -Side 'from').State)"
-        throw ("$name is not off after $($Cfg.GuestStopMinutes) minutes (it is $now).$said Nothing was moved. It may still go off by itself: " +
+        throw ("$name is not off after $minutes minutes (it is $now).$said Nothing was moved. It may still go off by itself: " +
             'look at it, and start it again or choose the move again.')
     }
     return @{ Vm = (Get-MoveCopyVM -Plan $Plan -Side 'from'); Ran = $true; Beat = $beat }
@@ -135,7 +139,8 @@ function Import-MoveCopy {
 function Start-MoveCopyVM {
     param($Plan, $Cfg, [string]$Beat)
     $name = "$($Plan.Row.name)"
-    Start-VM -VM (Get-MoveCopyVM -Plan $Plan -Side 'to') -ErrorAction Stop
+    $start = Start-MoveVMAgain -Cfg $Cfg -Name $name -Read { Get-MoveCopyVM -Plan $Plan -Side 'to' }
+    if ($start.Why) { throw $start.Why }
     if ($Beat -notlike 'Ok*') { Write-Line 'INFO' "$name is started (it gave no heartbeat before the move, so none is waited for)."; return }
     Write-Line 'INFO' "$name is started: waiting for it to answer (heartbeat) ..."
     $wait = @{ Read = { "$((Get-MoveCopyVM -Plan $Plan -Side 'to').Heartbeat)" }; Done = { param($h) "$($h[0])" -like 'Ok*' }

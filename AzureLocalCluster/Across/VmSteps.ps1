@@ -18,9 +18,10 @@
 #   OldDark, OldAt                               what the question of task V.7 named as not known about these files; the old cluster, once the
 #                                                server that they were on is not known as a node of it any more (Get-AcrossOldDoubt), else ''
 #   Shut                                         the run's answer to the shut-down of running VMs (Confirm-AcrossRows)
-#   OneYes                                       one typed yes covers the whole run (Across/OneYes.ps1)
+#   OneYes, Listed                               one typed yes covers the whole run (Across/OneYes.ps1); the state that the VM had in its list
 #   IpsBefore, Answer, NetLost                   its addresses before the move, the one that answered a ping then, and
 #                                                what task V.5 found wrong with its network, or '' (Across/VmNet.ps1)
+#   Door, Unproven                               where it took a connection before the move when it answered no ping ('ip:port'); neither was there
 #   Cut, RoleLost                                what an earlier run of this step that was cut off left (Across/Carry.ps1)
 
 # The context of one VM.
@@ -32,8 +33,9 @@ function New-AcrossVmCtx {
         RoleRemoved = $false; RoleGone = $false; Started = $false; Seconds = 0
         StateBefore = "$($Row.state)"; Name = "$($Row.name)"; Id = "$($Row.id)"; Moved = $false; CareOn = $false; Where = $null
         BeatBefore = ''; FromFolder = ''; Verified = $false; KeptLeft = $null; Folders = @(); Shut = ($Run.Shut -ne $false); NotSet = @()
-        IpsBefore = @(); Answer = ''; NetLost = ''; Cut = $null; RoleLost = $false; Runs = $false; PlannedHere = $false; OldDark = @()
-        OldAt = ''; OneYes = [bool]$Run.OneYes }
+        IpsBefore = @(); Answer = ''; Door = ''; Unproven = $false; NetLost = ''; Cut = $null; RoleLost = $false; Runs = $false
+        PlannedHere = $false; OldDark = @()
+        OldAt = ''; OneYes = [bool]$Run.OneYes; Listed = "$($Row.state)" }
 }
 
 # Why a task after V.1 is left out, or '': task V.1 did not read the VM, or it found what stops the move.

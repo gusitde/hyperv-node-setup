@@ -67,6 +67,7 @@
         'Move/RecordUse.ps1',
         'Move/Remote.ps1',
         'Move/Run.ps1',
+        'Move/StartAgain.ps1',
         'Move/Targets.ps1',
         'Network/HostNetwork.ps1',
         'Network/PortInfo.ps1',

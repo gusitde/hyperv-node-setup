@@ -22,7 +22,7 @@ function Get-AcrossStartLeftOut {
     $left = Get-AcrossAfterLeftOut -Ctx $Ctx
     if ($left) { return $left }
     if ("$($Ctx.StateBefore)" -eq 'Running') { return "$($Ctx.Name) ran when task V.1 read it: task V.3 started it again" }
-    if ($Ctx.OneYes) { return 'the one yes for this run starts no VM that was off: it stays off' }
+    if ($Ctx.OneYes -and -not (Get-AcrossOffSince -Ctx $Ctx)) { return 'the one yes for this run starts no VM that was off: it stays off' }
     return ''
 }
 

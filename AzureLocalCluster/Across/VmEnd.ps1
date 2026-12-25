@@ -94,7 +94,8 @@ function Close-AcrossMoved {
     if ($Ctx.StateBefore -eq 'Running') { $text = "moved by copy (it was away for $(Format-StepTime -Seconds $Ctx.Seconds))" }
     $kind = 'moved'
     if (-not $Ctx.CareOn) { $text += "; it is WITHOUT the care of $($Ctx.Scan.To.Name)"; $kind = 'left' }
-    if ("$($Ctx.NetLost)") { $text += Get-AcrossNetEnd -Ctx $Ctx; $kind = 'left' }
+    $text += Get-AcrossNetEnd -Ctx $Ctx
+    if ("$($Ctx.NetLost)") { $kind = 'left' }
     $off = Get-AcrossOffEnd -Ctx $Ctx
     if ($off) { $text += $off; $kind = 'left' }
     $text += Get-AcrossNotSetEnd -Ctx $Ctx
