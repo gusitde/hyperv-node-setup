@@ -125,7 +125,7 @@ function Invoke-AcrossMoveStep {
     $scan = $Ctx.Across
     $run = @{ Scan = $scan; Cfg = (Get-AcrossSettings); Chosen = @{}; Results = @(); OneYes = $false; Switched = $false; Stop = '' }
     $Step.Data.Run = $run
-    $run.Cfg.Places = @(Get-AcrossPlaces -Scan $scan)
+    $run.Cfg.Places = @(Get-AcrossSearchPlaces -Scan $scan)
     Write-MoveLists -Can $scan.List.Can -Cannot $scan.List.Cannot -Warn $scan.List.Warn
     $scan.Left = @(Read-AcrossLeft -Scan $scan)
     Write-AcrossLeft -Scan $scan

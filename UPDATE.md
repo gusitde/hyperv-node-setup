@@ -46,7 +46,7 @@ lose what the wizard saved.
    ```
 
    ```
-   9EC52202CF959E562D1A039923BD90997B23A306415E86A24D1E60E5D855449B
+   2C632D4081C9AB1EA30AB486EF40EAF4B52628E36679444A078E7D100406E317
    ```
 
 3. **Unblock the zip** if Windows shows **Unblock** in its properties (right-click, Properties).
@@ -66,7 +66,7 @@ lose what the wizard saved.
 
    ```
      INFO  The zip C:\Users\you\Downloads\HyperV-Node-Setup-2.8.1.zip holds version 2.8.1. This folder (C:\Program Files\HyperV-Node-Setup) holds version 2.7.0.
-     INFO  SHA-256 of the zip: 9EC52202CF959E562D1A039923BD90997B23A306415E86A24D1E60E5D855449B
+     INFO  SHA-256 of the zip: 2C632D4081C9AB1EA30AB486EF40EAF4B52628E36679444A078E7D100406E317
 
      Put version 2.8.1 into this folder?
      ...
@@ -82,7 +82,7 @@ lose what the wizard saved.
 
    ```
      OK    The folder as it was is copied to C:\Program Files\HyperV-Node-Setup.before-2.8.1-<date>-<time> (<n> file(s)).
-     OK    C:\Program Files\HyperV-Node-Setup holds version 2.8.1 now: 475 file(s) of the wizard, each the same as in this folder (SHA-256).
+     OK    C:\Program Files\HyperV-Node-Setup holds version 2.8.1 now: 477 file(s) of the wizard, each the same as in this folder (SHA-256).
      OK    <n> other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.phases.json, ...
      INFO  Those are what the wizard saved (answers, notes of the steps, scan, reports, records, logs) and what is yours.
      INFO  Start the wizard in C:\Program Files\HyperV-Node-Setup as before: the first page shows the steps you have done.
@@ -96,7 +96,7 @@ lose what the wizard saved.
 
 ## How you know that it worked
 
-- The three OK lines of step 7 are there: the copy, "holds version 2.8.1 now: 475 file(s)", and
+- The three OK lines of step 7 are there: the copy, "holds version 2.8.1 now: 477 file(s)", and
   "other file(s) are as they were".
 - The first lines of the wizard now show `V 2.8.1`.
 - The first page shows the same steps as done as before the update, with the same times.
@@ -147,7 +147,7 @@ Its first page has no helper U. The new zip brings its own update script, which 
    ```
 
 4. Answer **y** to its one question. Its last lines are the first three OK lines of step 7 (the
-   copy, "holds version 2.8.1 now: 475 file(s)", "other file(s) are as they were"), and it ends with
+   copy, "holds version 2.8.1 now: 477 file(s)", "other file(s) are as they were"), and it ends with
    exit code 0. The lines about the window and about exit code 11 come only from helper U. A no ends
    the script with exit code 2 and changes nothing.
 5. Start the wizard from the folder you use, as before.
@@ -232,7 +232,7 @@ old cluster and the new one itself, shows every VM with its size, and moves the 
 6. Never covered by that yes: old disk files (they all stay on the old cluster), a VM that was off (it stays off, unless an
    earlier run of this step took it down), a VM that could only be turned off, and a domain controller. The wizard knows a
    domain controller only by its name in the directory: look at the list yourself. Those VMs move in a run of their own, with
-   every question.
+   every question. So does each of two VMs that bear the same name.
 7. Look at the window every morning and every evening. When the run has ended, its table is the last thing in it, and each VM
    has its line. **The VM at which the run stopped can be off. A line with "could NOT be started again" or "is still off" says
    so: start that VM first.** "Its network is not proven" means that the VM answered no ping and took no connection from this

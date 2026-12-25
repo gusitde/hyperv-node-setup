@@ -106,7 +106,7 @@ function Get-AcrossOneYesReasons {
 }
 
 # The computers on which a VM is looked for before it is started again (Get-MoveRunsAt): this server, and every node that either cluster shows as up.
-function Get-AcrossPlaces {
+function Get-AcrossSearchPlaces {
     param($Scan)
     @{ Name = 'this server'; Fqdn = '' }
     foreach ($node in @(@($Scan.From.Nodes) + @($Scan.To.Nodes) | Where-Object { $_ -and "$($_.Fqdn)" -and -not $_.Gone -and "$($_.State)" -ne 'Down' })) {
