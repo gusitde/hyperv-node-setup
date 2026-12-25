@@ -238,8 +238,9 @@ old cluster and the new one itself, shows every VM with its size, and moves the 
    so: start that VM first.** "Its network is not proven" means that the VM answered no ping and took no connection from this
    server before its move, so the wizard could not compare: look at it.
 8. While a VM that ran cannot be started, the wizard tries it again every minute, for up to three days, and starts nothing else.
-   It stops trying when it finds that the VM runs on another server of the two clusters. **Close its window before you bring
-   such a VM back in any other way**, from a backup for example.
+   It does not start it when it finds that the VM runs on another server of the two clusters. In a run with one yes it also waits
+   for up to twelve hours for an old server that does not answer when a copy is complete. **Close its window before you bring
+   such a VM back in any other way**, from a backup or from the copy for example.
 
 **The order, when the whole work is done with the wizard**
 

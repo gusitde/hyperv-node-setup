@@ -125,7 +125,7 @@ function Invoke-AcrossMoveStep {
     $scan = $Ctx.Across
     $run = @{ Scan = $scan; Cfg = (Get-AcrossSettings); Chosen = @{}; Results = @(); OneYes = $false; Switched = $false; Stop = '' }
     $Step.Data.Run = $run
-    $script:MoveSourceAsk.Tries = 20
+    $run.Cfg.Places = @(Get-AcrossPlaces -Scan $scan)
     Write-MoveLists -Can $scan.List.Can -Cannot $scan.List.Cannot -Warn $scan.List.Warn
     $scan.Left = @(Read-AcrossLeft -Scan $scan)
     Write-AcrossLeft -Scan $scan
@@ -135,7 +135,8 @@ function Invoke-AcrossMoveStep {
     Write-AcrossPace -Scan $scan -Rows @($pick.Rows) -Word 'are marked'
     $rows = @(Confirm-AcrossRows -Run $run -Rows @($pick.Rows))
     if ($rows.Count -gt 0 -and -not $run.Switched) { $run.Chosen = Select-AcrossSwitches -Scan $scan -Rows $rows }
-    for ($i = 0; $i -lt $rows.Count; $i++) { Invoke-AcrossVm -Run $run -Row $rows[$i] -Place "VM $($i + 1) OF $($rows.Count)" }
+    try { for ($i = 0; $i -lt $rows.Count; $i++) { Invoke-AcrossVm -Run $run -Row $rows[$i] -Place "VM $($i + 1) OF $($rows.Count)" } }
+    finally { $script:MoveSourceAsk.Tries = 20 }
     Write-AcrossEndTable -Run $run
 }
 

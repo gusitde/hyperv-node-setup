@@ -161,7 +161,7 @@ function Import-MoveCopy {
 function Start-MoveCopyVM {
     param($Plan, $Cfg, [string]$Beat)
     $name = "$($Plan.Row.name)"
-    $at = @{ Id = "$($Plan.Row.id)"; But = (Get-MoveCopyFqdn -Plan $Plan -Side 'to') }
+    $at = @{ Id = "$($Plan.Row.id)"; But = (Get-MoveCopyFqdn -Plan $Plan -Side 'to'); Twins = @($Plan.Twins) }
     $start = Start-MoveVMAgain -Cfg $Cfg -Name $name @at -Read { Get-MoveCopyVM -Plan $Plan -Side 'to' } -Other { Get-MoveCopyVM -Plan $Plan -Side 'from' }
     if ($start.Why) { throw $start.Why }
     if ($Beat -notlike 'Ok*') { Write-Line 'INFO' "$name is started (it gave no heartbeat before the move, so none is waited for)."; return }

@@ -145,7 +145,7 @@ Describe 'Step 16: one yes for all marked VMs' {
     # measured by the settings of the move.
     It 'S-ONEYES-6: a run without a person gives a VM hours to shut down, and tries for days to start one that ran' {
         $all = 'this server, AZL-N1, AZL-N2, AZN-01'
-        foreach ($case in @{ Answers = @('y', 'yes'); Want = "4320 360 True $all" }, @{ Answers = @('y', '', 'y', 'y', 'y'); Want = '0 60 False ' }) {
+        foreach ($case in @{ Answers = @('y', 'yes'); Want = "4320 360 True $all" }, @{ Answers = @('y', '', 'y', 'y', 'y'); Want = "0 60 False $all" }) {
             Reset-HVYesWorld
             $global:HVYesTries = ''
             Mock Invoke-MoveCopySteps {

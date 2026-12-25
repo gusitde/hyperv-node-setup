@@ -105,23 +105,30 @@ function Get-AcrossOneYesReasons {
     }
 }
 
-# What a run that one yes covers tells the moves: hours for a shut-down, days for a start, no question in between, a source that is silent is asked for half a
-# day, and the computers on which a VM is looked for before it is started again.
+# The computers on which a VM is looked for before it is started again (Get-MoveRunsAt): this server, and every node that either cluster shows as up.
+function Get-AcrossPlaces {
+    param($Scan)
+    @{ Name = 'this server'; Fqdn = '' }
+    foreach ($node in @(@($Scan.From.Nodes) + @($Scan.To.Nodes) | Where-Object { $_ -and "$($_.Fqdn)" -and -not $_.Gone -and "$($_.State)" -ne 'Down' })) {
+        @{ Name = "$($node.Name)"; Fqdn = "$($node.Fqdn)" }
+    }
+}
+
+# What a run that one yes covers tells the moves: hours for a shut-down, days for a start, no question in between, and a source that is silent is asked
+# for half a day.
 function Set-AcrossOneYesCfg {
     param($Run)
     $Run.Cfg.StartTries = $script:AcrossStartTries
     $Run.Cfg.StopMinutes = $script:AcrossStopMinutes
     $Run.Cfg.NoQuestion = $true
     $script:MoveSourceAsk.Tries = 2880
-    $nodes = @(@($Run.Scan.From.Nodes) + @($Run.Scan.To.Nodes) | Where-Object { $_ -and "$($_.Fqdn)" })
-    $Run.Cfg.Places = @(@{ Name = 'this server'; Fqdn = '' }) + @($nodes | ForEach-Object { @{ Name = "$($_.Name)"; Fqdn = "$($_.Fqdn)" } })
 }
 
 # In such a run: a VM that is off since an earlier run was cut off, and that was not moved now, is started where it is. Returns the end of its line, or ''.
 function Start-AcrossCutOff {
     param($Ctx)
     if (-not (Get-AcrossOffSince -Ctx $Ctx) -or "$($Ctx.StateBefore)" -eq 'Running') { return '' }
-    $at = @{ Id = "$($Ctx.Id)"; But = "$($Ctx.Node.Fqdn)"; Tries = 5 }
+    $at = @{ Id = "$($Ctx.Id)"; But = "$($Ctx.Node.Fqdn)"; Tries = 5; Twins = @($Ctx.Plan.Twins) }
     $start = Start-MoveVMAgain -Cfg $Ctx.Cfg -Name "$($Ctx.Name)" @at -Read { Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)" }
     if ($start.Why) { return "; it could NOT be started again there ($($start.Why))" }
     $Ctx.Runs = $true

@@ -58,8 +58,8 @@ Describe 'A planned VM that a move by copy leaves at the destination' {
     #           then does not take it; then a planned VM that Hyper-V refuses to discard; then an object of the class
     #           Msvm_ComputerSystem,
     #   When    the move undoes itself (Undo-MoveCopy), and when that object is given to the discard,
-    #   Then    the planned VM of the VM's id on AZL-N1 is discarded by DestroySystem before the copies are removed and the VM is
-    #           started again, and read back gone; Import-VM never runs; the error says that it was discarded; when Hyper-V refuses,
+    #   Then    the VM is started again first of all, the planned VM of its id on AZL-N1 is discarded by DestroySystem before the copies
+    #           are removed, and read back gone; Import-VM never runs; the error says that it was discarded; when Hyper-V refuses,
     #           the error says what was put back, that the planned VM is still there and the command that discards it by hand; a
     #           Msvm_ComputerSystem is never given to DestroySystem,
     #   So that a failed copy leaves the destination as it was, and the next move of the VM does not meet a planned VM of its id,
@@ -79,7 +79,7 @@ Describe 'A planned VM that a move by copy leaves at the destination' {
             'of the copy on AZL-N1 was discarded (checked: it is gone).'
         { $null = Invoke-MoveCopySteps -Plan (New-UndoPlan) -Cfg $script:Cfg -List $list -Run @{ Stage = '' } } |
             Should -Throw "Hyper-V on AZL-N1 does not take the copy: *.$tail"
-        $global:HVOrder | Should -Be @('discard', 'copies', 'start')
+        $global:HVOrder | Should -Be @('start', 'discard', 'copies')
         Should -Invoke Invoke-CimMethod -Times 1 -Exactly -ParameterFilter $script:DestroyFilter
         Should -Invoke Get-CimInstance -Times 2 -Exactly -ParameterFilter $script:ReadFilter -Because 'it is read, then read back'
         Should -Invoke Import-VM -Times 0 -Exactly

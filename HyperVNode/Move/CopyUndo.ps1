@@ -144,11 +144,13 @@ function Restore-MoveCopyVM {
     return (Get-MoveBackText -Plan $Plan -Said $Said -Start (Start-MoveCopyBack -Plan $Plan -Stop $Stop -Cfg $Cfg))
 }
 
-# The start of Restore-MoveCopyVM alone: what Start-MoveVMAgain returns, or $null for a VM that did not run.
+# The start of Restore-MoveCopyVM alone: what Start-MoveVMAgain returns, or $null for a VM that did not run. $Tries: how many orders at most, else what
+# the run says.
 function Start-MoveCopyBack {
-    param($Plan, $Stop, $Cfg)
+    param($Plan, $Stop, $Cfg, [int]$Tries = [int]$Cfg.StartTries)
     if (-not $Stop.Ran) { return $null }
-    $at = @{ Id = "$($Plan.Row.id)"; But = (Get-MoveCopyFqdn -Plan $Plan -Side 'from'); Other = { Get-MoveCopyVM -Plan $Plan -Side 'to' } }
+    $at = @{ Id = "$($Plan.Row.id)"; But = (Get-MoveCopyFqdn -Plan $Plan -Side 'from'); Other = { Get-MoveCopyVM -Plan $Plan -Side 'to' }
+        Twins = @($Plan.Twins); Tries = $Tries }
     return (Start-MoveVMAgain -Cfg $Cfg -Name "$($Plan.Row.name)" -Vm $Stop.Vm @at -Read { Get-MoveCopyVM -Plan $Plan -Side 'from' })
 }
 
@@ -168,28 +170,51 @@ function Get-MoveBackText {
 # are removed, and the VM is started again where it was when it ran before. Returns the end of the
 # error sentence: what was put back, and what could not be. -Importing: it failed while Hyper-V took the copy in. The
 # import can have been done all the same: then nothing at the destination is touched (Get-MoveCopyThereText). The VM is started
-# first of all: it is off, and the destination, which is cleaned after that, can be the one in trouble. No error of that cleaning
-# goes on to the caller.
+# first of all: it is off, and the destination, which is cleaned after that, can be the one in trouble. When that first order fails, the
+# cleaning comes before the further ones: they can take days, and by then the files at the destination can be somebody's.
 function Undo-MoveCopy {
     param($Plan, $Cfg, $Stop, [object[]]$List, [switch]$Importing)
-    $start = Start-MoveCopyBack -Plan $Plan -Stop $Stop -Cfg $Cfg
+    $start = Start-MoveCopyBack -Plan $Plan -Stop $Stop -Cfg $Cfg -Tries 1
     $there = ''
-    if ($Importing) { $there = Get-MoveCopyThereText -Plan $Plan }
-    if ($there) {
-        $off = "Nothing was taken off $(Get-MoveSideText -Plan $Plan -Side 'from')"
-        return "$(Get-MoveBackText -Plan $Plan -Said $off -Start $start) $there"
+    if ($Importing) { $there = Get-MoveCopyThereText -Plan $Plan } else { $there = Get-MoveCopyTakenText -Plan $Plan }
+    $clean = @{ Said = "Nothing was taken off $(Get-MoveSideText -Plan $Plan -Side 'from')"; More = " $there" }
+    if (-not $there) { $clean = Clear-MoveCopyNew -Plan $Plan -Cfg $Cfg -List $List }
+    if ($start -and "$($start.Why)" -and -not "$($start.At)") { $start = Start-MoveCopyBack -Plan $Plan -Stop $Stop -Cfg $Cfg }
+    return "$(Get-MoveBackText -Plan $Plan -Said $clean.Said -Start $start)$($clean.More)"
+}
+
+# Why the files of a copy that failed before its registration stay at the destination all the same, as sentences, or '': a VM with this id or this name is
+# there by now. Hours can lie between the copy and its end (a server that was silent), and somebody can have made a VM from the files.
+function Get-MoveCopyTakenText {
+    param($Plan)
+    $ask = @{}
+    $fqdn = "$(Get-MoveCopyFqdn -Plan $Plan -Side 'to')"
+    if ($fqdn) { $ask.ComputerName = $fqdn }
+    try {
+        if (Get-MoveCopyVM -Plan $Plan -Side 'to') { return (Get-MoveCopyThereText -Plan $Plan) }
+        $named = @(Get-VM @ask -ErrorAction Stop | Where-Object { "$($_.Name)" -eq "$($Plan.Row.name)" })
     }
-    $planned = ''
+    catch { return '' }
+    if ($named.Count -eq 0) { return '' }
+    return ("A VM named $($Plan.Row.name) is on $(Get-MoveSideText -Plan $Plan -Side 'to') by now, and it can stand on the files of the copy: they stay in " +
+        "$($Plan.Folder).")
+}
+
+# Takes away at the destination what a copy that failed left there: the planned VM, then the files. Returns @{ Said; More }, two parts of the end of an
+# error sentence. No error goes on to the caller.
+function Clear-MoveCopyNew {
+    param($Plan, $Cfg, [object[]]$List)
+    $more = ''
     $left = @($List | Where-Object { $_ -and $_.Made } | ForEach-Object { "$($_.To)" })
     try {
         $planned = Clear-MoveCopyPlanned -Plan $Plan -Cfg $Cfg
-        if ($planned) { $planned = " $planned" }
+        if ($planned) { $more = " $planned" }
         $left = @(Remove-MoveCopies -List $List)
     }
-    catch { $planned += " The new place could not be cleaned to the end ($((Get-MoveErrorLine $_).TrimEnd('.')))." }
+    catch { $more += " The new place could not be cleaned to the end ($((Get-MoveErrorLine $_).TrimEnd('.')))." }
     $said = 'Nothing was moved: the copies were removed'
     if ($left.Count -gt 0) { $said = "Nothing was moved, but these copies could not be removed: $($left -join '; ')" }
-    return "$(Get-MoveBackText -Plan $Plan -Said $said -Start $start)$planned"
+    return @{ Said = $said; More = $more }
 }
 
 # Before the shut-down of a move by copy: a planned VM of its id at the destination (a copy read there

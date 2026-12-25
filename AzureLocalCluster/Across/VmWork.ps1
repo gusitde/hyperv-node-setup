@@ -90,6 +90,7 @@ function Invoke-AcrossCheck {
     $plan = New-AcrossPlan -Ctx $Ctx -Vm $vm
     $Ctx.Reasons = @(Get-AcrossCheckReasons -Ctx $Ctx -Plan $plan)
     $Ctx.Plan = $plan
+    $plan.Twins = @(Get-MoveNameTwins -Places $Ctx.Cfg.Places -Id "$($Ctx.Id)" -Name "$($Ctx.Name)")
     Set-MoveCopyAsked -Plan $plan -State $Ctx.StateBefore
     $Ctx.Reasons = @($Ctx.Reasons) + @(Get-AcrossOneYesReasons -Ctx $Ctx -Plan $plan)
     Set-AcrossCarried -Ctx $Ctx
