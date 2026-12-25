@@ -144,10 +144,14 @@ Describe 'Step 16: one yes for all marked VMs' {
     # over after some minutes; So that a VM is not left off for a night because of its updates or because the network was gone for a moment; As
     # measured by the settings of the move.
     It 'S-ONEYES-6: a run without a person gives a VM hours to shut down, and tries for days to start one that ran' {
-        foreach ($case in @{ Answers = @('y', 'yes'); Want = '4320 360' }, @{ Answers = @('y', '', 'y', 'y', 'y'); Want = '0 60' }) {
+        $all = 'this server, AZL-N1, AZL-N2, AZN-01'
+        foreach ($case in @{ Answers = @('y', 'yes'); Want = "4320 360 True $all" }, @{ Answers = @('y', '', 'y', 'y', 'y'); Want = '0 60 False ' }) {
             Reset-HVYesWorld
             $global:HVYesTries = ''
-            Mock Invoke-MoveCopySteps { $global:HVYesTries = "$([int]$Cfg.StartTries) $([int]$Cfg.StopMinutes)"; throw 'the network path was lost' }
+            Mock Invoke-MoveCopySteps {
+                $global:HVYesTries = "$([int]$Cfg.StartTries) $([int]$Cfg.StopMinutes) $([bool]$Cfg.NoQuestion) $(@($Cfg.Places.Name) -join ', ')"
+                throw 'the network path was lost'
+            }
             $null = Invoke-HVAcrossRun -Answers $case.Answers
             $global:HVYesTries | Should -Be $case.Want -Because (Get-HVAcrossText)
         }

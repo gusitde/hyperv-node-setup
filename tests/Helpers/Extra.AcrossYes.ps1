@@ -14,7 +14,7 @@ function global:Reset-HVYesWorld {
     if ($First) { return }
     Save-HVAcrossMoves -Moves @([ordered]@{ id = [guid]::NewGuid().ToString(); name = 'SRV-OLD'; fromCluster = 'AZL-OLD'; fromNode = 'AZL-N1'
             fromFolder = 'x'; toCluster = 'AZL-NEW'; toNode = 'AZN-01'; toFolder = 'y'; startedAt = '2026-12-20T10:00:00Z'
-            endedAt = '2026-12-20T11:00:00Z'; result = 'moved by copy'; state = 'Running'; role = ''; seconds = 630; bytes = [int64]30GB
+            endedAt = '2026-12-20T11:00:00Z'; result = 'moved by copy (it was away for 10:30)'; state = 'Running'; role = ''; seconds = 630; bytes = [int64]30GB
             copySeconds = 600; disks = @(); kept = @(); group = $null })
 }
 # Where each VM is now, and its state, in one line; and the lines of the end table.

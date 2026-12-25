@@ -233,8 +233,13 @@ old cluster and the new one itself, shows every VM with its size, and moves the 
    earlier run of this step took it down), a VM that could only be turned off, and a domain controller. The wizard knows a
    domain controller only by its name in the directory: look at the list yourself. Those VMs move in a run of their own, with
    every question.
-7. In the morning read the table at the end of the window. Each VM has its line. "Its network is not proven" means that the VM
-   answered no ping and took no connection from this server before its move, so the wizard could not compare: look at it.
+7. Look at the window every morning and every evening. When the run has ended, its table is the last thing in it, and each VM
+   has its line. **The VM at which the run stopped can be off. A line with "could NOT be started again" or "is still off" says
+   so: start that VM first.** "Its network is not proven" means that the VM answered no ping and took no connection from this
+   server before its move, so the wizard could not compare: look at it.
+8. While a VM that ran cannot be started, the wizard tries it again every minute, for up to three days, and starts nothing else.
+   It stops trying when it finds that the VM runs on another server of the two clusters. **Close its window before you bring
+   such a VM back in any other way**, from a backup for example.
 
 **The order, when the whole work is done with the wizard**
 

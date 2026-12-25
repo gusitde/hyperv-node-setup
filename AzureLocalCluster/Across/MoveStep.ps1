@@ -69,11 +69,7 @@ function Confirm-AcrossRows {
         return @()
     }
     $Run.OneYes = Confirm-AcrossOneYes -Run $Run -Rows $Rows
-    if ($Run.OneYes) {
-        $Run.Cfg.StartTries = $script:AcrossStartTries
-        $Run.Cfg.StopMinutes = $script:AcrossStopMinutes
-        return @($Rows)
-    }
+    if ($Run.OneYes) { Set-AcrossOneYesCfg -Run $Run; return @($Rows) }
     $shut = $true
     if (@($Rows | Where-Object { "$($_.state)" -eq 'Running' }).Count -gt 0) {
         $shut = [bool](Read-YesNo -Question 'Shut running VMs down for their move?' -Why $script:AcrossShutWords)
@@ -129,6 +125,7 @@ function Invoke-AcrossMoveStep {
     $scan = $Ctx.Across
     $run = @{ Scan = $scan; Cfg = (Get-AcrossSettings); Chosen = @{}; Results = @(); OneYes = $false; Switched = $false; Stop = '' }
     $Step.Data.Run = $run
+    $script:MoveSourceAsk.Tries = 20
     Write-MoveLists -Can $scan.List.Can -Cannot $scan.List.Cannot -Warn $scan.List.Warn
     $scan.Left = @(Read-AcrossLeft -Scan $scan)
     Write-AcrossLeft -Scan $scan

@@ -1,4 +1,4 @@
-# Step 16 of chapter 2 in a run that one yes covers: what a night can bring (S-ONEYES-8 to -10, S-ACROSS-144, -145; Across/OneYes.ps1, VmNet.ps1). The
+# Step 16 of chapter 2 in a run that one yes covers: what a night can bring (S-ONEYES-8 to -11, S-ACROSS-144, -145; Across/OneYes.ps1, VmNet.ps1). The
 # stand-ins: Helpers/Extra.Across.ps1, Extra.AcrossCut.ps1 and Extra.AcrossYes.ps1. Fictional names only. ASCII only.
 
 BeforeAll {
@@ -23,6 +23,23 @@ Describe 'Step 16: one yes, and what a night can bring' {
         $null = Invoke-HVAcrossRun -Answers 'n', 'y', 'yes'
         Get-HVYesPlaces | Should -Be 'APP-VM-01 AZN-01 Running, APP-VM-02 AZN-01 Off, APP-VM-03 AZN-01 Running' -Because (Get-HVAcrossText)
         @($global:HVPrompts).Count | Should -Be 3 -Because "the first one is asked before the marking: $($global:HVPrompts -join ' / ')"
+    }
+
+    # Given the same VM, and a part of its copy that still lies at its new place, so that its check stops it; When the run comes to it; Then it is started
+    # again where it is, its line says so, and the next VM moves; So that a VM which an earlier run took down does not stay off for days because it
+    # cannot move; As measured by the orders to start and the line.
+    It 'S-ONEYES-11: a VM that an earlier run left off, and that cannot move now, is started where it is' {
+        $good = @(Get-HVAcrossRecord)
+        Set-HVAcrossCutOff
+        Save-HVAcrossMoves -Moves (@($good) + @(New-HVAcrossStarted))
+        $global:HVYesStarts = 0
+        Mock Start-VM { $global:HVYesStarts++; $row = @($global:HVAcross.Rows)[0]; $row.state = 'Running'; $row.running = $true }
+        $null = Invoke-HVAcrossRun -Answers 'n', 'y', 'yes'
+        $text = Get-HVAcrossText
+        Get-HVYesPlaces | Should -Be 'APP-VM-01 AZL-N1 Running, APP-VM-02 AZN-01 Off, APP-VM-03 AZN-01 Running' -Because $text
+        $text | Should -Match 'APP-VM-01 \(now on AZL-N1\): not moved: .*it was started again there'
+        $global:HVYesStarts | Should -Be 1
+        Remove-Variable -Name 'HVYesStarts' -Scope Global -ErrorAction SilentlyContinue
     }
 
     # Given a run that one yes covers; When somebody presses S while its first VM moves; Then that VM ends its move, and no further one goes off; So that

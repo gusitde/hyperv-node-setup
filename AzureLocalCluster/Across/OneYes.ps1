@@ -56,10 +56,10 @@ function Get-AcrossOneYesNot {
     param($Scan)
     $way = "$($Scan.From.Name) to $($Scan.To.Name)"
     $good = @((Read-AcrossRecord).Moves | Where-Object { "$($_.fromCluster)" -eq "$($Scan.From.Name)" -and "$($_.toCluster)" -eq "$($Scan.To.Name)" -and
-            "$($_.result)" -like 'moved*' -and "$($_.result)" -notmatch 'WITHOUT|failed|does not answer|still off' })
+            "$($_.result)" -like 'moved*it was away for*' -and "$($_.result)" -notmatch 'WITHOUT|failed|does not answer|still off' })
     if ($good.Count -eq 0 -or -not (Get-AcrossPace -Scan $Scan)) {
         return ("is offered once this step has moved a VM of 1 GB or more from $way, and that VM came back with its network and its cluster role. Until " +
-            'then every task is asked for each VM: move one small VM first')
+            'then every task is asked for each VM: move one small VM that runs first')
     }
     if (@($Scan.Controllers | Where-Object { $_ }).Count -eq 0) {
         return 'is not offered in this run: the domain controllers of the domain could not be read, and none of them may move under it'
@@ -103,6 +103,29 @@ function Get-AcrossOneYesReasons {
         ('the directory names it a domain controller: the one yes for this run does not cover it. Move it alone, after the other VMs, while ' +
             'another one runs')
     }
+}
+
+# What a run that one yes covers tells the moves: hours for a shut-down, days for a start, no question in between, a source that is silent is asked for half a
+# day, and the computers on which a VM is looked for before it is started again.
+function Set-AcrossOneYesCfg {
+    param($Run)
+    $Run.Cfg.StartTries = $script:AcrossStartTries
+    $Run.Cfg.StopMinutes = $script:AcrossStopMinutes
+    $Run.Cfg.NoQuestion = $true
+    $script:MoveSourceAsk.Tries = 2880
+    $nodes = @(@($Run.Scan.From.Nodes) + @($Run.Scan.To.Nodes) | Where-Object { $_ -and "$($_.Fqdn)" })
+    $Run.Cfg.Places = @(@{ Name = 'this server'; Fqdn = '' }) + @($nodes | ForEach-Object { @{ Name = "$($_.Name)"; Fqdn = "$($_.Fqdn)" } })
+}
+
+# In such a run: a VM that is off since an earlier run was cut off, and that was not moved now, is started where it is. Returns the end of its line, or ''.
+function Start-AcrossCutOff {
+    param($Ctx)
+    if (-not (Get-AcrossOffSince -Ctx $Ctx) -or "$($Ctx.StateBefore)" -eq 'Running') { return '' }
+    $at = @{ Id = "$($Ctx.Id)"; But = "$($Ctx.Node.Fqdn)"; Tries = 5 }
+    $start = Start-MoveVMAgain -Cfg $Ctx.Cfg -Name "$($Ctx.Name)" @at -Read { Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)" }
+    if ($start.Why) { return "; it could NOT be started again there ($($start.Why))" }
+    $Ctx.Runs = $true
+    return '; it was started again there'
 }
 
 # Why no further VM of a run is started, or '': a VM before it failed, or, in a run that one yes covers, one that moved did not end as it should, or

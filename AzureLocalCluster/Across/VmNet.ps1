@@ -52,7 +52,7 @@ function Wait-AcrossAddress {
     if ($now) { return $now }
     Write-Line 'INFO' "$($Probe.Name) reports no address of its network yet: waiting for one, for at most $minutes minutes ..."
     $wait = @{ Read = $look; Done = { param($a) "$(@($a)[0])" }; Seconds = 60 * $minutes; PollSeconds = [int]$Probe.Run.Cfg.PollSeconds }
-    return "$(@(Wait-ForValue @wait)[0])"
+    return "$(@(Wait-ForValue @wait -Patient)[0])"
 }
 
 # What is wrong with the network of the VM on the node that took it, as a sentence without its name, or ''. Where an
@@ -69,20 +69,23 @@ function Get-AcrossNetWrong {
     }
     $now = Wait-AcrossAddress -Probe $Probe
     if (-not $now) { return "it had the address $before before the move and has none of its network now" }
-    if ($Ctx.Door) { return (Get-AcrossDoorWrong -Ctx $Ctx -Probe $Probe -Now $now) }
+    if ($Ctx.Door) { return (Get-AcrossDoorWrong -Ctx $Ctx -Probe $Probe) }
     $Ctx.Unproven = $true
     Write-Line 'INFO' "$($Ctx.Name) has the address $now now (before the move: $before). It answered no ping before the move: look whether its network works."
     return ''
 }
 
 # The same for a VM that took a connection before the move: it is waited for, for at most the minutes of the settings, for its programs start anew.
+# Only the addresses that the VM itself reports now are tried: another machine can have got its old one meanwhile.
 function Get-AcrossDoorWrong {
-    param($Ctx, $Probe, [string]$Now)
-    $ip, $port = "$($Ctx.Door)" -split ':'
-    $ips = @($Now, $ip)
-    $wait = @{ Read = { Get-AcrossDoor -Ips $ips -Ports @([int]$port) }; Done = { param($d) "$(@($d)[0])" }; Seconds = 60 * [int]$Probe.Run.Cfg.GuestStopMinutes
+    param($Ctx, $Probe)
+    $port = ("$($Ctx.Door)" -split ':')[-1]
+    $id = "$($Probe.Id)"
+    $fqdn = "$($Probe.Node.Fqdn)"
+    $look = { $vm = Get-MoveVM -Id $id -Fqdn $fqdn; if ($vm) { Get-AcrossDoor -Ips @(Get-AcrossIps -Cards @(Get-MoveCards -Vm $vm)) -Ports @([int]$port) } }
+    $wait = @{ Read = $look; Done = { param($d) "$(@($d)[0])" }; Seconds = 60 * [int]$Probe.Run.Cfg.GuestStopMinutes
         PollSeconds = [int]$Probe.Run.Cfg.PollSeconds }
-    $door = "$(@(Wait-ForValue @wait)[0])"
+    $door = "$(@(Wait-ForValue @wait -Patient)[0])"
     if (-not $door) { return "it took a connection at $($Ctx.Door) before the move, and takes none on that port now" }
     Write-Line 'INFO' "$($Ctx.Name) takes a connection at $door again (before the move: $($Ctx.Door))."
     return ''

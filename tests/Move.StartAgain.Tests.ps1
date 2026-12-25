@@ -1,5 +1,5 @@
-# A VM that ran before its move by copy is started again until it runs (S-COPYUNDO-10 to -12; HyperVNode/Move/StartAgain.ps1), and it gets the time
-# to shut down that the run says (S-COPYUNDO-13). Hyper-V and the wait are
+# A VM that ran before its move by copy is started again until it runs (S-COPYUNDO-10 to -12, -14, -16; HyperVNode/Move/StartAgain.ps1), and it gets the
+# time to shut down that the run says (S-COPYUNDO-13, -15). Hyper-V and the wait are
 # stand-ins: the world says how many orders fail, and for how many looks the server does not answer. Fictional names only. ASCII only.
 
 BeforeAll { . (Join-Path $PSScriptRoot 'Helpers/Load.ps1') }
@@ -11,9 +11,16 @@ AfterAll {
 Describe 'A VM that ran is started again until it runs' {
     BeforeEach {
         Reset-HV; Install-HVMocks
-        $global:HVAgain = @{ State = 'Off'; Fails = 0; Dark = 0; Orders = 0; Looks = 0; Sleeps = 0; StartedAt = 0 }
+        # At: the side whose VM is started; OtherState: the VM at the other end of the move, as it is by then
+        function script:Set-Again {
+            param([int]$Fails = 0, [int]$Dark = 0, [int]$StartedAt = 0, [string]$State = 'Off', [string]$At = 'from')
+            $global:HVAgain = @{ State = $State; Fails = $Fails; Dark = $Dark; Orders = 0; Looks = 0; Sleeps = 0; StartedAt = $StartedAt; At = $At
+                OtherState = 'Off' }
+        }
+        Set-Again
         Mock Start-Sleep { $global:HVAgain.Sleeps++ }
         Mock Get-MoveCopyVM {
+            if ($Side -ne $global:HVAgain.At) { return [pscustomobject]@{ Name = 'APP-VM-01'; State = $global:HVAgain.OtherState } }
             $global:HVAgain.Looks++
             if ($global:HVAgain.Looks -le $global:HVAgain.Dark) { throw 'The RPC server is unavailable.' }
             if ($global:HVAgain.StartedAt -and $global:HVAgain.Looks -ge $global:HVAgain.StartedAt) { $global:HVAgain.State = 'Running' }
@@ -39,10 +46,10 @@ Describe 'A VM that ran is started again until it runs' {
         "$($global:HVAgain.Orders) orders, $($global:HVAgain.Sleeps) waits, $($global:HVAgain.State)" | Should -Be '4 orders, 3 waits, Running'
         @(Get-HVLineMatch 'WARN APP-VM-01 is off and could not be started again yet: The RPC server is unavailable\. It is tried again every minute').Count |
             Should -Be 1
-        $global:HVAgain = @{ State = 'Off'; Fails = 9; Dark = 0; Orders = 0; Looks = 0; Sleeps = 0; StartedAt = 3 }
+        Set-Again -Fails 9 -StartedAt 3
         & $script:Back @{} | Should -Be 'Nothing was moved, and APP-VM-01 was started again where it was.'
         $global:HVAgain.Orders | Should -Be 2 -Because 'the third look finds it running'
-        $global:HVAgain = @{ State = 'Running'; Fails = 9; Dark = 0; Orders = 0; Looks = 0; Sleeps = 0; StartedAt = 0 }
+        Set-Again -Fails 9 -State 'Running'
         & $script:Back @{} | Should -Be 'Nothing was moved, and APP-VM-01 runs where it was.'
         $global:HVAgain.Orders | Should -Be 0
     }
@@ -55,7 +62,7 @@ Describe 'A VM that ran is started again until it runs' {
         & $script:Back @{} | Should -Be ('Nothing was moved. APP-VM-01 could NOT be started again where it was (The RPC server is unavailable): ' +
             'start it there.')
         $global:HVAgain.Orders | Should -Be 5
-        $global:HVAgain = @{ State = 'Off'; Fails = 300; Dark = 200; Orders = 0; Looks = 0; Sleeps = 0; StartedAt = 0 }
+        Set-Again -Fails 300 -Dark 200
         & $script:Back @{ StartTries = 4320 } | Should -Be 'Nothing was moved, and APP-VM-01 was started again where it was.'
         "$($global:HVAgain.Orders) $($global:HVAgain.State)" | Should -Be '301 Running'
         @(Get-HVLineMatch 'WARN APP-VM-01 is still off after \d+ tries').Count | Should -Be 5
@@ -65,10 +72,10 @@ Describe 'A VM that ran is started again until it runs' {
     # the move goes on; When it goes on failing; Then the move ends with what Windows said; So that the same holds for the new place; As measured by
     # the orders and the error.
     It 'S-COPYUNDO-12: the same holds for the start at the new place' {
-        $global:HVAgain.Fails = 2
+        Set-Again -Fails 2 -At 'to'
         Start-MoveCopyVM -Plan $script:Plan -Cfg @{ GuestStopMinutes = 10; PollSeconds = 1 } -Beat '' | Should -BeNullOrEmpty
         "$($global:HVAgain.Orders) $($global:HVAgain.State)" | Should -Be '3 Running'
-        $global:HVAgain = @{ State = 'Off'; Fails = 100000; Dark = 0; Orders = 0; Looks = 0; Sleeps = 0; StartedAt = 0 }
+        Set-Again -Fails 100000 -At 'to'
         { Start-MoveCopyVM -Plan $script:Plan -Cfg @{ GuestStopMinutes = 10; PollSeconds = 1 } -Beat '' } | Should -Throw 'The RPC server is unavailable*'
         $global:HVAgain.Orders | Should -Be 5
     }
@@ -87,5 +94,75 @@ Describe 'A VM that ran is started again until it runs' {
             { Stop-MoveCopyVM -Plan $script:Plan -Cfg $cfg } | Should -Throw "APP-VM-01 is not off after $want minutes (it is Running)*"
             $global:HVAgain.Minutes | Should -Be $want
         }
+    }
+
+    # Given a start that fails for hours; When somebody brings the VM to work at the other end of its move meanwhile, or as a VM of its name on another
+    # computer of the run; Then it is not ordered to start any more, and the line says where one runs; and a VM of that name which ran elsewhere
+    # before does not count, nor does a computer that does not answer; So that two of one VM never run; As measured by the orders and the words.
+    It 'S-COPYUNDO-14: a VM that somebody brought to work elsewhere meanwhile is not started a second time' {
+        $places = @(@{ Name = 'this server'; Fqdn = '' }, @{ Name = 'AZL-N2'; Fqdn = 'azl-n2.corp.example' },
+            @{ Name = 'AZN-01'; Fqdn = 'azn-01.corp.example' })
+        $script:Plan.Row.id = '11111111-1111-4111-8111-111111111111'
+        Mock Get-VM {
+            if ("$ComputerName" -like 'azl-n2*') { throw 'The RPC server is unavailable.' }
+            $name = @{ '' = 'OTHER'; 'azn-01.corp.example' = 'APP-VM-01' }["$ComputerName"]
+            $on = "$ComputerName" -eq '' -or $global:HVAgain.Orders -ge $global:HVAgain.NewFrom
+            [pscustomobject]@{ Name = $name; VMId = [guid]::NewGuid(); State = @('Off', 'Running')[[int]$on] }
+        }
+        Set-Again -Fails 100000
+        $global:HVAgain.NewFrom = 4
+        & $script:Back @{ StartTries = 4320; Places = $places } | Should -Be ('Nothing was moved. APP-VM-01 was NOT started again where it was: one ' +
+            'runs on AZN-01 by now, and two must never run.')
+        $global:HVAgain.Orders | Should -Be 4
+        Set-Again -Fails 6
+        $global:HVAgain.NewFrom = 0
+        & $script:Back @{ StartTries = 4320; Places = $places } | Should -Be 'Nothing was moved, and APP-VM-01 was started again where it was.'
+        Set-Again -Fails 100000 -At 'to'
+        Mock Start-Sleep { if ($global:HVAgain.Orders -eq 2) { $global:HVAgain.OtherState = 'Running' } }
+        { Start-MoveCopyVM -Plan $script:Plan -Cfg @{ GuestStopMinutes = 1; PollSeconds = 1; StartTries = 4320 } -Beat '' } |
+            Should -Throw 'one runs on the other server of its move by now, and two must never run*'
+    }
+
+    # Given a VM that was ordered to shut down; When some reads of its state fail while it goes down; Then it is waited for all the same; When none can be
+    # read to the end; Then it is started again, for it can be off by then; and When the order itself came back with an error in a run without a person;
+    # Then it is waited for too, and with a person at the window the move ends at once; So that one bad answer among thousands leaves no VM off; As
+    # measured by the end of the wait, the orders and the errors.
+    It 'S-COPYUNDO-15: a read that fails while a VM shuts down is no end, and an order that failed is waited for when nobody is there' {
+        Mock Test-MoveCopyShutdown { $true }
+        Mock Send-MoveCopyStop { $global:HVAgain.Sent++; "$($global:HVAgain.Says)" }
+        Set-Again -State 'Running'
+        $global:HVAgain.Sent = 0
+        Mock Start-Sleep { $global:HVAgain.Sleeps++; if ($global:HVAgain.Sleeps -eq 3) { $global:HVAgain.State = 'Off' } }
+        Mock Get-MoveCopyVM {
+            $global:HVAgain.Looks++
+            if ($global:HVAgain.Sent -and ($global:HVAgain.Sleeps -eq 1 -or $global:HVAgain.Blind)) { throw 'The RPC server is unavailable.' }
+            [pscustomobject]@{ Name = 'APP-VM-01'; State = $global:HVAgain.State; Heartbeat = 'Ok' }
+        }
+        (Stop-MoveCopyVM -Plan $script:Plan -Cfg @{ GuestStopMinutes = 1; PollSeconds = 1 }).Ran | Should -BeTrue
+        Set-Again -State 'Running'
+        $global:HVAgain.Sent = 0; $global:HVAgain.Says = ' Hyper-V said: a device did not answer.'
+        { Stop-MoveCopyVM -Plan $script:Plan -Cfg @{ GuestStopMinutes = 1; PollSeconds = 1 } } |
+            Should -Throw 'APP-VM-01 could not be shut down. Hyper-V said:*'
+        Set-Again -State 'Running'
+        $global:HVAgain.Sent = 0; $global:HVAgain.Says = ' Hyper-V said: a device did not answer.'
+        (Stop-MoveCopyVM -Plan $script:Plan -Cfg @{ GuestStopMinutes = 1; PollSeconds = 1; NoQuestion = $true }).Ran | Should -BeTrue
+        Set-Again -State 'Running'
+        $global:HVAgain.Sent = 0; $global:HVAgain.Blind = $true
+        { Stop-MoveCopyVM -Plan $script:Plan -Cfg @{ GuestStopMinutes = 0; PollSeconds = 1 } } |
+            Should -Throw 'whether APP-VM-01 went off could not be read for 0 minutes*APP-VM-01 was started again where it was.'
+        $global:HVAgain.Orders | Should -Be 1
+    }
+
+    # Given a copy that failed; When the new server falls silent while its files are cleaned; Then the VM is started again all the same, first of all, and
+    # the words name what could not be cleaned; So that no VM stays off because the other server is in trouble; As measured by the order and the words.
+    It 'S-COPYUNDO-16: the VM is started again before the new place is cleaned, whatever the cleaning says' {
+        $script:Did = @()
+        Mock Clear-MoveCopyPlanned { $script:Did += "clean after $($global:HVAgain.Orders) start"; '' }
+        Mock Remove-MoveCopies { throw 'The network path was not found.' }
+        $list = @(@{ To = '\\azn-01\C$\x\APP-VM-01.vhdx'; Made = $true })
+        $said = Undo-MoveCopy -Plan $script:Plan -Cfg @{} -Stop $script:Stop -List $list
+        $script:Did | Should -Be @('clean after 1 start')
+        $said | Should -Match 'these copies could not be removed: \S+APP-VM-01\.vhdx, and APP-VM-01 was started again where it was\.'
+        $said | Should -Match 'The new place could not be cleaned to the end \(The network path was not found\)\.'
     }
 }

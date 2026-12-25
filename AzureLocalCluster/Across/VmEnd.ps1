@@ -111,7 +111,8 @@ function Close-AcrossMoved {
 }
 
 # The VM is on the node it was on, and nowhere else: it was not moved. A task that failed makes it a failure; a
-# role that was removed is put back, or said. What an earlier run did to the VM is said too, and fails no other VM.
+# role that was removed is put back, or said. What an earlier run did to the VM is said too, and fails no other VM. In a run that one
+# yes covers a VM that an earlier run took down is started again where it is: nobody is there to do it.
 # $Open: why its entry in the record stays open (Get-AcrossOpenEnd), or ''.
 function Close-AcrossStayed {
     param($Run, $Ctx, [string]$Word, [string]$Open = '')
@@ -121,6 +122,7 @@ function Close-AcrossStayed {
     if ($Word -like 'task * failed*') { $kind = 'failed' }
     $care = Restore-AcrossCare -Ctx $Ctx
     if ($care -like '*WITHOUT*' -and $Ctx.RoleRemoved) { $kind = 'failed' }
+    if ($Ctx.OneYes) { $care += Start-AcrossCutOff -Ctx $Ctx }
     $text += $care + (Get-AcrossOffEnd -Ctx $Ctx) + (Get-MoveOthersText -Others $Ctx.Where.Unasked) + $Open
     if ($Ctx.Entry -and -not $Open) { $null = Close-AcrossEntry -Entry $Ctx.Entry -Result $text }
     Add-AcrossResult -Run $Run -Name $Ctx.Name -On "$($Ctx.Node.Name)" -Kind $kind -Text $text -Why @($Ctx.Reasons)

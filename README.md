@@ -1326,12 +1326,19 @@ with the release.
   days with large ones. Once the step has moved a first VM from the one cluster to the other with every question, it offers one
   yes for the whole list. A table says from about when each VM is off and for how long. The VMs then move one after the other,
   each checked right before it is shut down. The run stops at the first VM that fails, or that comes back without its network
-  or its cluster role. That yes never deletes an old disk file, starts a VM that was off, turns a VM off that takes no
-  shut-down, or moves a domain controller.
+  or its cluster role. That yes never deletes an old disk file, starts a VM that was off (unless an earlier run of the step took
+  it down), turns a VM off that takes no shut-down, or moves a VM that the directory names a domain controller. S in the window
+  ends the run after the VM that is moving.
+- **A VM that ran does not stay off because one thing went wrong once (steps 5 and 16).** When it cannot be started again, at its
+  old place after a copy that failed or at its new one, the order is given again every minute: for some minutes with a person
+  at the window, for three days in a run with one yes. It is never started while one of the same id or name runs elsewhere. In
+  step 16 a VM gets an hour to shut down, and six hours in such a run, for its updates.
+- **The network of a VM that answers no ping is looked at too (step 16).** Before and after the move the wizard tries whether it
+  takes a connection on one of six ports. When it did neither before, its line says that its network is not proven.
 - **Step 16 works alone, on any server.** It needs no step before it. When a server lacks the commands of Hyper-V, because it is
   no Hyper-V host, task 16.1 installs them after your yes, as it does with those for clusters.
 - **Step 16** read `done` when its list was opened and left without a mark, and when VMs were there and none of them could
-  move as it is. It reads `not complete` now, as long as a VM is left on the old cluster.
+  move as it is. It reads `not complete` then.
 - **The helpers D, F and C** could read `done` for a RAID drive that nobody made, for a fix that failed before another one was
   looked at, and for a catch-up whose question was answered with no. **U** could read `done` for an update by an older
   version that broke off. A look at a list changes nothing now of what was done before it.

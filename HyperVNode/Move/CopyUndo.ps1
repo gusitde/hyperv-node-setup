@@ -141,33 +141,55 @@ function Clear-MoveCopyPlanned {
 # sentence. A VM that somebody has started there meanwhile runs already. A start that fails is ordered again (Start-MoveVMAgain).
 function Restore-MoveCopyVM {
     param($Plan, $Stop, [string]$Said, $Cfg)
-    if (-not $Stop.Ran) { return "$Said." }
+    return (Get-MoveBackText -Plan $Plan -Said $Said -Start (Start-MoveCopyBack -Plan $Plan -Stop $Stop -Cfg $Cfg))
+}
+
+# The start of Restore-MoveCopyVM alone: what Start-MoveVMAgain returns, or $null for a VM that did not run.
+function Start-MoveCopyBack {
+    param($Plan, $Stop, $Cfg)
+    if (-not $Stop.Ran) { return $null }
+    $at = @{ Id = "$($Plan.Row.id)"; But = (Get-MoveCopyFqdn -Plan $Plan -Side 'from'); Other = { Get-MoveCopyVM -Plan $Plan -Side 'to' } }
+    return (Start-MoveVMAgain -Cfg $Cfg -Name "$($Plan.Row.name)" -Vm $Stop.Vm @at -Read { Get-MoveCopyVM -Plan $Plan -Side 'from' })
+}
+
+# What became of the VM at its old place, behind what was put back ($Said). $Start: what Start-MoveCopyBack returned.
+function Get-MoveBackText {
+    param($Plan, [string]$Said, $Start)
     $name = "$($Plan.Row.name)"
-    $start = Start-MoveVMAgain -Cfg $Cfg -Name $name -Vm $Stop.Vm -Read { Get-MoveCopyVM -Plan $Plan -Side 'from' }
-    if ($start.Ran) { return "$Said, and $name runs where it was." }
-    if (-not $start.Why) { return "$Said, and $name was started again where it was." }
-    return "$Said. $name could NOT be started again where it was ($($start.Why)): start it there."
+    if ($null -eq $Start) { return "$Said." }
+    if ($Start.Ran) { return "$Said, and $name runs where it was." }
+    if (-not $Start.Why) { return "$Said, and $name was started again where it was." }
+    if ("$($Start.At)") { return "$Said. $name was NOT started again where it was: $($Start.Why)." }
+    return "$Said. $name could NOT be started again where it was ($($Start.Why)): start it there."
 }
 
 # After a move by copy that failed before the VM was imported at the destination: the planned VM
 # that Hyper-V made of the copy there is discarded (Clear-MoveCopyPlanned), the copies this run made
 # are removed, and the VM is started again where it was when it ran before. Returns the end of the
 # error sentence: what was put back, and what could not be. -Importing: it failed while Hyper-V took the copy in. The
-# import can have been done all the same: then nothing at the destination is touched (Get-MoveCopyThereText).
+# import can have been done all the same: then nothing at the destination is touched (Get-MoveCopyThereText). The VM is started
+# first of all: it is off, and the destination, which is cleaned after that, can be the one in trouble. No error of that cleaning
+# goes on to the caller.
 function Undo-MoveCopy {
     param($Plan, $Cfg, $Stop, [object[]]$List, [switch]$Importing)
+    $start = Start-MoveCopyBack -Plan $Plan -Stop $Stop -Cfg $Cfg
     $there = ''
     if ($Importing) { $there = Get-MoveCopyThereText -Plan $Plan }
     if ($there) {
         $off = "Nothing was taken off $(Get-MoveSideText -Plan $Plan -Side 'from')"
-        return "$(Restore-MoveCopyVM -Plan $Plan -Stop $Stop -Said $off -Cfg $Cfg) $there"
+        return "$(Get-MoveBackText -Plan $Plan -Said $off -Start $start) $there"
     }
-    $planned = Clear-MoveCopyPlanned -Plan $Plan -Cfg $Cfg
-    if ($planned) { $planned = " $planned" }
-    $left = @(Remove-MoveCopies -List $List)
+    $planned = ''
+    $left = @($List | Where-Object { $_ -and $_.Made } | ForEach-Object { "$($_.To)" })
+    try {
+        $planned = Clear-MoveCopyPlanned -Plan $Plan -Cfg $Cfg
+        if ($planned) { $planned = " $planned" }
+        $left = @(Remove-MoveCopies -List $List)
+    }
+    catch { $planned += " The new place could not be cleaned to the end ($((Get-MoveErrorLine $_).TrimEnd('.')))." }
     $said = 'Nothing was moved: the copies were removed'
     if ($left.Count -gt 0) { $said = "Nothing was moved, but these copies could not be removed: $($left -join '; ')" }
-    return "$(Restore-MoveCopyVM -Plan $Plan -Stop $Stop -Said $said -Cfg $Cfg)$planned"
+    return "$(Get-MoveBackText -Plan $Plan -Said $said -Start $start)$planned"
 }
 
 # Before the shut-down of a move by copy: a planned VM of its id at the destination (a copy read there
@@ -189,7 +211,7 @@ function Confirm-MoveCopyPlanned {
         ("Why:     a move by copy reads its copy there as a planned VM of the same id: step 5 moves $name only once this one is gone. " +
         "Discarding it touches no VM: $name stays on $(Get-MoveSideText -Plan $Plan -Side 'from')."),
         "Command: $(Get-MovePlannedRunText -Id "$($Plan.Row.id)" -Fqdn $fqdn)")
-    if (-not (Read-YesNo -Question "Discard the planned VM of $name on ${to}?" -Why $why)) {
+    if ($Cfg.NoQuestion -or -not (Read-YesNo -Question "Discard the planned VM of $name on ${to}?" -Why $why)) {
         throw "$name is not moved: the planned VM of its id on $to stays. Nothing was moved. Discard it there by hand: $hand"
     }
     $way = @{ Wmi = $false }
