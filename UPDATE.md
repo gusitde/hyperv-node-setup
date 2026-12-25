@@ -1,13 +1,14 @@
 # Update the wizard to 2.8.1 (from 2.8.0, 2.7.0, 2.6.1, 2.6.0, 2.5.2, 2.5.1 or 2.5.0)
 
-This page is for you when the wizard (Setup-HyperVNode) already runs on a server in version 2.7.0,
+This page is for you when the wizard (Setup-HyperVNode) already runs on a server in version 2.8.0, 2.7.0,
 2.6.1, 2.6.0, 2.5.2, 2.5.1 or 2.5.0 and you want version 2.8.1 there. It takes about five minutes, most of it the
 download. The update itself runs for about one minute.
 
-**Why 2.8.1.** It goes on from a new cluster that was built without the wizard, in the portal of Azure for
-example (letter C on the first page). It copies VMs faster and says how long each one will be off. And it
-repairs a fault of task 11.4 and two of the moves that were in 2.7.0. See "What is different for you in 2.8.1"
-below. When you come from an older version, read the parts about 2.7.0 and 2.6.1 too.
+**Why 2.8.1.** One typed yes can move a whole list of VMs from the old cluster to the new one (step 16), and a VM
+that ran does not stay off because one thing went wrong once. And it has all of 2.8.0: it goes on from a new cluster
+that was built without the wizard, in the portal of Azure for example (letter C on the first page), it copies VMs
+faster and says how long each one will be off, and it repairs a fault of task 11.4 and two of the moves that were in
+2.7.0. See "What is different for you in 2.8.1" below. When you come from an older version, read the parts about 2.7.0 and 2.6.1 too.
 
 **Is your new cluster there already, and the VMs still have to move?** Update first, then go to "From the old
 cluster to a new one that is there already" below.
@@ -297,8 +298,18 @@ it names the VM and the commands that put it right. Do not start that VM by hand
 
 ## What is different for you in 2.8.1
 
-If you have 2.8.0 already, only the next point is new for you; the ones after it came with 2.8.0.
+If you have 2.8.0 already, only the first six points are new for you; the ones after them came with 2.8.0.
 
+- **One typed yes can stand for a whole list of VMs (step 16).** It is offered once the step has moved a first VM on the
+  same way with every question. Enter, or any other word, and every question comes as before. See "You only want to move
+  the VMs?" above.
+- **A VM that ran is started again until it runs (steps 5 and 16).** 2.8.0 and older gave one order to start it. Now the
+  order is given again every minute: five times while somebody is at the window, and for up to three days in a run with
+  one yes. Before each order the wizard looks whether the VM runs on another server already.
+- **A VM gets an hour to shut down in step 16**, and six hours in a run with one yes. It was ten minutes.
+- **Step 16 installs the commands of Hyper-V too**, after your y, on a server that lacks them.
+- **A VM that answers no ping is looked at too (step 16).** The wizard tries six of its ports before and after the move,
+  and says at the end when its network is not proven.
 - **The first page says `done` only for what was done.** In 2.8.0 it could say so for step 16 when the list was left without a
   mark, for the RAID page (D) when no drive was made, for a fix (F) that failed before another one was looked at, and for
   the catch-up (C) after a no. No VM and no file depended on that word.
