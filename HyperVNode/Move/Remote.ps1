@@ -10,12 +10,14 @@ function Test-ClusterTools {
 }
 
 # Installs the cluster commands: the feature RSAT-Clustering-PowerShell, which brings the commands
-# only. Throws when Windows does not install it. Returns $true when Windows asks for a restart,
-# which this feature is not expected to do.
+# only; or, by its name, Hyper-V-PowerShell, the commands of Hyper-V without its role (step 16 on a
+# server that is no Hyper-V host). Throws when Windows does not install it. Returns $true when Windows
+# asks for a restart, which these features are not expected to do.
 function Install-ClusterTools {
+    param([string]$Feature = 'RSAT-Clustering-PowerShell')
     Reset-WindowContext
-    $result = Install-WindowsFeature -Name RSAT-Clustering-PowerShell -ErrorAction Stop
-    if (-not $result.Success) { throw 'Install-WindowsFeature RSAT-Clustering-PowerShell did not succeed.' }
+    $result = Install-WindowsFeature -Name $Feature -ErrorAction Stop
+    if (-not $result.Success) { throw "Install-WindowsFeature $Feature did not succeed." }
     return ("$($result.RestartNeeded)" -ne 'No')
 }
 

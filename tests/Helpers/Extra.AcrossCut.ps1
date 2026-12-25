@@ -2,6 +2,10 @@
 # AZL-OLD to AZN-01 of AZL-NEW: its entry in the record, the record itself, and what that run left of the VM. Fictional
 # names only. ASCII only.
 
+# For the guard of chapter 2 (S-C2DRY-8, see Extra.Across.ps1): two more of the wizard's own functions of step 16 that carry a changing verb and
+# change nothing on a server: they note in the run what was read.
+$global:HVAcrossOwn = @($global:HVAcrossOwn) + @('Set-AcrossLeftDoubt', 'Set-AcrossRunStop', 'Set-AcrossOneYesCfg')
+
 # An entry of the record for APP-VM-01: as a run that was cut off left it, unless told otherwise.
 function global:New-HVAcrossStarted {
     param([string]$StartedAt = '2026-12-20T10:00:00Z', [string]$Result = 'started', [string]$EndedAt = '', [object[]]$Kept = @())

@@ -28,9 +28,10 @@
                 'CHANGES THIS SERVER'
             )
             What = @(
-                'installs the Windows feature RSAT-Clustering-PowerShell on this server: the PowerShell commands',
-                'for a failover cluster. Nothing else comes with it: no cluster service, no restart, and this',
-                'server does not become a node. The task is left out when the commands are there already.'
+                'installs what this server lacks of two Windows features: RSAT-Clustering-PowerShell, the',
+                'PowerShell commands for a failover cluster, and Hyper-V-PowerShell, those of Hyper-V. Nothing',
+                'else comes with them: no cluster service, no Hyper-V role, no restart, and this server does not',
+                'become a node. The task is left out when the commands are there already.'
             )
             Why = @(
                 'the volumes of a cluster and the cluster role of a VM are read with these commands, and a role',
@@ -38,7 +39,7 @@
                 'refused.'
             )
             Risk = @()
-            Command = 'Install-WindowsFeature -Name RSAT-Clustering-PowerShell'
+            Command = 'Install-WindowsFeature -Name RSAT-Clustering-PowerShell, Hyper-V-PowerShell (what is missing)'
             Shows = @()
             Ask = 'Install the cluster commands on this server?'
             Word = ''
@@ -104,7 +105,9 @@
                 'yes), and delete its old disk files on the old cluster (V.7, after the typed word yes; any',
                 'other answer keeps them). The entry of a VM goes into the record',
                 'HyperV-Node.cluster-moves.json before anything is changed for it. After a VM that failed no',
-                'further VM is started.'
+                'further VM is started. Once a VM has moved on this way, one typed yes can stand for the',
+                'questions of all marked VMs: they then move one after the other without a question, no old disk',
+                'file is deleted, and the run stops at the first VM that does not end as it should.'
             )
             Why = @(
                 'the workloads leave the old cluster one by one, each only after a read showed that it can,',

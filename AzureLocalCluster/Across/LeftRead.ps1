@@ -37,14 +37,15 @@ function Get-AcrossLeftLost {
 }
 
 # Asks that server itself whose node it is, when its cluster shows it as up: what the cluster said of it can be hours old. When it is a node
-# of another one, or does not say, it is lost all the same, and what was seen through its name counts as not looked at.
+# of another one, or does not say, it is lost all the same, and what was seen through its name counts as not looked at: neither that the
+# old files are there, nor that they are gone.
 function Set-AcrossLeftDoubt {
     param($Now, $From)
     $node = @($From.Nodes | Where-Object { $_ -and (Get-AcrossOwn -Node $_) -eq "$($Now.Entry.fromNode)" })[0]
     $doubt = Get-AcrossNodeDoubt -Fqdn "$($node.Fqdn)" -Of "$($From.Name)"
     if (-not $doubt) { return }
     $Now.Lost = "that server $doubt"
-    foreach ($file in @($Now.Old | Where-Object { $_ })) { $file.State = 'unread' }
+    $Now.Old = @(Get-AcrossLeftOld -Now $Now -From $null)
 }
 
 # The folder that the copy of an entry was to fill, as it is now: @{ Of; Say } ($Now as Read-AcrossLeftOne builds it; $Cluster: the

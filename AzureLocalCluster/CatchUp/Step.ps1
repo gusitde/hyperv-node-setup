@@ -2,7 +2,8 @@
 # and what is left is shown. Its six tasks are data (CatchUp/Tasks.psd1) and run through the task engine, as the tasks of a step do. No
 # server is changed. What a task reads stays in $Ctx.CatchUp for the tasks after it: Own (the files of this wizard), New (the new
 # cluster), Old (the old one), Here (the VMs on this server), Room (what the lines K-4 and K-5 mean for the order of the work), Changes,
-# Taken and LeftOut (what task CU.5 found different, whether the file has it, and why it could not compare), and Lines (for the page).
+# Taken and LeftOut (what task CU.5 found different, whether the file has it, and why it could not compare), Asked (its question was put and
+# not answered with yes), and Lines (for the page).
 
 # The texts of the catch-up. A file that is missing or cannot be read is said in a plain sentence.
 function Get-CatchUpEntry {
@@ -99,7 +100,8 @@ function Write-CatchUpHead {
     foreach ($task in @($Entry.Tasks)) { Write-Line 'INFO' "$($task.Id) $($task.Name): $($task.Does)" }
 }
 
-# The catch-up, started from the first page. Returns its exit code, as a step does.
+# The catch-up, started from the first page. Returns its exit code, as a step does. After a no to its question nothing was taken over, and
+# its own list says that this is left: that is 2, stopped by the person, and not done.
 function Invoke-CatchUp {
     param($Cfg)
     if (-not (Test-CanAsk)) {
@@ -110,9 +112,11 @@ function Invoke-CatchUp {
     $steps = @($entry.Tasks | ForEach-Object { New-ChapterTwoFlowStep -Data $_ })
     Write-CatchUpHead -Entry $entry
     $ctx = @{ Exit = $null; Restart = $false; Cfg = $Cfg; CatchUp = @{ Own = $null; New = $null; Old = $null; Here = $null; Room = @{}
-            Changes = @(); Taken = $false; LeftOut = ''; Lines = @() } }
+            Changes = @(); Taken = $false; Asked = $false; LeftOut = ''; Lines = @() } }
     $run = Invoke-ChapterTwoSteps -Steps $steps -Ctx $ctx
     Write-DetailStepRows -Rows $run.Rows
     Write-FlowSummary -Title 'Catch up' -Kind 'no server was changed' -Rows $run.Rows
-    return [int]$run.Exit
+    $code = [int]$run.Exit
+    if ($code -eq 0 -and $ctx.CatchUp.Asked) { $code = 2 }
+    return $code
 }

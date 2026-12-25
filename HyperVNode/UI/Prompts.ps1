@@ -59,6 +59,18 @@ function Clear-PendingInput {
     catch { $null = $_ }
 }
 
+# The keys that somebody typed into this window meanwhile, as text: they are taken, and no question gets them. '' without a keyboard. Key-up events are
+# read too, for a read of the next key-down alone would wait.
+function Read-PendingKeys {
+    $text = ''
+    try {
+        if (Test-InputRedirected) { return '' }
+        while ($Host.UI.RawUI.KeyAvailable) { $text += "$($Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown,IncludeKeyUp').Character)" }
+    }
+    catch { $null = $_ }
+    return $text
+}
+
 # The line of a question. Like every text here it is broken between its words in a narrower window (Core/Window.ps1).
 function Write-Question {
     param([string]$Question)

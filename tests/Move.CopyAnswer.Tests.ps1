@@ -69,7 +69,7 @@ Describe 'The move by copy: an import whose answer was lost' {
         $said | Should -Match "$([regex]::Escape("When the list of VMs there shows APP-COPY03, never start it there. Before the next try: $($script:Take)"))\z"
 
         $said = Get-AnswerError -There 'nothing'
-        $global:HVAnswerDone | Should -Be @('import', 'files removed', 'started where it was')
+        $global:HVAnswerDone | Should -Be @('import', 'started where it was', 'files removed')
         $said | Should -BeLike '*Nothing was moved: the copies were removed, and APP-COPY03 was started again where it was.'
     }
 }

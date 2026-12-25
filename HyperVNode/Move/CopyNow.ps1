@@ -84,7 +84,9 @@ $script:MoveSourceAsk = @{ Tries = 20; Seconds = 15; Reads = 3 }
 # that comes back): a question that ends with an error is asked again for some minutes. The last error goes to the caller.
 function Get-MoveSourceAnswer {
     param($Plan, [scriptblock]$Ask)
-    $wait = 'The copy is kept, and the server is asked again for some minutes.'
+    $long = 'some minutes'
+    if ($script:MoveSourceAsk.Tries -gt 100) { $long = "at most $([int]($script:MoveSourceAsk.Tries * $script:MoveSourceAsk.Seconds / 3600)) hours" }
+    $wait = "The copy is kept, and the server is asked again for $long."
     for ($try = 1; $try -lt $script:MoveSourceAsk.Tries; $try++) {
         try { return (& $Ask) } catch { $why = (Get-MoveErrorLine $_).TrimEnd('.') }
         if ($try -eq 1) { Write-Line 'WARN' "$(Get-MoveSideText -Plan $Plan -Side 'from') does not answer: $why. $wait" }
@@ -178,7 +180,8 @@ function Get-MoveCopyAutoText {
 }
 
 # After an import that ended with an error: why the files of the copy stay where they are, as sentences, or '' when they can be removed. An
-# import can be done although its answer was lost: the copy is a VM there then, on these files, and nobody deletes the disks of a VM.
+# import can be done although its answer was lost: the copy is a VM there then, on these files, and nobody deletes the disks of a VM. When it
+# runs there, somebody has brought it to work: it is the VM from then on, and nobody is told to take it away.
 function Get-MoveCopyThereText {
     param($Plan)
     $name = "$($Plan.Row.name)"
@@ -190,6 +193,11 @@ function Get-MoveCopyThereText {
             "$($Plan.Folder). When the list of VMs there shows $name, never start it there. Before the next try: $drop")
     }
     if (-not $vm) { return '' }
+    if ("$($vm.State)" -eq 'Running') {
+        $from = Get-MoveSideText -Plan $Plan -Side 'from'
+        return ("The one on $to runs, and it is the VM now, with the newest data: its files stay in $($Plan.Folder). Never start the one on $from. Take " +
+            "that one off once you have seen that everything works.$(Get-MoveCopyAutoText -Plan $Plan -Side 'from')")
+    }
     return ("Hyper-V on $to took the copy in all the same: it is registered there too, $("$($vm.State)".ToLowerInvariant()), and its files stay in " +
         "$($Plan.Folder). Never start it there. Before the next try: $drop")
 }

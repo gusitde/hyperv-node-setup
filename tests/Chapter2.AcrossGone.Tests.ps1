@@ -1,5 +1,5 @@
 # Step 16 of chapter 2 for real, when a server goes over from the cluster that the VMs leave to the one that takes them while a run waits, or
-# went over before it: what is deleted, and what a person is told to do (S-ACROSS-125 to -129, -138, -139). The stand-ins: Extra.Across.ps1,
+# went over before it: what is deleted, and what a person is told to do (S-ACROSS-125 to -129, -138, -139, -141). The stand-ins: Extra.Across.ps1,
 # Extra.AcrossCut.ps1 and Extra.AcrossTwin.ps1. Fictional names only. ASCII only.
 
 BeforeAll {
@@ -193,6 +193,35 @@ Describe 'Step 16: nobody is sent for old files to a server that went over' {
             if (-not $case.Mute) { continue }
             $after | Should -Match "Its old disk files could not be looked at, and may still be on AZL-OLD: .*\. Look there $($script:Look): " -Because $because
         }
+    }
+
+    # Given the same, with the VM settled on AZN-01 in another folder, so that nothing lies under the path of the old file on AZL-N3 of AZL-NEW;
+    # When task 16.4 reads that move while AZL-OLD does not answer; Then the old file still has its line, on AZL-OLD, and the entry of the move
+    # stays open; So that files on the old cluster are not lost from sight because another server does not have them; As measured by the
+    # lines and the record.
+    It 'S-ACROSS-141: an old file is not called gone because the server that bears the old name does not have it' {
+        Reset-HVTwin -New 'AZN-01'
+        $global:HVMuteCluster = ''
+        Mock Get-ClusterNode {
+            if ("$Cluster" -eq $global:HVMuteCluster) { throw 'The RPC server is unavailable.' }
+            Get-HVAcrossStates -Cluster "$Cluster"
+        }
+        Set-HVAcrossState -Node 'AZL-N3' -State 'Up'
+        Set-HVTwinReached -On 'AZN-01'
+        $global:HVAcross.Roles['AZL-NEW'] = @{}
+        $global:HVGoneCase = 'there'
+        Mock Get-MoveKeptFile { @{ Path = "$Path"; Open = "$Path"; State = $global:HVGoneCase; Bytes = [int64]21474836480 } }
+        Mock Show-ReportPages {
+            Move-HVTwinOver
+            $global:HVMuteCluster = 'AZL-OLD'
+            $global:HVGoneCase = 'gone'
+            $global:HVAcross.Roles['AZL-NEW'] = @{ '11111111-1111-4111-8111-111111111111' = 'APP-VM-01' }
+            Write-Line 'INFO' 'NOW'
+        }
+        $null = Invoke-HVAcrossRun -Answers 'n', 'y', 'y'
+        $after = ((Get-HVAcrossText) -split 'INFO NOW')[1]
+        $after | Should -Match "Its old disk files could not be looked at, and may still be on AZL-OLD: .*\. Look there $($script:Look): " -Because $after
+        Get-HVAcrossResults | Should -Not -Match 'nothing of it is left'
     }
 
     # Given AZL-N3 was down when task V.7 asked for the typed word, and the question named it as a risk; When it is up right before the delete and

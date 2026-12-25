@@ -141,6 +141,7 @@ function Get-CatchUpTakeLeftOut {
     if ($seen.Taken -and $more -eq 0) { return 'nothing is new: the parameters file says already what was read' }
     Write-CatchUpPlan -Ctx $Ctx -Step $Step -File $file
     Write-CatchUpEnds -Step $Step
+    $seen.Asked = $true
     return ''
 }
 
@@ -178,6 +179,7 @@ function Save-CatchUpTaken {
     foreach ($name in @($Step.Data.Copies)) { Write-Line 'INFO' "Kept as it was: $name" }
     foreach ($number in @($Step.Data.Marks)) { Save-PhaseResult -Phase $number -Code 0 -Outside }
     $Ctx.CatchUp.Taken = $true
+    $Ctx.CatchUp.Asked = $false
     Save-CatchUpEnds -Step $Step
 }
 

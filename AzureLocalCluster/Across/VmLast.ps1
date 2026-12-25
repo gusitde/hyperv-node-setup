@@ -22,6 +22,7 @@ function Get-AcrossStartLeftOut {
     $left = Get-AcrossAfterLeftOut -Ctx $Ctx
     if ($left) { return $left }
     if ("$($Ctx.StateBefore)" -eq 'Running') { return "$($Ctx.Name) ran when task V.1 read it: task V.3 started it again" }
+    if ($Ctx.OneYes -and -not (Get-AcrossOffSince -Ctx $Ctx)) { return 'the one yes for this run starts no VM that was off: it stays off' }
     return ''
 }
 
@@ -158,6 +159,7 @@ function Set-AcrossOldText {
     $left = Get-AcrossAfterLeftOut -Ctx $Ctx
     if ($left -and $Ctx.Moved) { return "${left}: its old disk files stay on $($Ctx.Node.Name)" }
     if ($left) { return $left }
+    if ($Ctx.OneYes) { return "the one yes for this run deletes no file: its old disk files stay on $($Ctx.Node.Name)" }
     $doubt = Get-AcrossOldDoubt -Ctx $Ctx
     if ($doubt) { return "${doubt}: nothing is deleted there" }
     $now = @(Get-AcrossOldFiles -Ctx $Ctx)

@@ -17,7 +17,7 @@ it in a browser from the unzipped folder.
   <br><sub>The first page, from a stored run on the stand-in server. All names are made up.</sub>
 </p>
 
-**At a glance** (`V 2.8.0`): eighteen steps in two chapters, chosen by number on one first page,
+**At a glance** (`V 2.8.1`): eighteen steps in two chapters, chosen by number on one first page,
 every change a task of its own with its command, a sizing report on one page that needs no internet, four pages to read
 before the first run, thirteen stored end-to-end runs, 65 numbered lab checks (L1 to L65) and more
 than 7,600 automated tests that need no server.
@@ -234,14 +234,14 @@ workloads) is written; its chapters 2 and 3 (the new cluster, more nodes, the cl
 Until then, the wizard's own chapter 2 is described in
 [Chapter 2: build the new Azure Local cluster](#chapter-2-build-the-new-azure-local-cluster) below.
 
-1. Download `HyperV-Node-Setup-2.8.0.zip` from the
+1. Download `HyperV-Node-Setup-2.8.1.zip` from the
    [releases page](https://github.com/gusitde/hyperv-node-setup/releases). Each release holds
    `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the release notes. A version that has not
    yet run on a real server is marked as a pre-release there.
 2. Compare the SHA-256 before you unzip. If it is not the same, do not use the file.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.8.0.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.8.1.zip -Algorithm SHA256
    ```
 
 3. If Windows shows **Unblock** in the properties of the zip, check it before you unzip. Unzip it and
@@ -271,9 +271,12 @@ notes of the steps, the scan, the reports and the records next to the script. Th
 them, so the steps you have done stay done. It changes nothing on the server but the folder of the
 wizard.
 
-For the update from 2.7.0, 2.6.1, 2.6.0, 2.5.2, 2.5.1 or 2.5.0 to 2.8.0 there is a page of its own, with what the screen shows at each
+For the update from 2.8.0, 2.7.0, 2.6.1, 2.6.0, 2.5.2, 2.5.1 or 2.5.0 to 2.8.1 there is a page of its own, with what the screen shows at each
 task, how to go back, what to do when it stops, and how to go on when your new cluster was built without the wizard:
 [UPDATE.md](UPDATE.md).
+
+**You only move VMs from an old Azure Local cluster to a new one?** That is step 16 alone, and
+[MOVE-VMS.md](MOVE-VMS.md) is the one page for that day.
 
 **First, on the server**
 
@@ -321,7 +324,7 @@ of them by SHA-256, and read every other file before and after to show that it w
 last lines say so. For example, on a server where the wizard had saved 97 files:
 
 ```
-  OK    C:\Program Files\HyperV-Node-Setup holds version 2.8.0 now: 475 file(s) of the wizard, each the same as in this folder (SHA-256).
+  OK    C:\Program Files\HyperV-Node-Setup holds version 2.8.1 now: 477 file(s) of the wizard, each the same as in this folder (SHA-256).
   OK    97 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.migration.html, HyperV-Node.moves.json, ..., and 84 log and support file(s).
 ```
 
@@ -641,6 +644,9 @@ a server in the field, and each is a line that the wizard reads before it acts:
   answered with the name of the node or the service tag of the server, typed.
 
 **What changed, newest first**
+
+- **25 December 2026, evening (2.8.1): the first page says done only for what was done.** An independent reader of 2.8.0 found
+  five cases in which it said more than that, and one more was found while they were repaired. See "What is new" below. No VM and no file depended on it.
 
 - **24 and 25 December 2026: the wizard goes on from a cluster that was built without it, and step 17 begins.**
   - **Letter C on the first page, "Catch up".** It asks which cluster is the new one and which the old one, and
@@ -1316,6 +1322,32 @@ with the release.
   byte, so the SHA-256 in the release notes can be made again from the repository at the tag.
 
 ## What is new
+
+**2.8.1: one yes for a whole list of VMs, and a first page that says done only for what was done**
+
+- **One typed yes can move all marked VMs (step 16).** Up to now somebody had to answer four or five questions for each VM, for
+  days with large ones. Once the step has moved a first VM from the one cluster to the other with every question, it offers one
+  yes for the whole list. A table says from about when each VM is off and for how long. The VMs then move one after the other,
+  each checked right before it is shut down. The run stops at the first VM that fails, or that comes back without its network
+  or its cluster role. That yes never deletes an old disk file, starts a VM that was off (unless an earlier run of the step took
+  it down), turns a VM off that takes no shut-down, or moves a VM that the directory names a domain controller. S in the window
+  ends the run after the VM that is moving.
+- **A VM that ran does not stay off because one thing went wrong once (steps 5 and 16).** When it cannot be started again, at its
+  old place after a copy that failed or at its new one, the order is given again every minute: for some minutes with a person
+  at the window, for three days in a run with one yes. It is never started while one of the same id or name runs elsewhere. In
+  step 16 a VM gets an hour to shut down, and six hours in such a run, for its updates.
+- **The network of a VM that answers no ping is looked at too (step 16).** Before and after the move the wizard tries whether it
+  takes a connection on one of six ports. When it did neither before, its line says that its network is not proven.
+- **Step 16 works alone, on any server.** It needs no step before it. When a server lacks the commands of Hyper-V, because it is
+  no Hyper-V host, task 16.1 installs them after your yes, as it does with those for clusters.
+- **Step 16** read `done` when its list was opened and left without a mark, and when VMs were there and none of them could
+  move as it is. It reads `not complete` then.
+- **The helpers D, F and C** could read `done` for a RAID drive that nobody made, for a fix that failed before another one was
+  looked at, and for a catch-up whose question was answered with no. **U** could read `done` for an update by an older
+  version that broke off. A look at a list changes nothing now of what was done before it.
+- **Old disk files stay in sight (step 16).** When the server that held them is a node of the new cluster by now, and does
+  not have them, they are still named on the old cluster, and the move is not called settled.
+- Everything else is as in 2.8.0.
 
 **2.8.0: the wizard goes on from a cluster that was built without it, and moves large VMs faster**
 
