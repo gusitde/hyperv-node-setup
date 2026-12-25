@@ -5,16 +5,20 @@
 # lists the others: each with its size, the time it was last written and what it is, and what a reader sees.
 
 # The wizard's files that hold no VM list, each with what it is (CONTENTS.txt says it): the notes of the steps,
-# the answers, the record of the moves and its copy, the record and the commands of the delegation, the names of
-# the ports, the RAID notes.
+# the answers, the records of the moves (step 5 with its copy, step 16), the parameters of the new cluster, the
+# record and the commands of the delegation, the names of the ports, the RAID notes.
 $script:SupportStateKinds = [ordered]@{ 'HyperV-Node.phases.json' = 'the notes of the steps'; 'HyperV-Node.answers.json' = 'the answers'
     'HyperV-Node.moves.json' = 'the record of the moves'; 'HyperV-Node.moves.json.bak' = 'the copy of the record of the moves'
+    'HyperV-Node.cluster-moves.json' = 'the record of the moves of step 16'; 'HyperV-Node.newcluster.json' = 'the parameters of the new cluster'
     'HyperV-Node.delegation-record.json' = 'the record of the delegation'; 'HyperV-Node.delegation-commands.txt' = 'the commands of the delegation'
     'HyperV-Node.port-names.json' = 'the names of the ports'; 'HyperV-Node.raid.json' = 'the RAID notes'
 }
-# The files with the VM list of the site, each with what it is: the scan, the VM list, the sizing report, the migration report.
+# The files that name VMs of the site which no move touched, each with what it is: the scan, the VM list, the sizing report, the migration
+# report, the page of step 16, the notes of step 11 (every VM of a paused node) and of step 17 (the disk files on the old volumes).
 $script:SupportVmListKinds = [ordered]@{ 'HyperV-Node.scan.json' = 'the scan: the VMs of both sides'; 'HyperV-Node.vms.csv' = 'the VM list'
     'HyperV-Node.report.html' = 'the sizing report'; 'HyperV-Node.migration.html' = 'the migration report'
+    'HyperV-Node.cluster-move.html' = 'the page of step 16'; 'HyperV-Node.drain.json' = 'the notes of step 11: the VMs of a paused node'
+    'HyperV-Node.takedown.json' = 'the notes of step 17: what the old cluster leaves'
 }
 # The logs, by the end of their names, each with what it is (the detail log first: its name ends in .log as well).
 $script:SupportLogKinds = [ordered]@{ '.detail.log' = 'the detail log of a run: every line, question, answer, task and error, with its time'
@@ -84,7 +88,8 @@ function Get-SupportFileFacts {
 # was last written (UTC) and what it is, in the order of the zip.
 function Get-SupportListText {
     param([string]$ZipName, $Facts, [bool]$WithVmList)
-    $lines = @("$ZipName, written $(Get-DetailUtcText): $(@($Facts).Count) files and this list.", (Get-SupportZipSaid -WithVmList $WithVmList),
+    $lines = @("$ZipName, written $(Get-DetailUtcText): $(@($Facts).Count) files and this list.",
+        (Get-SupportZipSaid -WithVmList $WithVmList -Names @($Facts | ForEach-Object { $_.Name })),
         'Each file is taken as it was when the zip was written. Per file: its name | its size | when it was last written (UTC) | what it is.', '')
     foreach ($f in @($Facts)) { $lines += "$($f.Name) | $(Format-Number $f.Bytes) bytes | $(Get-DetailUtcText -Time $f.Time) | $($f.Kind)" }
     return (($lines -join "`r`n") + "`r`n")
@@ -142,11 +147,12 @@ function Write-SupportZip {
     }
 }
 
-# What a reader of the zip sees, in one sentence.
+# What a reader of the zip sees, in one sentence. $Names: the files of the zip.
 function Get-SupportZipSaid {
-    param([bool]$WithVmList)
+    param([bool]$WithVmList, [string[]]$Names = @())
     $list = ''
-    if ($WithVmList) { $list = ', and the VM list of both sides with the size of every VM' }
+    if ($Names -contains 'HyperV-Node.newcluster.json') { $list = ', the addresses of the new cluster and its place in Azure' }
+    if ($WithVmList) { $list += ', and the VM list of both sides with the size of every VM' }
     return ('A reader of the zip sees the names of this server, of the cluster and its nodes, of the accounts that signed in ' +
         "and of the VMs that were touched$list. It holds no password.")
 }
@@ -159,8 +165,8 @@ function Invoke-SupportZip {
     Write-Line 'INFO' 'It only reads, and writes one zip file next to the script.'
     Save-DetailEvents
     $folder = Split-Path -Parent (Get-OutputPath -Name 'HyperV-Node.phases.json')
-    $why = @('The scan, the VM list (HyperV-Node.vms.csv) and the two reports name every VM of both sides, with its size.',
-        'Without them the zip names the VMs that the logs name: those that were touched.')
+    $why = @('The scan, the VM list (HyperV-Node.vms.csv), the reports, and the notes of steps 11 and 17 name the VMs',
+        'of both sides, with their size. Without them the zip names the VMs that the logs name: those that were touched.')
     $withList = Read-YesNo -Question 'Put the files with the VM list of this site into the zip as well?' -Why $why
     $files = @(Get-SupportFiles -Folder $folder -WithVmList $withList)
     if ($files.Count -eq 0) { Write-Line 'WARN' "No log and no file of the wizard is in $folder`: no zip was written."; return 1 }
@@ -173,6 +179,6 @@ function Invoke-SupportZip {
     $bytes = (New-Object System.IO.FileInfo($path)).Length
     $size = "$(Format-Number ($bytes / 1MB) 1) MB, $(Format-Number $bytes) bytes"
     Write-Line 'OK' "Written: $path ($size, $($files.Count) files and their list $script:SupportListName)."
-    Write-Line 'INFO' (Get-SupportZipSaid -WithVmList $withList)
+    Write-Line 'INFO' (Get-SupportZipSaid -WithVmList $withList -Names @($facts | ForEach-Object { $_.Name }))
     return 0
 }

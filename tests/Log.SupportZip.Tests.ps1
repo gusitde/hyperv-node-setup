@@ -118,6 +118,38 @@ Describe 'The first page: the zip of the logs for support' {
         $read.Lengths[1] | Should -Be 8
         @($read.List | Where-Object { $_ -like 'HyperV-Node_20260131-111500.log | *' }) | Should -BeLike '* | 8 bytes | *'
     }
+    # S-LOG-17 The files that chapter 2 keeps go into the zip too: the record of step 16 and the parameters of the new cluster without a
+    #          yes; the page of step 16 and the notes of steps 11 and 17, which name VMs that no move touched, only after it.
+    #   Given   the folder of the script holds the record of the moves of step 16, the parameters of the new cluster, the page of
+    #           step 16 and the notes of steps 11 and 17,
+    #   When    helper L is chosen with no, and then with yes to the VM list,
+    #   Then    the first zip holds the record and the parameters, the second all five; CONTENTS.txt says of each what it is; and a
+    #           reader is told of the addresses of the new cluster and its place in Azure, but not when the zip has no parameters,
+    #   So that support sees what became of each VM of step 16 without a second file, and the sender knows what they send,
+    #   As measured by the entries of both zips, the lines of CONTENTS.txt and the printed line.
+    It 'S-LOG-17: the record of step 16 and the parameters of the new cluster are in the zip; what names other VMs of chapter 2 only after the yes' {
+        $folder = Get-HVFolder
+        $always = [ordered]@{
+            'HyperV-Node.cluster-moves.json' = 'the record of the moves of step 16'; 'HyperV-Node.newcluster.json' = 'the parameters of the new cluster'
+        }
+        $asked = [ordered]@{
+            'HyperV-Node.cluster-move.html' = 'the page of step 16'; 'HyperV-Node.drain.json' = 'the notes of step 11: the VMs of a paused node'
+            'HyperV-Node.takedown.json' = 'the notes of step 17: what the old cluster leaves'
+        }
+        foreach ($name in @(@($always.Keys) + @($asked.Keys))) { [System.IO.File]::WriteAllText([System.IO.Path]::Combine($folder, $name), "content of $name") }
+        Set-HVAnswers @('n', 'y')
+        1..2 | ForEach-Object { Invoke-SupportZip -Cfg (New-HVCfg) | Should -Be 0 }
+        $zips = @(Get-HVLineMatch '^OK Written: ' | ForEach-Object { Read-HVZipList -Path (($_ -replace '^OK Written: ', '') -replace ' \(.*$', '') })
+        $zips[0].Names | Should -Be @(@('CONTENTS.txt') + @($always.Keys))
+        $zips[1].Names | Should -Be @(@('CONTENTS.txt') + @($always.Keys) + @($asked.Keys))
+        foreach ($name in @($always.Keys)) { @($zips[0].List | Where-Object { $_ -like "$name | *" }) | Should -BeLike "* | $($always[$name])" }
+        foreach ($name in @($asked.Keys)) { @($zips[1].List | Where-Object { $_ -like "$name | *" }) | Should -BeLike "* | $($asked[$name])" }
+        $place = 'that were touched, the addresses of the new cluster and its place in Azure'
+        $zips[0].List[1] | Should -BeLike "*$place. It holds no password."
+        $zips[1].List[1] | Should -BeLike "*$place, and the VM list of both sides with the size of every VM. It holds no password."
+        @(Get-HVLineMatch "^INFO A reader of the zip sees .*$place").Count | Should -Be 2
+        Get-SupportZipSaid -WithVmList $true -Names @('HyperV-Node.answers.json') | Should -Not -Match 'Azure'
+    }
     # S-LOG-14 After a failed task, one line names helper L: at the first page after each such entry, at the end of a run only when the
     #          first page did not say it in this run.
     #   Given   a run whose first page runs a step that ends with a failed task (exit code 3), then Exit; a run that does one step
