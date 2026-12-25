@@ -130,7 +130,8 @@ function Import-MoveCopy {
 }
 
 # Starts the VM at the destination and, when it gave a heartbeat before, waits for it to give one
-# again. A VM that does not answer in time is said with a WARN: it is registered and started.
+# again. A VM that does not answer in time is said with a WARN: it is registered and started. Returns nothing, or for
+# such a VM the words that say why its old disk files stay (Remove-MoveCopyOld).
 function Start-MoveCopyVM {
     param($Plan, $Cfg, [string]$Beat)
     $name = "$($Plan.Row.name)"
@@ -142,53 +143,12 @@ function Start-MoveCopyVM {
     $now = "$(@(Wait-ForValue @wait)[0])"
     if ($now -like 'Ok*') { Write-Line 'OK' "$name answers again (heartbeat $now)."; return }
     Write-Line 'WARN' "$name is started, but it gave no heartbeat within $($Cfg.GuestStopMinutes) minutes (now: $now): look at its screen."
-}
-
-# Removes the old disk files at the source after the typed yes and looks for each of them again
-# (Get-MoveFileNow). Returns @{ There; Unread }: the files that are still there, and those that could
-# not be looked at any more. A node that stops answering must never read as files that are gone.
-function Remove-MoveOldFiles {
-    param($Plan, [object[]]$Old)
-    $left = @{ There = @(); Unread = @() }
-    foreach ($file in @($Old)) {
-        Remove-Item -LiteralPath $file.From -Force -ErrorAction SilentlyContinue
-        $now = Get-MoveFileNow -Fqdn (Get-MoveCopyFqdn -Plan $Plan -Side 'from') -Path "$($file.Source)"
-        if ($now.State -eq 'there') { $left.There += $file }
-        if ($now.State -eq 'unread') { $left.Unread += $file }
-    }
-    return $left
-}
-
-# The old disk files at the source, once the VM is the copy: kept and named when the run asked for
-# it (Plan.Keep: Write-MoveKept; the compare of the copies is the same either way); else removed
-# when each copy was read back and is the same file (the setting CopyVerify says hash); left where
-# they are, and named, when the copies were compared by their size only. A file that is still there,
-# or that could not be looked at, stays in the plan (Plan.Kept), so that the record and the migration
-# report name it after a yes too.
-function Remove-MoveCopyOld {
-    param($Plan, $Cfg, [object[]]$List)
-    $from = Get-MoveSideText -Plan $Plan -Side 'from'
-    $old = @($List | Where-Object { $_.Kind -eq 'disk' })
-    if ($Plan.Keep) { Write-MoveKept -Plan $Plan -Old $old; return }
-    if ("$($Cfg.CopyVerify)" -eq 'size') {
-        Write-Line 'WARN' ("The old disk files on $from are left where they are, because the copies were compared by their size only: " +
-            "$(@($old | ForEach-Object { $_.Source }) -join '; '). $(Get-MoveKeptLater -Plan $Plan -Old $old)")
-        return
-    }
-    $left = Remove-MoveOldFiles -Plan $Plan -Old $old
-    Set-MovePlanKept -Plan $Plan -List @($left.There + $left.Unread)
-    if ($left.There.Count + $left.Unread.Count -eq 0) { Write-Line 'INFO' "The old disk files on $from are removed: the VM is the copy now."; return }
-    $lines = @(@{ Files = $left.There; Said = 'could not be removed' }
-        @{ Files = $left.Unread; Said = "could not be looked at after their removal ($from did not answer), so they may still be there" })
-    foreach ($line in @($lines | Where-Object { $_.Files.Count -gt 0 })) {
-        Write-Line 'WARN' ("The old disk files on $from $($line.Said): $(@($line.Files | ForEach-Object { $_.Source }) -join '; '). " +
-            "They are not used any more. $(Get-MoveKeptLater -Plan $Plan -Old $line.Files)")
-    }
+    return "$name answered before the move and does not answer at its new place yet"
 }
 
 # After the VM is registered at the destination: it is taken off the source (Remove-MoveCopySource: the
 # copy at the destination is the VM now), started again when it ran before, and its old disk files
-# at the source are removed, or kept when the run asked for it (Remove-MoveCopyOld). The files are
+# at the source are removed, or kept when the run asked for it or somebody still needs them (Move/CopyOld.ps1). The files are
 # noted in the plan as soon as the VM is off its source, whatever the run answered: they are a second
 # copy from then on, also when the VM does not start at the destination.
 function Complete-MoveCopy {
@@ -197,12 +157,13 @@ function Complete-MoveCopy {
     $from = Get-MoveSideText -Plan $Plan -Side 'from'
     Remove-MoveCopySource -Plan $Plan -Cfg $Cfg -Stop $Stop -List $List
     Set-MovePlanKept -Plan $Plan -List $List
-    try { if ($Stop.Ran) { Start-MoveCopyVM -Plan $Plan -Cfg $Cfg -Beat $Stop.Beat } }
+    $deaf = ''
+    try { if ($Stop.Ran) { $deaf = "$(Start-MoveCopyVM -Plan $Plan -Cfg $Cfg -Beat $Stop.Beat)" } }
     catch {
         throw ("$name is on $(Get-MoveSideText -Plan $Plan -Side 'to') now, with its copied files, but it did not start there " +
             "($(Get-MoveErrorLine $_)). Its old disk files are still on $from.")
     }
-    Remove-MoveCopyOld -Plan $Plan -Cfg $Cfg -List $List
+    Remove-MoveCopyOld -Plan $Plan -Cfg $Cfg -List $List -Deaf $deaf
 }
 
 # Before the VM is shut down: what can be known now is checked now, so that no VM is shut down for

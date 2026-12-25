@@ -51,9 +51,7 @@ function Get-MoveBrokenRoleFirst {
 function Get-MoveBrokenStartText {
     param($Now, [string]$Cluster, [string]$Group)
     if ($Group) { return "Start-ClusterGroup -Cluster $(ConvertTo-QuotedLiteral $Cluster) -Name $(ConvertTo-QuotedLiteral $Group)" }
-    $get = "Get-VM -Id $(ConvertTo-QuotedLiteral "$($Now.Mark.id)")"
-    if ($Now.Sides.From) { $get += " -ComputerName $(ConvertTo-QuotedLiteral $Now.Sides.From)" }
-    return "$get | Start-VM"
+    return (Get-MoveBrokenRunText -Id "$($Now.Mark.id)" -Fqdn $Now.Sides.From)
 }
 
 # Asks to start the VM again at its source, and starts it after a yes; read back. A VM on a node
@@ -226,14 +224,14 @@ function Invoke-MoveBrokenMark {
     if ($now.Why -or -not (Test-CanAsk)) { return }
     if ($now.Dst -and -not $now.Src) {
         Close-MoveCopyMark -Record $Run.Record -Mark $Mark -Result "it is on $($now.Sides.ToText): the move ended after all"
-        Write-Line 'INFO' "$($Mark.vm) is on $($now.Sides.ToText) alone: the move ended after all, and the record says so now."
+        Write-MoveBrokenEnded -Now $now
         return
     }
     if (-not $now.Src) {
         Write-Line 'WARN' "Nothing is offered for $($Mark.vm): it is on neither side, and the files of the copy may be its only copy."
         return
     }
-    if ($now.Dst) { Write-Line 'WARN' "Nothing is offered for $($Mark.vm): it is registered on both sides. Two copies of one VM must never run."; return }
+    if ($now.Dst) { Write-Line 'WARN' (Get-MoveBrokenBothText -Now $now); return }
     $due = (Test-MoveBrokenStartDue -Now $now) -or (Test-MoveBrokenFilesLeft -Now $now)
     $left = @($Run.Left)
     if ($due -and (Test-MoveBrokenRoleOffered -Now $now -Left $left)) { Write-Line 'INFO' (Get-MoveBrokenRoleFirst -Now $now -Left $left); return }

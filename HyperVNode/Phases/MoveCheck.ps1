@@ -149,7 +149,7 @@ function Read-MoveInCheck {
     $plan = New-MovePlan -Row $Ctx.Row -Vm $Ctx.Vm -From "$($Ctx.Node.Fqdn)" -FromLabel "$($Ctx.Node.Name)" -To $run.HostFqdn `
         -ToLabel $Ctx.Target.Label -Folder $folder -Switches $Ctx.Target.Chosen
     $plan.Have = @($Ctx.Target.Switches); $plan.Wishes = $Ctx.Target.Wishes; $plan.Keep = [bool]$run.Keep; $plan.Editions = [bool]$Ctx.Node.TwoEditions
-    $plan.Back = Get-MoveInBack -Run $run -Id $Ctx.Id
+    $plan.Back = Get-MoveInBack -Run $run -Id $Ctx.Id; $plan.Run = $run
     $Ctx.Plan = $plan
     $reasons = @(Get-MoveCheckReasons -Ctx $Ctx -FromNode $Ctx.Node -ToNode $null -FolderFqdn '')
     if ($WithRole) { $reasons += @(Get-MoveInRoleReasons -Ctx $Ctx) }
@@ -179,7 +179,7 @@ function Read-MoveOutCheck {
     $plan = New-MovePlan -Row $Ctx.Row -Vm $Ctx.Vm -From '' -FromLabel $run.HostLabel -To "$($Ctx.Node.Fqdn)" -ToLabel "$($Ctx.Node.Name)" `
         -Folder $spot.Folder -Switches $Ctx.Target.Chosen
     $plan.Have = @($Ctx.Target.Switches); $plan.Wishes = $Ctx.Target.Wishes; $plan.Volume = $spot.Volume; $plan.ChosenVolume = $Ctx.Place.Volume
-    $plan.Keep = [bool]$run.Keep; $plan.Editions = [bool]$Ctx.Node.TwoEditions
+    $plan.Keep = [bool]$run.Keep; $plan.Editions = [bool]$Ctx.Node.TwoEditions; $plan.Run = $run
     $Ctx.Plan = $plan
     $reasons = @(Get-MoveCheckReasons -Ctx $Ctx -FromNode $null -ToNode $Ctx.Node -FolderFqdn "$($Ctx.Node.Fqdn)")
     Test-MovePlan -Plan $plan

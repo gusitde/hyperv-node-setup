@@ -24,13 +24,14 @@
 #   Keep, Kept       a copy plan keeps the old disk files at the source unless the run's typed yes deletes them, and the files kept (Move/Keep.ps1)
 #   Editions         the node and this server run two editions of Windows (Move/Pair.ps1): the plan is a copy plan, Hyper-V is not asked
 #   Direct           the VM goes from a node of one cluster to a node of another, by copy (step 16): neither side is this server
+#   Run              the run of step 5 (Phases/MoveState.ps1), or $null in step 16: its nodes are asked before an old disk file is deleted
 function New-MovePlan {
     param($Row, $Vm, [string]$From, [string]$FromLabel, [string]$To, [string]$ToLabel, [string]$Folder, $Switches = @{})
     if ($null -eq $Switches) { $Switches = @{} }
     return @{ Row = $Row; Vm = $Vm; From = $From; FromLabel = $FromLabel; To = $To; ToLabel = $ToLabel; Folder = $Folder; Volume = $null
         Switches = $Switches; Have = @(); Wishes = @{}; Back = @{}; Connect = @(); Disconnect = @(); Refused = @(); Deferred = @(); Compared = $false
         SourceChanged = $false; ChosenVolume = $null; Root = ''; Method = 'live'; Hard = $false; Keep = $true; Kept = @(); Editions = $false
-        Record = $null; Direct = $false; Asked = $null }
+        Record = $null; Direct = $false; Asked = $null; Run = $null }
 }
 
 # One side of a plan as it stands in a sentence: "this server", or the name of the node.

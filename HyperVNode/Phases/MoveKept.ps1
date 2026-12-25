@@ -8,11 +8,13 @@
 # Every disk file that a VM of one side uses now (its disks, those of its checkpoints, and the disks
 # they stand on), in lower case: the VMs of this server, or those of every usable node ($OnCluster; a
 # file on a cluster volume is reached from every node). An error of the read goes to the caller, and
-# so does a role of the cluster whose VM none of its nodes shows: nobody sees which files it uses.
+# so does a role of the cluster whose VM none of its nodes shows: nobody sees which files it uses. A cluster without a node
+# that can be asked is an error too: nobody was asked. $By, a table, takes the name of a VM for each path.
 function Get-MoveKeptUsed {
-    param($Run, [bool]$OnCluster)
+    param($Run, [bool]$OnCluster, [hashtable]$By = @{})
     $computers = @('')
     if ($OnCluster) { $computers = @($Run.Nodes | Where-Object { $_ } | ForEach-Object { "$($_.Fqdn)" }) }
+    if ($computers.Count -eq 0) { throw 'no node of the cluster can be asked' }
     $used = @()
     $ids = @()
     foreach ($fqdn in $computers) {
@@ -20,11 +22,13 @@ function Get-MoveKeptUsed {
         if ($fqdn) { $remote['ComputerName'] = $fqdn }
         foreach ($vm in @(Get-VM @remote -ErrorAction Stop)) {
             $ids += "$($vm.VMId)"
-            $used += @(Get-MoveUsedFiles -Vm $vm -Fqdn $fqdn | ForEach-Object { "$($_.Path)"; @($_.Parents) })
+            $paths = @(Get-MoveUsedFiles -Vm $vm -Fqdn $fqdn | ForEach-Object { "$($_.Path)"; @($_.Parents) } | Where-Object { $_ })
+            foreach ($path in $paths) { $By["$path".ToLowerInvariant()] = "$($vm.Name)" }
+            $used += $paths
         }
     }
     if ($OnCluster) { Assert-MoveNoneHidden -Run $Run -Seen $ids }
-    return @($used | Where-Object { $_ } | ForEach-Object { "$_".ToLowerInvariant() })
+    return @($used | ForEach-Object { "$_".ToLowerInvariant() })
 }
 
 # Throws when the cluster has a role whose VM none of its nodes shows ($Seen: the ids of the VMs that they showed).
@@ -36,15 +40,15 @@ function Assert-MoveNoneHidden {
         'start it, or look at its disks yourself')
 }
 
-# The disk files that the VMs of one side use now: @{ Paths; Why }, Why says that they could not be read. The read
+# The disk files that the VMs of one side use now: @{ Paths; By; Why }, By is the name of a VM for each path, Why says that they could not be read. The read
 # asks for every disk of every VM of the side, which takes some seconds: a list reads each side once ($Seen, a table
 # that its rows share, keeps the answer). Without $Seen it is read now: a removal goes by a read of its own.
 function Get-MoveKeptUsedNow {
     param($Run, [bool]$OnCluster, $Seen)
     $side = "cluster: $OnCluster"
     if ($null -ne $Seen -and $Seen.ContainsKey($side)) { return $Seen[$side] }
-    $out = @{ Paths = @(); Why = '' }
-    try { $out.Paths = @(Get-MoveKeptUsed -Run $Run -OnCluster $OnCluster) } catch { $out.Why = (Get-MoveErrorLine $_).TrimEnd('.') }
+    $out = @{ Paths = @(); By = @{}; Why = '' }
+    try { $out.Paths = @(Get-MoveKeptUsed -Run $Run -OnCluster $OnCluster -By $out.By) } catch { $out.Why = (Get-MoveErrorLine $_).TrimEnd('.') }
     if ($null -ne $Seen) { $Seen[$side] = $out }
     return $out
 }

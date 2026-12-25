@@ -321,7 +321,7 @@ of them by SHA-256, and read every other file before and after to show that it w
 last lines say so. For example, on a server where the wizard had saved 97 files:
 
 ```
-  OK    C:\Program Files\HyperV-Node-Setup holds version 2.8.0 now: 472 file(s) of the wizard, each the same as in this folder (SHA-256).
+  OK    C:\Program Files\HyperV-Node-Setup holds version 2.8.0 now: 473 file(s) of the wizard, each the same as in this folder (SHA-256).
   OK    97 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.migration.html, HyperV-Node.moves.json, ..., and 84 log and support file(s).
 ```
 
@@ -513,7 +513,7 @@ warning at the top of this page and the guide chapter on step 5 before you choos
 > **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 67
 > of its 77 tasks do their work. Two more (18.3 and 18.4) are built and left out until a run on real servers has
 > shown them, and eight are a dry run: the table below names them. This section is brought up
-> to date with every change to chapter 2. Last change: 24 December 2026.
+> to date with every change to chapter 2. Last change: 25 December 2026.
 
 Chapter 1 gets a loaner server ready and moves the first VMs to it. Chapter 2 does the rest of a move
 from an old cluster to a new Azure Local system: it frees one node of the old cluster, builds the new
@@ -630,7 +630,7 @@ a server in the field, and each is a line that the wizard reads before it acts:
 
 **What changed, newest first**
 
-- **24 December 2026: the wizard goes on from a cluster that was built without it, and step 17 begins.**
+- **24 and 25 December 2026: the wizard goes on from a cluster that was built without it, and step 17 begins.**
   - **Letter C on the first page, "Catch up".** It asks which cluster is the new one and which the old one, and
     reads both and this server (CU.1 to CU.4): the servers with their service tags, the version, the place in
     Azure, the networks, the storage, the witness and the time servers of the new cluster, and the VMs that are
@@ -658,8 +658,16 @@ a server in the field, and each is a line that the wizard reads before it acts:
     and somebody can start it at its old place meanwhile, or a backup makes a checkpoint of it there. So the
     wizard reads it there once more before the copy is registered, and again before the VM is taken off its old
     place: its state, the files it stands on, and their size and time. When one of them is another one, the move
-    ends, and the words say which of the two is the VM. A server that is silent at that moment is asked again for
-    some minutes, so that one lost answer does not cost the hours of a copy. 2.7.0 and earlier do not look again.
+    ends, and the words say which of the two is the VM. When only the time of a disk changed, the disk is read once
+    more, and then everything is looked at again, for that read can take hours. A server that is silent at that moment
+    is asked again for some minutes, so that one lost answer does not cost the hours of a copy. 2.7.0 and earlier do
+    not look again.
+  - **An old disk file that another VM uses stays (step 5).** After the typed yes, step 5 deleted the old disk files
+    of a VM without asking whether another VM uses one of them: as a disk of its own, or as the one that its disk
+    stands on, like a clone and its template. Windows says nothing when that VM is off. Now every VM of that side is
+    read right before. The files stay, and a line says why, when one uses them, when not every VM could be asked, and
+    when the VM that was moved does not answer at its new place although it did before. **With 2.7.0 and earlier press
+    Enter at "Delete the old disk files at the source after each move?".**
   - **One guard for every server (steps 13 and 14).** Before a server is prepared, installed or cleared, the wizard
     asks whether it is a node of the new cluster, or one of the old cluster that step 17 has not released. Then it
     is refused, with the reason.
@@ -725,7 +733,7 @@ a server in the field, and each is a line that the wizard reads before it acts:
   - **"Remove the old files that earlier moves kept"** worked for a minute and a half without a line. It
     writes each move as soon as it is read, and says so when it did not look at the files.
   - **No password and no sign-in reaches a log of Windows.** A policy can make a server write down what every
-    command of PowerShell is given (module logging). Four secrets stood readable in that log: the password of
+    command of PowerShell is given (module logging), in two logs. Four secrets stood readable there: the password of
     another account (steps 2 and 11), the passwords and the key for the vault (step 15), and the Azure sign-in
     for the new server (task 14.9). A method of Windows gets them now, or they go protected; a test reads the
     whole code for it. **2.7.0 and earlier have the fault: UPDATE.md says how to look whether it concerns you.**
@@ -1300,14 +1308,15 @@ way from an old cluster to a new one that is there already, step by step.
 - **The last three steps stand in the order of the work:** 16 moves the VMs, 17 takes down the old cluster, 18 adds a
   server. Up to 2.7.0 step 16 was "Add a server" and step 18 was "Move VMs to Azure Local". The marks go with their
   steps.
-- **Repairs that matter if you run 2.7.0 or older.** Each is told in full above, under 23 and 24 December 2026:
+- **Repairs that matter if you run 2.7.0 or older.** Each is told in full above, under 23, 24 and 25 December 2026:
   - Task 11.4 could end with "Access is denied" and leave the paused node half taken out of the VM placement of
     Azure Local. With 2.7.0 and older, answer no there.
   - After a move that was cut off, a second copy of the same VM could be started when its node was down or paused.
     Now every node is asked before a VM is offered.
   - A VM that was started at its old place while it was copied, or got a checkpoint there, was replaced by its older
     copy. Now such a move ends with nothing moved.
-  - Old disk files were offered for deletion without asking whether another VM uses them. Now they are asked for.
+  - Old disk files were offered for deletion, and deleted after the typed yes of step 5, without asking whether another
+    VM uses them. Now every VM of that side is asked first. With 2.7.0 and older, press Enter at those questions.
   - In step 5 a VM that came from another cluster went to the volume of the same name, and not to the chosen one.
 
 **2.7.0: a cluster can start with two servers, and an optional look at the switches of the storage ports**

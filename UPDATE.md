@@ -172,10 +172,13 @@ cluster (Azure Local 22H2 or later) and on this server. The wizard runs on this 
 - This server reaches every node of both clusters. Letter C and the scan of step 16 name a node that they could not
   read, and why.
 - There is a backup of every VM that you can restore.
-- **Look some days before, for some VMs need work first.** Choose 16, and answer n to "Mark the VMs that move to the
-  other cluster, and move them?": up to there it only reads. The page `HyperV-Node.cluster-move.html` says for every
-  VM what is held against its move. An ISO that is still attached, a checkpoint, Hyper-V Replica and a virtual TPM are
-  shown as warnings there, and the VM's own check stops at them. Helper F takes the ISO out and deletes checkpoints
+- **Look some days before, for some VMs need work first.** For the VMs of the old cluster choose 16, and answer n to
+  "Mark the VMs that move to the other cluster, and move them?". Up to there it changes neither cluster; on this server
+  it asks whether it may install the cluster commands of Windows, when they are missing. The page
+  `HyperV-Node.cluster-move.html` says for every VM what is held against its move. For the VMs on this server choose 5,
+  then "Move VMs from this server to the cluster", read the list, and leave it without a mark (Cancel, or Esc in a
+  console). An ISO that is still attached, a checkpoint, Hyper-V Replica and a virtual TPM are
+  shown as warnings in both, and the VM's own check stops at them. Helper F takes the ISO out and deletes checkpoints
   while the VM runs, but a large checkpoint takes hours to merge. A VM with a virtual TPM is not moved by the wizard:
   `GUIDE.html`, "What stops a move", says what to do.
 - You move the VMs at the console of this server or over Remote Desktop, not in a window over SSH: such a window can end
@@ -219,10 +222,12 @@ cluster (Azure Local 22H2 or later) and on this server. The wizard runs on this 
 8. **17, "Take down the old cluster".** Task 17.1 only reads: it says whether anybody still needs the old cluster, with
    the names. This version takes nothing down.
 
-**What you type.** For each VM the wizard asks before each change, so somebody has to be at the server. "Delete the
-old disk files?" needs the typed word yes. **Press Enter there, and keep the old files until the VM has worked for some
-days**: they are your way back. What step 5 kept can be removed later in step 5 ("Remove the old files that earlier moves
-kept"). What step 16 kept stays on the old cluster: task 17.2 lists it, and this version removes nothing there.
+**What you type.** For each VM the wizard asks before each change, so somebody has to be at the server. Old disk files
+are deleted only after the typed word yes. Step 16 asks that for each VM, after its move. Step 5 asks it once, before the
+first move, for all VMs of the run: "Delete the old disk files at the source after each move?". **Press Enter both times,
+and keep the old files until the VM has worked for some days**: they are your way back. What step 5 kept can be removed
+later in step 5 ("Remove the old files that earlier moves kept"). What step 16 kept stays on the old cluster: task 17.2
+lists it, and this version removes nothing there.
 
 **How long it takes.** A VM is off while its files are copied and then read back once to compare them. This is
 arithmetic with the speed that was measured between two servers of the lab over one port of 1 Gbps (94 MB a second to
@@ -254,7 +259,9 @@ it names the VM and the commands that put it right. Do not start that VM by hand
   of both nodes, runs with a time limit, and reads the result back.
 - **After a move that was cut off, the wizard finds the VM again** and names it on the first page. It asks every node of
   both clusters before it offers a VM, so the same VM cannot run twice.
-- **Old disk files are offered for deletion only when no VM uses them.** With 2.7.0 and older look yourself first.
+- **An old disk file that another VM uses is never deleted**, neither right after a move in step 5 nor later. A clone
+  that stands on the disk of its template uses it too, also while it is off. Every VM of that side is asked first. With
+  2.7.0 and older press Enter at every question that would delete old files.
 - **Step 5 uses the volume that you choose**, also for a VM that came from another cluster.
 - **Step 5 asks which cluster you mean** when a new cluster is noted and the settings still name the old one.
 - **Step 2 can be answered with no** between Windows Server and Azure Local: VMs move by copy there. The first page then
@@ -276,8 +283,9 @@ it names the VM and the commands that put it right. Do not start that VM by hand
   ```
 
   Nothing comes back, or 0: this policy is off. When a 1 comes back, change the passwords and the key that you gave to
-  those steps. The log is `Microsoft-Windows-PowerShell/Operational`, event 4103; it may have been sent on to a
-  collection. For a cluster that stands, change the password of its deployment account and the key of its witness only
+  those steps. They stand in two logs, `Microsoft-Windows-PowerShell/Operational` (event 4103) and `Windows PowerShell`
+  (event 800), and both may have been sent on to a collection. For a cluster that stands, change the password of its
+  deployment account and the key of its witness only
   [as Microsoft describes it](https://learn.microsoft.com/en-us/azure/azure-local/manage/manage-secrets-rotation): the
   cluster keeps both itself, and a change in the directory or in Azure alone leaves it with the old ones.
 - **Step 17 reads and lists** (17.1, 17.2, 17.3 and 17.9). Nothing is taken down: the other five tasks are a dry run.

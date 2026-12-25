@@ -60,7 +60,7 @@ function New-AcrossStartStep {
         Why = @($say.Why)
         Risk = @("$($Ctx.Name) runs from now on, with its network cards as task V.1 showed them.") }
     $step.Ready = { param($c, $s) Set-AcrossStartRisk -Ctx $c -Step $s }
-    $step.Action = { param($c, $s) Start-MoveCopyVM -Plan $c.Plan -Cfg $c.Cfg -Beat '' }
+    $step.Action = { param($c, $s) $null = Start-MoveCopyVM -Plan $c.Plan -Cfg $c.Cfg -Beat '' }
     $step.Check = { param($c, $s) Test-AcrossStarted -Ctx $c }
     return (New-FlowStep @step)
 }

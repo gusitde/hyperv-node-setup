@@ -44,7 +44,8 @@ Describe 'The move by copy and the old disk files' {
     }
     It 'the words of the move task say what becomes of the old disk files: removed, or kept as the run asked' {
         $plan = New-HVKeepPlan -Keep $false
-        (Get-MoveCopyWords -Plan $plan)[-1] | Should -Match 'only then is it taken off AZL-N1 and its old disk files removed\.\z'
+        (Get-MoveCopyWords -Plan $plan)[-1] |
+            Should -Match 'only then is it taken off AZL-N1 and its old disk files removed, unless another VM uses one of them\.\z'
         $plan.Keep = $true
         $stay = 'taken off AZL-N1 and its old disk files stay there, as no yes was typed to delete them: a second copy'
         (Get-MoveCopyWords -Plan $plan)[-1] | Should -Match $stay

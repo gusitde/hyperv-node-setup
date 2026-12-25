@@ -62,7 +62,7 @@ function global:Get-HVKeepState {
     return $out
 }
 
-# A copy plan of APP-VM-01 from the node AZL-N1 to this server.
+# A copy plan of APP-VM-01 from the node AZL-N1 to this server, in a run of step 5 that uses both nodes of the cluster.
 function global:New-HVKeepPlan {
     param([bool]$Keep = $true)
     $row = [pscustomobject]@{ name = 'APP-VM-01'; id = $global:HVKeepId; cards = @(); path = 'C:\ClusterStorage\Volume1\APP-VM-01'; state = 'Running'
@@ -70,6 +70,8 @@ function global:New-HVKeepPlan {
     $plan = New-MovePlan -Row $row -Vm $null -From $global:HVKeepNode -FromLabel 'AZL-N1' -To 'hv-node-01.corp.example' -ToLabel 'HV-NODE-01' `
         -Folder 'V:\Hyper-V\APP-VM-01'
     $plan.Method = 'copy'; $plan.Keep = $Keep
+    $plan.Run = @{ Nodes = @(@{ Name = 'AZL-N1'; Fqdn = 'azl-n1.corp.example' }, @{ Name = 'AZL-N2'; Fqdn = 'azl-n2.corp.example' }); Others = @()
+        Cluster = 'AZL-OLD'; ClusterAddress = 'azl-old.corp.example'; Proving = $false }
     return $plan
 }
 

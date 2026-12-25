@@ -12,6 +12,7 @@ $script:MoveKeepChoice = 'Remove the old files that earlier moves kept'
 $script:MoveKeepWords = @(
     'A move by copy can delete the old disk files at the source once the copy is compared, registered at the other side and started.',
     'Type yes for that: the copy at the other side is then the only copy of the VM, apart from your backups.',
+    'After a yes they stay all the same when another VM uses one of them, and when a VM that answered before does not answer at its new place.',
     'Any other answer (Enter too) leaves the old disk files of every VM of this run where they are: a second copy, which takes its room there.',
     "The record of the moves names them, and '$script:MoveKeepChoice' on the page of step 5 removes them later.")
 
