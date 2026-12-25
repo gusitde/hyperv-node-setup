@@ -1,4 +1,4 @@
-# Step 16 of chapter 2 in a run that one yes covers: what a night can bring (S-ONEYES-8 to -11, S-ACROSS-144, -145; Across/OneYes.ps1, VmNet.ps1). The
+# Step 16 of chapter 2 in a run that one yes covers: what a night can bring (S-ONEYES-8 to -12, S-ACROSS-144, -145; Across/OneYes.ps1, VmNet.ps1). The
 # stand-ins: Helpers/Extra.Across.ps1, Extra.AcrossCut.ps1 and Extra.AcrossYes.ps1. Fictional names only. ASCII only.
 
 BeforeAll {
@@ -55,13 +55,28 @@ Describe 'Step 16: one yes, and what a night can bring' {
         Remove-Variable -Name 'HVYesKeys' -Scope Global -ErrorAction SilentlyContinue
     }
 
-    # Given a first move whose VM came back without its network, and an account in the group Protected Users; When VMs are marked; Then the one yes is
-    # not offered, and the line says why; and Given AZN-01 lacks a switch name and has two switches; Then the switch is asked before the one yes; So
+    # Given a run that one yes covers; When a VM is on its new node without its cluster role, or without its network, though none of its tasks failed; Then
+    # the run keeps why no further VM is started; and a VM that did not move, or a run with every question, ends nothing; So that one missing right does
+    # not hit a whole list at night; As measured by the reason that the run keeps.
+    It 'S-ONEYES-12: a VM without its cluster role ends the run, also when none of its tasks failed' {
+        foreach ($case in @(@($true, $true, $false, '', 'APP-VM-01 before it has no cluster role in AZL-NEW'),
+                @($true, $true, $true, 'no address', 'APP-VM-01 before it came back without its network'),
+                @($true, $true, $true, '', ''), @($true, $false, $false, '', ''), @($false, $true, $false, '', ''))) {
+            $run = @{ OneYes = $case[0]; Stop = ''; Results = @(); Scan = @{ To = @{ Name = 'AZL-NEW' } } }
+            Set-AcrossRunStop -Run $run -Ctx @{ Name = 'APP-VM-01'; Moved = $case[1]; CareOn = $case[2]; NetLost = $case[3] }
+            $run.Stop | Should -BeExactly $case[4]
+        }
+    }
+
+    # Given a first move whose VM came back without its network, beside a good one to another cluster, and an account in the group Protected Users; When
+    # VMs are marked; Then the one yes is not offered, and the line says why; and Given AZN-01 lacks a switch name; Then the switch is asked before it; So
     # that a night begins only on proven ground, and nothing waits once the yes is given; As measured by the lines and the order of the questions.
     It 'S-ONEYES-10: it is offered on proven ground alone, and what has to be chosen is asked before it' {
         $bad = @(Get-HVAcrossRecord)[0]
         $bad.result = 'moved by copy (it was away for 10:30); WITHOUT its network: it had the address 10.10.50.21 before the move'
-        Save-HVAcrossMoves -Moves @($bad)
+        $other = @(Get-HVAcrossRecord)[0]
+        $other.toCluster = 'AZL-OTHER'
+        Save-HVAcrossMoves -Moves @($bad, $other)
         $null = Invoke-HVAcrossRun -Answers 'y', 'n'
         Get-HVAcrossText | Should -Match 'One yes for all marked VMs is offered once .* came back with its network and its cluster role'
         Reset-HVYesWorld
@@ -93,6 +108,7 @@ Describe 'Step 16: one yes, and what a night can bring' {
         (Invoke-HVAcrossRun -Answers 'y', 'yes').Exit | Should -Be 3
         $text = Get-HVAcrossText
         $text | Should -Match 'APP-VM-01 \(now on \?\): where it is, whether it runs and whether it has its cluster role could not be read'
+        100000 - $global:HVYesReads | Should -Be 60 -Because 'it is read again every minute, for an hour'
         foreach ($name in 'APP-VM-02', 'APP-VM-03') { $text | Should -Match "$name \(now on AZL-N2\): not started: a VM before it in this run failed" }
         Remove-Variable -Name 'HVYesReads' -Scope Global -ErrorAction SilentlyContinue
     }

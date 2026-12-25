@@ -1,4 +1,4 @@
-# A VM that ran before its move by copy is started again until it runs (S-COPYUNDO-10 to -12, -14, -16, -17; HyperVNode/Move/StartAgain.ps1), and it gets the
+# A VM that ran before its move by copy is started again until it runs (S-COPYUNDO-10 to -12, -14, -16 to -19; HyperVNode/Move/StartAgain.ps1), and it gets the
 # time to shut down that the run says (S-COPYUNDO-13, -15). Hyper-V and the wait are
 # stand-ins: the world says how many orders fail, and for how many looks the server does not answer. Fictional names only. ASCII only.
 
@@ -52,6 +52,31 @@ Describe 'A VM that ran is started again until it runs' {
         $global:HVAgain.Orders | Should -Be 2 -Because 'the third look finds it running'
         Set-Again -Fails 9 -State 'Running'
         & $script:Back @{} | Should -Be 'Nothing was moved, and APP-VM-01 runs where it was.'
+        $global:HVAgain.Orders | Should -Be 0
+    }
+
+    # Given a VM whose copy failed, on a server that does not say at this moment which VMs it has, but still takes an order; When the VM is started again;
+    # Then the order names the VM as it was read before its shut-down, and no minute is lost; So that a list that cannot be read for a moment keeps no
+    # VM off; As measured by the VM that the order names, the orders and the waits.
+    It 'S-COPYUNDO-18: a VM that cannot be read now is started as the one that was shut down' {
+        Set-Again -Dark 1
+        Mock Start-VM {
+            $global:HVAgain.Orders++
+            if (-not $VM) { throw 'the order names no VM' }
+            $global:HVAgain.State = 'Running'
+        }
+        & $script:Back @{} | Should -Be 'Nothing was moved, and APP-VM-01 was started again where it was.'
+        "$($global:HVAgain.Orders) order, $($global:HVAgain.Sleeps) waits, $($global:HVAgain.State)" | Should -Be '1 order, 0 waits, Running'
+    }
+
+    # Given a VM whose copy failed, and that somebody has started where it was; When the wizard looks for it on all computers of the run before it starts
+    # it; Then it is the VM itself that runs there and no second one: no order is given, and the line says that it runs; So that nobody is sent to look
+    # for a second VM that is none; As measured by the orders and the words.
+    It 'S-COPYUNDO-19: a VM that runs again at its own place is no second one' {
+        $script:Plan.Row.id = '11111111-1111-4111-8111-111111111111'
+        Mock Get-VM { [pscustomobject]@{ Name = 'APP-VM-01'; VMId = [guid]'11111111-1111-4111-8111-111111111111'; State = 'Running' } }
+        Set-Again -State 'Running'
+        & $script:Back @{ Places = @(@{ Name = 'this server'; Fqdn = '' }) } | Should -Be 'Nothing was moved, and APP-VM-01 runs where it was.'
         $global:HVAgain.Orders | Should -Be 0
     }
 

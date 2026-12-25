@@ -140,16 +140,18 @@ Describe 'Step 16: one yes for all marked VMs' {
     }
 
     # Given a run that one yes covers, and one with every question; When a VM is copied; Then the first tells the move that nobody is there: a VM may take
-    # six hours to shut down, and one that ran is ordered to start for three days, once a minute; and in the second it has an hour, and a person takes
-    # over after some minutes; So that a VM is not left off for a night because of its updates or because the network was gone for a moment; As
-    # measured by the settings of the move.
+    # six hours to shut down, one that ran is ordered to start for three days, once a minute, and a server that is silent at the end of a copy is asked
+    # for twelve hours; and in the second it has an hour, and a person takes over after some minutes; So that a VM is not left off for a night because
+    # of its updates or because the network was gone for a moment; As measured by the settings of the move.
     It 'S-ONEYES-6: a run without a person gives a VM hours to shut down, and tries for days to start one that ran' {
         $all = 'this server, AZL-N1, AZL-N2, AZN-01'
-        foreach ($case in @{ Answers = @('y', 'yes'); Want = "4320 360 True $all" }, @{ Answers = @('y', '', 'y', 'y', 'y'); Want = "0 60 False $all" }) {
+        foreach ($case in @{ Answers = @('y', 'yes'); Want = "4320 360 True 2880 $all" },
+            @{ Answers = @('y', '', 'y', 'y', 'y'); Want = "0 60 False 20 $all" }) {
             Reset-HVYesWorld
             $global:HVYesTries = ''
             Mock Invoke-MoveCopySteps {
-                $global:HVYesTries = "$([int]$Cfg.StartTries) $([int]$Cfg.StopMinutes) $([bool]$Cfg.NoQuestion) $(@($Cfg.Places.Name) -join ', ')"
+                $ways = "$([bool]$Cfg.NoQuestion) $($script:MoveSourceAsk.Tries) $(@($Cfg.Places.Name) -join ', ')"
+                $global:HVYesTries = "$([int]$Cfg.StartTries) $([int]$Cfg.StopMinutes) $ways"
                 throw 'the network path was lost'
             }
             $null = Invoke-HVAcrossRun -Answers $case.Answers
