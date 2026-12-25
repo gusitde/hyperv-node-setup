@@ -40,6 +40,12 @@ BeforeAll {
         $script:Files = @($list | ForEach-Object $size)
         return $plan
     }
+    # How often the line came that says that every VM of one side is read before an old file is deleted.
+    function script:Get-OldAsked {
+        param([string]$Where)
+        $line = "INFO Reading the disks of every VM of $Where now: an old disk file of APP-VM-01 is deleted only when no other VM uses it."
+        return @($global:HVLines | Where-Object { $_ -eq $line }).Count
+    }
     # The WARN line of old files that stay after a yes, for a reason and the name of the source.
     function script:Get-OldLine {
         param([string]$Why, [string]$From = 'AZL-N1')
@@ -53,8 +59,9 @@ Describe 'The old disk files after the typed yes' {
     # Given a run that got the typed yes to delete the old disk files; When APP-VM-01 has moved from a node of the cluster, and another VM there, which is
     # off, uses its old disk as a disk of its own, written with other letters, or as the disk that its own one stands on; when it has moved from
     # this server and a VM here stands on its disk; and when no other VM uses it; Then no old file is deleted in the first three cases, one
-    # WARN line names the VM, the file and the files that stay, and the record names them; and in the last one both are deleted; So that a yes to
-    # the disks of one VM never costs another VM its disk; As measured by the files, the line, and what the plan keeps for the record.
+    # WARN line names the VM, the file and the files that stay, the record names them, and a line before said that every VM there is read; and in
+    # the last one both are deleted; So that a yes to the disks of one VM never costs another VM its disk; As measured by the files, the two
+    # lines, and what the plan keeps for the record.
     It 'S-KEEP-12: after the typed yes, an old disk that another VM uses is not deleted, and the line names that VM' {
         $why = 'the VM APP-CLONE-02 uses {0}, as a disk of its own or as the one that its disk stands on'
         $other = 'C:\ClusterStorage\Volume1\APP-CLONE-02\APP-CLONE-02.vhdx'
@@ -68,6 +75,7 @@ Describe 'The old disk files after the typed yes' {
             $line = Get-OldLine -Why ($why -f $case[2]) -From $(if ($case[3]) { 'this server' } else { 'AZL-N1' })
             @($global:HVLines | Where-Object { $_ -eq $line }).Count | Should -Be 1 -Because "$($global:HVLines -join ' / ')"
             @($plan.Kept) | Should -Be $global:HVKeepDisks
+            Get-OldAsked -Where $(if ($case[3]) { 'this server' } else { 'every node of the cluster' }) | Should -Be 1
         }
         foreach ($here in $false, $true) {
             Set-OldWorld -Vms @{ '' = @(New-OldVm -Disk $other); 'azl-n2.corp.example' = @(New-OldVm -Disk $other) }

@@ -20,9 +20,9 @@ Describe 'The last look at the source of a copy' {
     # Given a copy whose disk shows another time at its source, so that it is read there once more, which takes hours for a large one; When the owner
     # makes a checkpoint of the VM during that read, starts it, or writes to its other disk; when the time changes only after the copy was
     # taken in, and the checkpoint is made during that read; and when nothing else happens; Then the first three are not taken in, the
-    # fourth is not taken off AZL-N1, no file there is deleted, and the last one goes on after one read of that disk for both looks; So that no
-    # look is trusted that is older than hours, and no disk is read twice for the same time; As measured by the errors, what the run did, the
-    # reads and the files on AZL-N1.
+    # fourth is not taken off AZL-N1, no file there is deleted, and the last one goes on after one read of that disk for both looks; and of two
+    # disks with another time both are read before the next look; So that no look is trusted that is older than hours, and no disk is read
+    # twice for the same time; As measured by the errors, what the run did, the reads and the files on AZL-N1.
     It 'S-COPYNOW-9: after a disk was read once more at its source, everything there is looked at again' {
         $snap = 'APP-VM-01 got a checkpoint on AZL-N1 while it was copied, or its disks were changed: what was written there since is not in the copy. ' +
             'Its disks there now: APP-VM-01_0F1E.avhdx; APP-VM-01-data.vhdx.'
@@ -50,6 +50,11 @@ Describe 'The last look at the source of a copy' {
             $global:HVNow.Read | Should -Be $case[4]
             [System.IO.File]::Exists((Get-HVNowDisk -Number 0)) | Should -Be ($case[2] -ne 'moved')
         }
+        Set-HVNowWorld
+        $global:HVNow.Owner = { Set-HVNowTime -Number 0; Set-HVNowTime -Number 1 }
+        $global:HVNow.OnRead = { $global:HVNow.Vm.State = 'Running' }
+        Invoke-HVNowMove -Keep $false | Should -Be "$runs$($script:Undone)"
+        $global:HVNow.Read | Should -Be 2
     }
 
     # Given a copy that is ready; When AZL-N1 answers that the VM is off, and does not answer the next question, for its disks, their size or their

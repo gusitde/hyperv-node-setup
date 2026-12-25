@@ -33,18 +33,24 @@ Describe 'A VM that somebody uses at its source while it is copied' {
     }
 
     # Given the same move, with a yes to the removal of the old files; When the VM runs on AZL-N1 while the copy of its last disk is read
-    # back, writes to a disk that was read before, and is off again, with a disk of the same size and with a larger one; Then the copy is
-    # not taken in, the error names the disk, and the disk on AZL-N1 holds what was written; So that no older copy becomes the VM, and
-    # no newer disk is deleted; As measured by the error, what the run did and the bytes of the disk.
+    # back, writes to a disk that was read before, and is off again, with a disk of the same size, with a larger one, and with a larger one
+    # that shows its old time; Then the copy is not taken in, the error names the disk, the disk on AZL-N1 holds what was written, and one of
+    # another size is not read once more; So that no older copy becomes the VM, and no newer disk is deleted; As measured by the error, what
+    # the run did, the reads and the bytes of the disk.
     It 'S-COPYNOW-2: a VM that ran at its source and wrote to a disk is not taken in, and its newer disk stays' {
-        foreach ($size in 2048, 4096) {
+        foreach ($case in @(@(2048, $false, 1), @(4096, $false, 0), @(4096, $true, 0))) {
             Set-HVNowWorld
-            $global:HVNowDisk = @((Get-HVNowDisk -Number 0), [byte[]](@(77) * $size))
-            $global:HVNow.Owner = { [System.IO.File]::WriteAllBytes($global:HVNowDisk[0], $global:HVNowDisk[1]) }
+            $global:HVNowDisk = @((Get-HVNowDisk -Number 0), [byte[]](@(77) * $case[0]), $case[1])
+            $global:HVNow.Owner = {
+                $time = [System.IO.File]::GetLastWriteTimeUtc($global:HVNowDisk[0])
+                [System.IO.File]::WriteAllBytes($global:HVNowDisk[0], $global:HVNowDisk[1])
+                if ($global:HVNowDisk[2]) { [System.IO.File]::SetLastWriteTimeUtc($global:HVNowDisk[0], $time) }
+            }
             $why = "APP-VM-01 ran on AZL-N1 while it was copied: its disk $($global:HVKeepDisks[0]) was written there after it was read, and that is not " +
                 'in the copy. Nothing was moved: the copies were removed.'
             Invoke-HVNowMove -Keep $false | Should -Be $why
-            $global:HVNow.Did.Count | Should -Be 0
+            "$($global:HVNow.Did.Count) $($global:HVNow.Read) $(@(Get-HVLineMatch 'it is read again and compared').Count)" |
+                Should -Be "0 $($case[2]) $($case[2])"
             [System.IO.File]::ReadAllBytes((Get-HVNowDisk -Number 0)) | Should -Be $global:HVNowDisk[1]
             Get-HVNowCopies | Should -Be 0
         }
