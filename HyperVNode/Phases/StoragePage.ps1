@@ -33,7 +33,8 @@ function Invoke-StoragePage {
             'A RAID drive that is made here is left empty; step 1 then makes the volume for the VMs on it.')
         $pick = Read-Choice -Question 'How is the place made?' -Options @($entries | ForEach-Object { $_.Text })
         if ($pick -lt 0 -or $entries[$pick].Action -eq 'back') { return $code }
-        $code = [int]@(Invoke-StorageEntry -Entry $entries[$pick] -Cfg $Cfg)[-1]
+        $had = $script:HelperTasks
+        $code = Get-HelperPageCode -Was $code -Had $had -Now ([int]@(Invoke-StorageEntry -Entry $entries[$pick] -Cfg $Cfg)[-1])
     }
     return $code
 }

@@ -1,12 +1,12 @@
-# Update the wizard to 2.8.0 (from 2.7.0, 2.6.1, 2.6.0, 2.5.2, 2.5.1 or 2.5.0)
+# Update the wizard to 2.8.1 (from 2.8.0, 2.7.0, 2.6.1, 2.6.0, 2.5.2, 2.5.1 or 2.5.0)
 
 This page is for you when the wizard (Setup-HyperVNode) already runs on a server in version 2.7.0,
-2.6.1, 2.6.0, 2.5.2, 2.5.1 or 2.5.0 and you want version 2.8.0 there. It takes about five minutes, most of it the
+2.6.1, 2.6.0, 2.5.2, 2.5.1 or 2.5.0 and you want version 2.8.1 there. It takes about five minutes, most of it the
 download. The update itself runs for about one minute.
 
-**Why 2.8.0.** It goes on from a new cluster that was built without the wizard, in the portal of Azure for
+**Why 2.8.1.** It goes on from a new cluster that was built without the wizard, in the portal of Azure for
 example (letter C on the first page). It copies VMs faster and says how long each one will be off. And it
-repairs a fault of task 11.4 and two of the moves that were in 2.7.0. See "What is different for you in 2.8.0"
+repairs a fault of task 11.4 and two of the moves that were in 2.7.0. See "What is different for you in 2.8.1"
 below. When you come from an older version, read the parts about 2.7.0 and 2.6.1 too.
 
 **Is your new cluster there already, and the VMs still have to move?** Update first, then go to "From the old
@@ -35,14 +35,14 @@ lose what the wizard saved.
 
 ## Step by step
 
-1. **Download the zip to the server.** Take `HyperV-Node-Setup-2.8.0.zip` from the
-   [release 2.8.0](https://github.com/gusitde/hyperv-node-setup/releases/tag/v2.8.0).
+1. **Download the zip to the server.** Take `HyperV-Node-Setup-2.8.1.zip` from the
+   [release 2.8.1](https://github.com/gusitde/hyperv-node-setup/releases/tag/v2.8.1).
 
 2. **Compare its SHA-256.** It must be the value below. If it is not, do not use the file: download
    it again.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.8.0.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.8.1.zip -Algorithm SHA256
    ```
 
    ```
@@ -65,10 +65,10 @@ lose what the wizard saved.
    folder, and the SHA-256 of the zip. Compare the SHA-256 with step 2 once more, then answer **y**:
 
    ```
-     INFO  The zip C:\Users\you\Downloads\HyperV-Node-Setup-2.8.0.zip holds version 2.8.0. This folder (C:\Program Files\HyperV-Node-Setup) holds version 2.7.0.
+     INFO  The zip C:\Users\you\Downloads\HyperV-Node-Setup-2.8.1.zip holds version 2.8.1. This folder (C:\Program Files\HyperV-Node-Setup) holds version 2.7.0.
      INFO  SHA-256 of the zip: 9EC52202CF959E562D1A039923BD90997B23A306415E86A24D1E60E5D855449B
 
-     Put version 2.8.0 into this folder?
+     Put version 2.8.1 into this folder?
      ...
      > [y/N]:
    ```
@@ -81,13 +81,13 @@ lose what the wizard saved.
    after:
 
    ```
-     OK    The folder as it was is copied to C:\Program Files\HyperV-Node-Setup.before-2.8.0-<date>-<time> (<n> file(s)).
-     OK    C:\Program Files\HyperV-Node-Setup holds version 2.8.0 now: 475 file(s) of the wizard, each the same as in this folder (SHA-256).
+     OK    The folder as it was is copied to C:\Program Files\HyperV-Node-Setup.before-2.8.1-<date>-<time> (<n> file(s)).
+     OK    C:\Program Files\HyperV-Node-Setup holds version 2.8.1 now: 475 file(s) of the wizard, each the same as in this folder (SHA-256).
      OK    <n> other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.phases.json, ...
      INFO  Those are what the wizard saved (answers, notes of the steps, scan, reports, records, logs) and what is yours.
      INFO  Start the wizard in C:\Program Files\HyperV-Node-Setup as before: the first page shows the steps you have done.
-     INFO  The folder as it was (version 2.7.0) stays in C:\Program Files\HyperV-Node-Setup.before-2.8.0-<date>-<time>: remove it once the new version has run.
-     OK    This folder holds version 2.8.0 now. This window still runs version 2.7.0.
+     INFO  The folder as it was (version 2.7.0) stays in C:\Program Files\HyperV-Node-Setup.before-2.8.1-<date>-<time>: remove it once the new version has run.
+     OK    This folder holds version 2.8.1 now. This window still runs version 2.7.0.
      INFO  The wizard ends now. Start it again: it runs the new version, and the first page shows the steps you have done.
      INFO  Exit code 11: this folder holds a new version of the wizard, or the files of an earlier install: start it again.
    ```
@@ -96,16 +96,16 @@ lose what the wizard saved.
 
 ## How you know that it worked
 
-- The three OK lines of step 7 are there: the copy, "holds version 2.8.0 now: 475 file(s)", and
+- The three OK lines of step 7 are there: the copy, "holds version 2.8.1 now: 475 file(s)", and
   "other file(s) are as they were".
-- The first lines of the wizard now show `V 2.8.0`.
+- The first lines of the wizard now show `V 2.8.1`.
 - The first page shows the same steps as done as before the update, with the same times.
 - The first page has a new helper: C, "Catch up".
 - The line of helper U says `done`, with the time of this update.
 - When you come from 2.5.2 or older: the first page now lists step 16, "Move VMs to Azure Local".
 
 When the new version has run and you are content, remove the copy
-`C:\Program Files\HyperV-Node-Setup.before-2.8.0-<date>-<time>`. Until then it is your folder exactly
+`C:\Program Files\HyperV-Node-Setup.before-2.8.1-<date>-<time>`. Until then it is your folder exactly
 as it was before the update.
 
 ## If something stops
@@ -114,23 +114,23 @@ as it was before the update.
 |---|---|---|
 | The first page has no helper U | The folder holds a version older than 2.4.3 | Use "If your version is older than 2.4.3" below |
 | The SHA-256 is not the one of step 2 | The file is not the release zip | Do not use it. Download it again from the release page |
-| The wizard refuses the zip and says why | It is not a zip of the wizard, or it is older than the folder | Choose `HyperV-Node-Setup-2.8.0.zip`. Nothing was changed |
+| The wizard refuses the zip and says why | It is not a zip of the wizard, or it is older than the folder | Choose `HyperV-Node-Setup-2.8.1.zip`. Nothing was changed |
 | "FAIL  The update did not end: ..." and "The folder was not changed." | A step failed before any file was replaced | Read the reason, put it right, type U again |
 | "FAIL  The update did not end: ..." and a line "To put the folder back as it was: ..." | A step failed after files were replaced | Run the two commands of that line, then start again at step 4 |
 
 ## Going back to the version you had
 
 The copy of step 7 is the folder as it was. To go back, close the wizard and run, as Administrator,
-with the name of your copy. Nothing is deleted: the folder with 2.8.0 is set aside under another
+with the name of your copy. Nothing is deleted: the folder with 2.8.1 is set aside under another
 name.
 
 ```powershell
-Rename-Item -LiteralPath 'C:\Program Files\HyperV-Node-Setup' -NewName 'HyperV-Node-Setup.with-2.8.0'
-Rename-Item -LiteralPath 'C:\Program Files\HyperV-Node-Setup.before-2.8.0-<date>-<time>' -NewName 'HyperV-Node-Setup'
+Rename-Item -LiteralPath 'C:\Program Files\HyperV-Node-Setup' -NewName 'HyperV-Node-Setup.with-2.8.1'
+Rename-Item -LiteralPath 'C:\Program Files\HyperV-Node-Setup.before-2.8.1-<date>-<time>' -NewName 'HyperV-Node-Setup'
 ```
 
 Start the wizard as before: it runs the version you had again. What the wizard saved after the update
-(new logs, a move that you made with 2.8.0) is in the folder `HyperV-Node-Setup.with-2.8.0`, not in
+(new logs, a move that you made with 2.8.1) is in the folder `HyperV-Node-Setup.with-2.8.1`, not in
 the folder you went back to. Remove that folder only when you are sure that you need nothing from it.
 
 ## If your version is older than 2.4.3
@@ -138,7 +138,7 @@ the folder you went back to. Remove that folder only when you are sure that you 
 Its first page has no helper U. The new zip brings its own update script, which does the same:
 
 1. Close the wizard.
-2. Unzip `HyperV-Node-Setup-2.8.0.zip` to a new, empty folder. Not into the folder you use.
+2. Unzip `HyperV-Node-Setup-2.8.1.zip` to a new, empty folder. Not into the folder you use.
 3. Open Windows PowerShell as Administrator in that new folder and run:
 
    ```powershell
@@ -147,7 +147,7 @@ Its first page has no helper U. The new zip brings its own update script, which 
    ```
 
 4. Answer **y** to its one question. Its last lines are the first three OK lines of step 7 (the
-   copy, "holds version 2.8.0 now: 475 file(s)", "other file(s) are as they were"), and it ends with
+   copy, "holds version 2.8.1 now: 475 file(s)", "other file(s) are as they were"), and it ends with
    exit code 0. The lines about the window and about exit code 11 come only from helper U. A no ends
    the script with exit code 2 and changes nothing.
 5. Start the wizard from the folder you use, as before.
@@ -155,7 +155,7 @@ Its first page has no helper U. The new zip brings its own update script, which 
 ## The other way: a new folder, and the old one stays as it is
 
 If you would rather keep the old folder untouched: unzip the new version to a new folder under
-`C:\Program Files` (for example `C:\Program Files\HyperV-Node-Setup-2.8.0`), start the wizard there,
+`C:\Program Files` (for example `C:\Program Files\HyperV-Node-Setup-2.8.1`), start the wizard there,
 type **I** on the first page, and choose the folder of the earlier install in the folder window.
 After your yes the wizard copies what was saved there into the new folder, compares each file by
 SHA-256, and ends with exit code 11. Start it again: the first page shows the steps you have done.
@@ -210,7 +210,24 @@ cluster (Azure Local 22H2 or later) and on this server. The wizard runs on this 
   program until the mark is gone: the copy stands still and the VM stays off. When the title of the window begins with
   "Select", press Esc.
 
-**The order**
+**You only want to move the VMs?** Step 16 works alone: no other step has to run before it, and none after it. It scans the
+old cluster and the new one itself, shows every VM with its size, and moves the ones that you mark.
+
+1. Start the wizard on a server that reaches every node of both clusters, and type **16**. When Windows lacks the commands
+   for clusters or for Hyper-V here, the step installs them after your y.
+2. Choose the cluster that the VMs leave, then the one that takes them, there a node and a volume. Up to here nothing is
+   changed. The page `HyperV-Node.cluster-move.html` says for each VM whether it can move, and what is held against it.
+3. **Mark one small VM of 1 GB or more, and answer each question.** Look at it yourself on the new cluster: does it run, has
+   it its address, does its program answer?
+4. Choose 16 again and mark the others. **Now one typed yes can stand for all of them.** Before it a table says from about
+   when each VM is off, and for how long: mark only as many as may be off in that time. With yes no further question comes:
+   each VM is checked, shut down, copied, compared, registered with a cluster role and started again when it ran.
+5. Such a run stops at the first VM that fails, or that comes back without its network or its cluster role. The VMs after
+   it stay where they are. A VM whose own check finds something is left where it is, and the next one follows. Never
+   covered by that yes: old disk files (they all stay on the old cluster), a VM that was off (it stays off), a VM that
+   could only be turned off, and a domain controller. Those move in a run of their own, with every question.
+
+**The order, when the whole work is done with the wizard**
 
 1. **Write down the names of all VMs now, before the first move.** Make a text file `HyperV-Node.vms-before.txt` in the
    folder of the wizard, with one name in each line: every VM that the old cluster had before its first VM left it, also
@@ -239,8 +256,9 @@ cluster (Azure Local 22H2 or later) and on this server. The wizard runs on this 
 8. **17, "Take down the old cluster".** Task 17.1 only reads: it says whether anybody still needs the old cluster, with
    the names. This version takes nothing down.
 
-**What you type.** For each VM the wizard asks before each change, so somebody has to be at the server. Old disk files
-are deleted only after the typed word yes. Step 16 asks that for each VM, after its move. Step 5 asks it once, before the
+**What you type.** For each VM the wizard asks before each change, so somebody has to be at the server, unless one yes
+stands for a whole list in step 16 (see above). Old disk files are deleted only after the typed word yes. Step 16 asks that
+for each VM, after its move, and not at all in a run with one yes. Step 5 asks it once, before the
 first move, for all VMs of the run: "Delete the old disk files at the source after each move?". **Press Enter both times,
 and keep the old files until the VM has worked for some days**: they are your way back. What step 5 kept can be removed
 later in step 5 ("Remove the old files that earlier moves kept"). What step 16 kept stays on the old cluster: task 17.2
@@ -256,12 +274,19 @@ copy, 102 to read back). On a faster network the disks and the checksum set the 
 | 200 GB | 1 hour 10 minutes |
 | 1 TB | 6 hours |
 | 12 TB, all VMs together | 3 days |
+| 20 TB, all VMs together | 5 days |
 
 **When something stops.** The wizard says what it did and what it did not do, and a VM whose copy failed is started
 again where it was. When the window is closed in the middle of a move, start the wizard again and choose the same step:
 it names the VM and the commands that put it right. Do not start that VM by hand on both sides.
 
-## What is different for you in 2.8.0
+## What is different for you in 2.8.1
+
+If you have 2.8.0 already, only the next point is new for you; the ones after it came with 2.8.0.
+
+- **The first page says `done` only for what was done.** In 2.8.0 it could say so for step 16 when the list was left without a
+  mark, for the RAID page (D) when no drive was made, for a fix (F) that failed before another one was looked at, and for
+  the catch-up (C) after a no. No VM and no file depended on that word.
 
 - **Letter C, "Catch up" (new).** See the part above. It writes into the parameters file only after your y, keeps the
   files as they were beside it, and marks the steps that the finished cluster has settled.

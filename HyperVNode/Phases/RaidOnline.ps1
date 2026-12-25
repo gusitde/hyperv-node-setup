@@ -70,6 +70,7 @@ function Invoke-RaidOnline {
     $row = $can[$pick]
     $ctx = @{ Exit = $null; Cfg = $Cfg; Disk = [int]$row.Volume.Windows.Number }
     $what = Get-RaidOnlineWhat -Disk $ctx.Disk -Drive "RAID drive $($row.No) '$($row.Name)' ($($row.Level), $($row.Size))"
+    Set-HelperTask
     $run = Invoke-FlowSteps -Title "Bring RAID drive $($row.No) '$($row.Name)' online" -Steps @(New-RaidOnlineStep -Id 'O.1' -What $what) -Ctx $ctx
     return $run.Exit
 }

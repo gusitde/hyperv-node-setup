@@ -172,11 +172,41 @@ Describe 'Step 16: a size that nobody could read' {
         $run.Exit | Should -Be 0
         Save-PhaseResult -Phase 16 -Code $run.Exit
         @(Get-FirstPageEntries -State (Read-PhaseState))[15].Mark | Should -Be 'done'
+        $lines = @(@{ Id = 'X-7'; Result = 'OK' }, @{ Id = 'X-8'; Result = 'MISSING' })
+        $scan = @{ Target = 'x'; From = @{ Name = 'AZL-OLD'; Nodes = @() }; To = @{ Name = 'AZL-NEW'; Nodes = @() }; Rows = @(1); Node = @{ Name = 'AZN-01' }
+            Volume = @{ Path = 'x' }; List = @{ Can = @(1); Cannot = @() }; Left = @(); Doubt = '' }
+        $check = Test-AcrossScanStep -Step @{ Data = @{ Scan = $scan; Lines = $lines } }
+        "$($check.Gaps) $($check.Text)" | Should -Match '^False .*; not all of them fit there together \(X-8\)' -Because 'the memory is such a sum too'
         Reset-NowWorld
+        $null = Invoke-HVAcrossRun -Answers 'y'
+        Get-HVAcrossText | Should -Match '(?<!WARN )OK X-7 ' -Because 'a sum that fits is no warning'
         $global:HVAcross.Mark = @()
         @($global:HVAcross.Rows)[0].usedGB = $null
         @((Invoke-HVAcrossRun -Answers 'y').Rows)[0].Result | Should -Be 'GAPS'
         Get-HVAcrossText | Should -Match 'not OK: X-7 NOT CHECKED'
+    }
+
+    # Given VMs on AZL-OLD; When the list of task 16.4 is opened and left without a mark, or When no VM can move as it is; Then the step has
+    # gaps, and is not done; and Given only Azure Local's own VM is left there; When the step runs; Then it is done, for nothing is left to
+    # move; So that the first page never says that VMs moved because somebody looked at the list; As measured by the rows, the exit code and
+    # the mark.
+    It 'S-ACROSS-140: a list that was left without a mark is no move, as long as a VM is there' {
+        $own = New-HVAcrossRow -Name "$('a' * 40)-control-plane-0-0c290c5b" -Id '99999999-9999-4999-8999-999999999999' -On 'AZL-N1' -UsedGB 20
+        $own.platform = $true
+        $held = New-HVAcrossRow -Name 'APP-control-plane-1' -Id '88888888-8888-4888-8888-888888888888' -On 'AZL-N1' -UsedGB 20
+        $held.platform = $true
+        foreach ($case in @{ Rows = '16.2 OK, 16.3 OK, 16.4 GAPS'; Exit = 1; Mark = 'stopped' },
+            @{ Only = $held; Rows = '16.2 GAPS, 16.3 OK, 16.4 SKIP'; Exit = 1; Mark = 'stopped' },
+            @{ Only = $own; Rows = '16.2 OK, 16.3 OK, 16.4 SKIP'; Exit = 0; Mark = 'done' }) {
+            Reset-NowWorld
+            $global:HVAcross.Mark = @()
+            if ($case.Only) { $global:HVAcross.Roles['AZL-OLD'] = @{}; $global:HVAcross.Rows = @($case.Only) }
+            $run = Invoke-HVAcrossRun -Answers 'y'
+            @($run.Rows | ForEach-Object { "$($_.Id) $($_.Result)" }) -join ', ' | Should -Be $case.Rows -Because (Get-HVAcrossText)
+            $run.Exit | Should -Be $case.Exit
+            Save-PhaseResult -Phase 16 -Code $run.Exit
+            @(Get-FirstPageEntries -State (Read-PhaseState))[15].Mark | Should -Be $case.Mark
+        }
     }
 
     # Given moves on this way were measured, and the size of APP-VM-01 could not be read; When the scan tells the time; Then the time of

@@ -12,14 +12,21 @@ function New-ChapterTwoRealStep16x1 {
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; What = @($Data.What); Why = @($Data.Why)
         Command = "$($Data.Command)"; Changes = 'server'; Ask = "$($Data.Ask)"; Data = @{ Reads = "$($Data.Reads)" }; Again = $true }
     $step.Ready = { param($c, $s) Get-AcrossToolsLeftOut }
-    $step.Action = { param($c, $s) $c.Restart = Install-ClusterTools }
+    $step.Action = { param($c, $s) foreach ($name in @(Get-AcrossToolsMissing)) { if (Install-ClusterTools -Feature $name) { $c.Restart = $true } } }
     $step.Check = { param($c, $s) Test-AcrossToolsStep -Ctx $c }
     return (New-FlowStep @step)
 }
 
+# The Windows features that this step lacks here, by their names: the commands of failover clustering, and those of Hyper-V, which a server
+# without the Hyper-V role does not have.
+function Get-AcrossToolsMissing {
+    if (-not (Test-ClusterTools)) { 'RSAT-Clustering-PowerShell' }
+    if (-not (Get-Command -Name Get-VM -ErrorAction SilentlyContinue)) { 'Hyper-V-PowerShell' }
+}
+
 # Why task 16.1 is left out, or '': the commands are there already, or this session cannot ask.
 function Get-AcrossToolsLeftOut {
-    if (Test-ClusterTools) { return 'the cluster commands are on this server already' }
+    if (@(Get-AcrossToolsMissing).Count -eq 0) { return 'the cluster commands are on this server already' }
     if (-not (Test-CanAsk)) { return 'this session cannot ask: nothing is installed in it' }
     return ''
 }
@@ -31,6 +38,7 @@ function Test-AcrossToolsStep {
     $restart = 'Windows asks for a restart after the feature: restart this server, then choose step 16 again'
     if ($Ctx.Restart) { return (New-StepCheck -Ok $false -Good $good -Bad $restart) }
     if (-not (Test-ClusterTools)) { return (New-StepCheck -Ok $false -Good $good -Bad 'Get-ClusterGroup is still not found on this server') }
+    if (@(Get-AcrossToolsMissing).Count -gt 0) { return (New-StepCheck -Ok $false -Good $good -Bad 'Get-VM is still not found on this server') }
     $load = Test-PrereqLoads -Module 'FailoverClusters' -Probe 'Get-ClusterGroup'
     return (New-StepCheck -Ok $load.Ok -Good $good -Bad "$($load.Why), then choose step 16 again")
 }
@@ -102,6 +110,8 @@ function Invoke-AcrossScanStep {
     param($Ctx, $Step)
     $none = 'the cluster commands are not on this server, and no volume of a cluster can be read without them: task 16.1 installs them'
     if (-not (Test-ClusterTools)) { throw $none }
+    $none = 'the commands of Hyper-V are not on this server, and no VM can be read without them: task 16.1 installs them'
+    if (@(Get-AcrossToolsMissing).Count -gt 0) { throw $none }
     $scan = Read-AcrossSides
     Set-AcrossNames -Scan $scan
     Set-AcrossNow -Cluster $scan.From -Other $scan.To
@@ -133,7 +143,8 @@ $script:AcrossTogether = @('X-7', 'X-8')
 # Reads task 16.2 back: what was read, in figures, and which of its lines are not OK. A line that is not OK makes
 # the row read GAPS: the scan read everything it could, and the report and the move say what follows from it. So does a
 # move of an earlier run that did not end, and a record of such moves that could not be read. That the VMs do not all
-# fit there together is a warning, and no gap: a step whose marked VMs have all moved is done.
+# fit there together is a warning, and no gap: a step whose marked VMs have all moved is done. That VMs are there and none of them
+# can move as it is, is one: the step then ends without a move.
 function Test-AcrossScanStep {
     param($Step)
     $scan = $Step.Data.Scan
@@ -143,12 +154,13 @@ function Test-AcrossScanStep {
     $own = @($scan.List.Cannot | Where-Object { $_ -and (Test-AcrossOwnVm -Row $_.Row) }).Count
     $text += "$(@($scan.List.Can).Count) VM(s) can move, $(@($scan.List.Cannot).Count - $own) cannot as they are"
     if ($own -gt 0) { $text += ", $own stay(s) (Azure Local's own)" }
+    $stuck = (@($scan.List.Can).Count -eq 0 -and @($scan.List.Cannot).Count -gt $own)
     $full = @($Step.Data.Lines | Where-Object { $_.Result -eq 'MISSING' -and $script:AcrossTogether -contains $_.Id } | ForEach-Object { "$($_.Id)" })
     if ($full.Count -gt 0) { $text += "; not all of them fit there together ($($full -join ', '))" }
     $open = @($Step.Data.Lines | Where-Object { $_.Result -ne 'OK' -and $full -notcontains $_.Id } | ForEach-Object { "$($_.Id) $($_.Result)" })
     if ($open.Count -gt 0) { $text += "; not OK: $($open -join ', ')" }
     $left = Get-AcrossLeftEnd -Scan $scan
-    return (New-StepCheck -Ok $true -Good "$text$left" -Gaps:($open.Count -gt 0 -or [bool]$left))
+    return (New-StepCheck -Ok $true -Good "$text$left" -Gaps:($open.Count -gt 0 -or [bool]$left -or $stuck))
 }
 
 # Why a task of the step that works from the scan is left out, or '': task 16.2 has not read both clusters in this

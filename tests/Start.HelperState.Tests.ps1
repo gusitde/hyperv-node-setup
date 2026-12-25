@@ -1,4 +1,4 @@
-# The helpers of the first page, and how their last use ended (S-HELPERRUN-1 to S-HELPERRUN-10; Start/HelperState.ps1): a helper that was
+# The helpers of the first page, and how their last use ended (S-HELPERRUN-1 to S-HELPERRUN-12; Start/HelperState.ps1): a helper that was
 # used says in its line when that was and how it ended, with the marks of the steps. What a helper does is faked here, except where
 # the test is about the helper's own page. Fictional names only. ASCII only: the check mark is built from its number.
 
@@ -100,6 +100,12 @@ Describe 'The first page: how the last use of each helper ended' {
         $was = [System.IO.File]::ReadAllText((Get-HelperStatePath))
         . $leave
         [System.IO.File]::ReadAllText((Get-HelperStatePath)) | Should -BeExactly $was
+        $global:HVHelperCode = 1
+        $null = Invoke-HelperOf 'R'
+        (Get-HelperNote 'R').code | Should -Be 1
+        $global:HVHelperCode = 0
+        $null = Invoke-HelperOf 'S'
+        (Get-HelperNote 'S').code | Should -Be 0 -Because 'a look into another helper before it says nothing of this one'
     }
 
     # Given D and F; When a RAID drive is made in D, and a VM is fixed in F, each with its own end; When D cannot reach the iDRAC; Then each is
@@ -112,7 +118,7 @@ Describe 'The first page: how the last use of each helper ended' {
         Mock Read-RaidState { @{ Controllers = @(@{ Id = 'one' }) } }
         Mock Get-RaidPageRecord { @{ Error = ''; LeftOut = @{} } }
         Mock Show-RaidState { }
-        Mock Invoke-RaidMake { 0 }
+        Mock Invoke-RaidMake { Set-HelperTask; 0 }
         Set-HVAnswers @('1', '2', '5', '2')
         Invoke-HelperOf 'D' | Should -Be 0
         (Get-HelperNote 'D').code | Should -Be 0
@@ -131,6 +137,59 @@ Describe 'The first page: how the last use of each helper ended' {
         Set-HVAnswers @('1', '')
         Invoke-HelperOf 'F' | Should -Be 0
         (Get-HelperNote 'F').code | Should -Be 0
+    }
+
+    # Given the RAID page of D; When no disk was free for a new drive, or a list was opened and left; Then D gets no note; When a drive was made
+    # or deleted, and a list was looked at after that; Then the note is that of the work, not of the look; So that D never says done for a
+    # drive that nobody made, and never loses what was done to a look; As measured by the note and the line of D.
+    It 'S-HELPERRUN-11: the storage page is done when a drive was made or deleted, and a look at a list changes nothing' {
+        Mock Test-ThisIsClusterNode { $false }
+        Mock Stop-AtOpenFolder { $false }
+        Mock Open-IdracSession { @{ Name = 'a session' } }
+        Mock Close-IdracSession { }
+        Mock Read-RaidState { @{ Controllers = @(@{ Id = 'one'; Disks = @(); Volumes = @() }) } }
+        Mock Get-RaidPageRecord { @{ Error = ''; LeftOut = @{} } }
+        Mock Show-RaidState { }
+        Mock Get-RaidDiskRows { @([pscustomobject]@{ Disk = '0'; Free = $false }) }
+        Set-HVAnswers @('1', '2', '5', '2')
+        $null = Invoke-HelperOf 'D'
+        ($global:HVLines -join ' ') | Should -Match 'No disk is free for a new RAID drive'
+        Get-HelperNote 'D' | Should -BeNullOrEmpty
+        foreach ($case in @{ Task = 0; Want = 0 }, @{ Task = 3; Want = 3 }) {
+            $global:HVHelperCode = $case.Task
+            Mock Invoke-RaidMake { Set-HelperTask; $global:HVHelperCode }
+            Mock Invoke-RaidDelete { 2 }
+            Set-HVAnswers @('1', '2', '1', '5', '1', '1', '5', '2')
+            Invoke-HelperOf 'D' | Should -Be $case.Want
+            (Get-HelperNote 'D').code | Should -Be $case.Want -Because 'what came after the drive was a look'
+        }
+        Mock Invoke-RaidMake { 1 }
+        Set-HVAnswers @('1', '2', '5', '2')
+        Invoke-HelperOf 'D' | Should -Be 1
+        (Get-HelperNote 'D').code | Should -Be 1 -Because 'it could not go on: no task began, and that is no look'
+    }
+
+    # Given F, and a fix that failed; When another kind is opened after it and no VM is marked; Then the note says that a task failed; So that a
+    # look hides no fix that did not go through; As measured by the note.
+    It 'S-HELPERRUN-12: a fix that failed stays failed when another kind is only looked at after it' {
+        Mock Test-HyperVMissing { $false }
+        Mock Read-FixPage { @{ Rows = @([pscustomobject]@{ Name = 'APP-VM-01' }); Code = $null } }
+        Mock Write-FixList { }
+        Mock Write-FixNoHelper { }
+        Mock Get-FixRowsOf { if ($Waiting) { return }; $Rows }
+        $global:HVHelperCode = 0
+        Mock Read-FixVMs { $global:HVHelperCode++; if ($global:HVHelperCode -eq 1) { $Rows } }
+        Mock New-FixStep { @{ Id = 'F.1' } }
+        Mock Invoke-FlowSteps { @{ Exit = 3; Rows = @(@{ Result = 'FAIL' }) } }
+        Set-HVAnswers @('1', '1', '')
+        Invoke-HelperOf 'F' | Should -Be 3
+        $global:HVHelperCode | Should -Be 2 -Because 'two kinds were opened'
+        (Get-HelperNote 'F').code | Should -Be 3
+        $global:HVHelperCode = 0
+        Mock Read-FixVMs { $Rows }
+        Mock Invoke-FlowSteps { $global:HVHelperCode++; @{ Exit = @(3, 0)[$global:HVHelperCode - 1]; Rows = @() } }
+        Set-HVAnswers @('1', '1', '')
+        Invoke-HelperOf 'F' | Should -Be 0 -Because 'the fix that was made last went through'
     }
 }
 
@@ -159,18 +218,26 @@ Describe 'The notes on the helpers' {
     }
 
     # Given a folder that a version without these notes updated to this one: the copy of that update stands next to it; When the page is
-    # shown; Then U says done with the time of the copy; not for the copy of an update to another version, and a note of U itself wins; So
-    # that the update that somebody just did is seen; As measured by the line of U.
+    # shown; Then U says done with the time of the copy; not for the copy of an update to another version, not while the pages of the folder
+    # are old (that update broke off), and a note of U itself wins; So that the update that somebody just did is seen; As measured by the
+    # line of U.
     It 'S-HELPERRUN-7: an update by an earlier version is seen by the copy that it left next to the folder' {
         $top = [System.IO.Directory]::CreateDirectory([System.IO.Path]::Combine((Get-HVFolder), 'top')).FullName
         $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::Combine($top, 'in use.before-1.0.0-20260101-080000'))
         Mock Get-ScriptFolder { [System.IO.Path]::Combine((Get-HVFolder), 'top', 'in use') }
-        Get-HelperPage | Should -Match '(?m)^     U\) Update: put a newer version'
+        $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::Combine($top, 'in use'))
+        $guide = [System.IO.Path]::Combine($top, 'in use', 'GUIDE.html')
+        [System.IO.File]::WriteAllText($guide, "<p>V $($script:ScriptVersion)</p>")
+        Get-HelperPage | Should -Match '(?m)^     U\) Update: put a newer version' -Because 'the only copy is of an update to another version'
+        [System.IO.File]::Delete($guide)
         foreach ($stamp in '20260131-101500', '20260202-091500') {
             $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::Combine($top, "in use.before-$($script:ScriptVersion)-$stamp"))
         }
+        Get-HelperPage | Should -Match '(?m)^     U\) Update: put a newer version' -Because 'the folder has no pages'
+        [System.IO.File]::WriteAllText($guide, '<p>V 1.0.0</p>')
+        Get-HelperPage | Should -Match '(?m)^     U\) Update: put a newer version' -Because 'its pages are of the version before'
+        [System.IO.File]::WriteAllText($guide, "$('x' * 9000)<p>V $($script:ScriptVersion)</p>$('x' * 90000)")
         Get-HelperPage | Should -Match "(?m)^ $($script:Check)   U\) Update {31}done \(last run 2026-02-02 09:15 UTC[+-]\d\d:\d\d\)$"
-        $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::Combine($top, 'in use'))
         Save-HelperResult -Key 'U' -Code 1
         Get-HelperPage | Should -Match "(?m)^ !   U\) Update {31}not complete $($script:At)$"
     }

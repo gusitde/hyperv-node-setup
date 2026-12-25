@@ -91,6 +91,7 @@ function Invoke-AcrossCheck {
     $Ctx.Reasons = @(Get-AcrossCheckReasons -Ctx $Ctx -Plan $plan)
     $Ctx.Plan = $plan
     Set-MoveCopyAsked -Plan $plan -State $Ctx.StateBefore
+    $Ctx.Reasons = @($Ctx.Reasons) + @(Get-AcrossOneYesReasons -Ctx $Ctx -Plan $plan)
     Set-AcrossCarried -Ctx $Ctx
     Write-AcrossPlan -Ctx $Ctx
     if ($Ctx.Reasons.Count -eq 0) { Read-AcrossNetBefore -Ctx $Ctx }

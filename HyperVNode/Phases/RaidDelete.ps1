@@ -82,6 +82,7 @@ function Invoke-RaidDelete {
     $controller = Get-RaidControllerOf -State $State -Item $volume
     $members = @($controller.Disks | Where-Object { @($volume.Drives) -contains $_.Path })
     $ctx = @{ Exit = $null; Cfg = $Cfg; Session = $Session; Volume = $volume; Row = $can[$pick]; Members = $members }
+    Set-HelperTask
     $run = Invoke-FlowSteps -Title "Delete RAID drive $($volume.Number) '$($volume.Name)'" -Steps (Get-RaidDeleteSteps -Ctx $ctx) -Ctx $ctx
     return $run.Exit
 }

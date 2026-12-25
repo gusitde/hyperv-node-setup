@@ -10,7 +10,7 @@ $script:HelpersHeading = 'Helpers'
 $script:FirstPageHelpers = @(
     @{ Key = 'R'; Phase = 0; Action = 'rights'; Short = 'Day 0: validate this server'; Checks = $true
         Text = 'Day 0: validate this server and this account before anything else (it only reads)' }
-    @{ Key = 'D'; Phase = 0; Action = 'storage'; Short = 'Storage: make a RAID drive'
+    @{ Key = 'D'; Phase = 0; Action = 'storage'; Short = 'Storage: RAID drives'
         Text = 'Storage: make a RAID drive for the VMs (before step 1, only where it is needed)' }
     @{ Key = 'T'; Phase = 0; Action = 'check'; Short = 'Check the test VM'; Checks = $true; Text = 'Check the test VM: is it ready to move?' }
     @{ Key = 'P'; Phase = 0; Action = 'prepare'; Short = 'Prepare the test VM for a move'

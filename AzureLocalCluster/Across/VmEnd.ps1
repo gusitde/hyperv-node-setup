@@ -1,7 +1,7 @@
 # After the tasks of one VM: where it is now, read on every node of both clusters and on this server; the entry of
 # the record closed with how it ended; and its line for the end of the run. A VM whose role was removed for a move
 # that did not happen is never left without the care of its cluster in silence: the task that puts it back is
-# asked at once.
+# asked at once, and done at once in a run that one yes covers.
 
 # How the tasks of a VM ended, in words, from their rows: '' when none failed and none was stopped.
 function Get-AcrossFlowWord {
@@ -28,6 +28,7 @@ function New-AcrossPutBackStep {
     param($Ctx)
     $from = "$($Ctx.Scan.From.Name)"
     $step = @{ Id = 'R.1'; Name = "Back under the care of $from"; Changes = 'clustervm'; Again = $true; Ask = "Put $($Ctx.Name) back under the care of ${from}?"
+        Covered = [bool]$Ctx.OneYes
         Command = "Add-ClusterVirtualMachineRole -Cluster $(ConvertTo-QuotedLiteral "$($Ctx.Scan.From.Address)") -VMId $(ConvertTo-QuotedLiteral $Ctx.Id)"
         What = @("makes the cluster role of $($Ctx.Name) in $from again, under the name it had. The VM is not stopped by this.")
         Why = @("$(Get-AcrossRoleWhy -Ctx $Ctx): without a role $from does not start it again when its node fails.")

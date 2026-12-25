@@ -10,7 +10,7 @@ There is no dry-run switch. A step that changes something shows a dry run first,
 
 ### What you see first
 
-1. A banner with the version (V 2.8.0).
+1. A banner with the version (V 2.8.1).
 2. A SERVER section: the PowerShell modules, the server model and Service Tag, the Windows version, the storage controller, and whether the server is a member of a domain. Without a domain it shows a WARN: Kerberos live migration needs both hosts in Active Directory. The run stops here, with a FAIL and exit code 1, when you are not Administrator, when this is PowerShell 7, when a module is missing, when this is a client Windows, or when the processor cannot run Hyper-V. Two things only warn, and the run goes on: a Windows Server older than 2022 (build below 20348), and a folder of the wizard that is not on the server's own disk (a file share, a drive that is not fixed) or that accounts other than the administrators group, the system and the account that runs the wizard can change. For that folder the WARN says the place, or who and what, and that step 1, step 2, step 5, the RAID page, "Prepare the test VM for a move" and the steps of chapter 2 that change something (7, 8, 11, 13 to 16, 18) do not start from it. Steps 3 and 4, the steps of chapter 2 that only read, and the checks go on. A step that does not start says so with a FAIL (see the chapter on copying the folder). The PowerShell 7 line says: "This is PowerShell 7.x (pwsh). The wizard is made for Windows PowerShell 5.1: start "Windows PowerShell" as administrator (powershell.exe) and run it there. Nothing was changed."
 3. The first page:
 
@@ -88,7 +88,7 @@ The marks are read from the notes of the wizard (`HyperV-Node.phases.json`, next
      P) Prepare the test VM for a move (the ISO leaves it)
 ```
 
-`done`: the helper did its work; R and T only look, and say `done` when all of it is OK, and `not all OK` when they found something. The other words are those of the steps (see "The note after each step" below). D, F, U and I can be opened and left again without doing anything (Back, no VM chosen, no zip or folder named, or a no): they then keep what they said before. The notes are in `HyperV-Node.helpers.json`, next to the script; "Start over" leaves them. Versions before 2.8.0 kept none, so what was used with them is not shown, with one exception: after an update to this version U says `done`, with the time of the copy that the update left next to the folder.
+`done`: the helper did its work; R and T only look: they say `done` when nothing that they look at failed, and `not all OK` when something did. The other words are those of the steps (see "The note after each step" below). D, F, U and I can be opened and left again without doing anything (Back, no disk free, no VM chosen, no zip or folder named, or a no): they then keep what they said before, and a look at a list changes nothing of what was done before it in the same visit. C says `stopped by you` after a no to its question. The notes are in `HyperV-Node.helpers.json`, next to the script; "Start over" leaves them. Versions before 2.8.0 kept none, so what was used with them is not shown, with one exception: after an update to this version U says `done`, with the time of the copy that the update left next to the folder.
 
 Type the letter of a helper or the number of a step, and press Enter. A letter can be typed small. Enter alone takes the number in [brackets]: that is the first of the steps 1 to 4 that is not done yet. Enter never offers step 5 (it moves VMs) or step 6: you type their number.
 

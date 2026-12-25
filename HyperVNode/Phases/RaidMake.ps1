@@ -168,6 +168,7 @@ function Invoke-RaidMake {
     if ($level) { $name = Read-RaidName -Cfg $Cfg }
     if (-not $level -or -not $name) { Write-Line 'INFO' 'Nothing was changed.'; return 2 }
     $ctx = @{ Exit = $null; Cfg = $Cfg; Session = $Session; Controller = $controller; Disks = $disks; Level = $level; Name = $name; Made = $null; Disk = -1 }
+    Set-HelperTask
     $run = Invoke-FlowSteps -Title "Make the RAID drive '$name'" -Steps (Get-RaidMakeSteps -Ctx $ctx) -Ctx $ctx
     return $run.Exit
 }

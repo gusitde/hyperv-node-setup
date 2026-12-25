@@ -8,27 +8,53 @@ $script:HelperResultWords = @{ 0 = 'done'; 1 = 'not complete'; 2 = 'stopped by y
 
 # Whether the helper that runs has done nothing yet that is a use of it: its page was opened and left again (D, F), or no zip or folder
 # was named, or the answer was no (U, I). The note of its last use then stays. These helpers say it themselves, first of all, and D and
-# F take it back when a task of theirs begins. A run that failed is noted in every case.
+# F take it back when a task of theirs begins (Set-HelperTask). A run that failed is noted in every case.
 $script:HelperIdle = $false
+
+# How many tasks the pages of the helpers D and F have begun in this run of the wizard (Get-HelperPageCode).
+$script:HelperTasks = 0
 
 function Set-HelperIdle {
     param([bool]$Idle = $true)
     $script:HelperIdle = $Idle
 }
 
+# A task of a helper's page begins: this run of the helper is a use of it, and how the task ends counts.
+function Set-HelperTask {
+    $script:HelperIdle = $false
+    $script:HelperTasks++
+}
+
+# The exit code of a page with several entries (D, F) after one more of them ended with $Now. $Was: the code so far; $Had: how many tasks
+# had begun before that entry. An entry that was only looked at (no task began, and nothing failed) changes nothing of what was done.
+function Get-HelperPageCode {
+    param([int]$Was, [int]$Had, [int]$Now)
+    if ($script:HelperTasks -gt $Had -or @(0, 2) -notcontains $Now) { return $Now }
+    return $Was
+}
+
 function Get-HelperStatePath {
     return (Get-OutputPath -Name 'HyperV-Node.helpers.json')
 }
 
+# True when the pages of this folder are of the version that runs. An update replaces them last: one that broke off leaves the old ones.
+function Test-HelperPagesNew {
+    param([string]$Root)
+    $reader = [System.IO.StreamReader]::new([System.IO.Path]::Combine($Root, 'GUIDE.html'))
+    try { $head = [char[]]::new(16384); $count = $reader.ReadBlock($head, 0, $head.Length) } finally { $reader.Dispose() }
+    return ([string]::new($head, 0, $count)).Contains("$($script:ScriptVersion)")
+}
+
 # When this folder was updated to the version that runs, as a note for helper U, or $null. A version before 2.8.0 did that update and kept
 # no notes of helpers; the copy that every update leaves next to the folder says it by its name: <folder>.before-<version>-<date-time>.
+# The copy is made first of all, so the pages of the folder have to be new too.
 function Get-HelperUpdateNote {
     $root = "$(Get-ScriptFolder)".TrimEnd('\')
     $culture = [System.Globalization.CultureInfo]::InvariantCulture
     try {
         $like = "$([System.IO.Path]::GetFileName($root)).before-$($script:ScriptVersion)-*"
         $copy = "$(@([System.IO.Directory]::GetDirectories([System.IO.Path]::GetDirectoryName($root), $like) | Sort-Object) | Select-Object -Last 1)"
-        if (-not $copy) { return $null }
+        if (-not $copy -or -not (Test-HelperPagesNew -Root $root)) { return $null }
         $when = [datetime]::ParseExact($copy.Substring($copy.Length - 15), 'yyyyMMdd-HHmmss', $culture)
         return [pscustomobject]@{ code = 11; at = $when.ToString('yyyy-MM-dd HH:mm \U\T\Czzz', $culture) }
     }

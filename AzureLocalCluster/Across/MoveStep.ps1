@@ -2,7 +2,8 @@
 # never typed; one question covers the shut-down of the running ones; on a cluster where Azure Local's cloud layer
 # runs, each VM is confirmed on its own with the typed word yes; the switch for a switch name that the node lacks is
 # chosen once. Then the VMs move one at a time, in the order of the list, each through its own tasks V.1 to V.7
-# (Across/VmSteps.ps1). After a VM that failed no further VM is started.
+# (Across/VmSteps.ps1). After a VM that failed no further VM is started. Once a VM has moved on this way, one typed yes
+# can stand for all these questions (Across/OneYes.ps1).
 
 # What is said under the question about the running VMs.
 $script:AcrossShutWords = @('A VM moves from one Azure Local system to the other by copy: it is shut down by its own shut-down, its files are',
@@ -38,23 +39,28 @@ function Get-AcrossMoveLeftOut {
     return ''
 }
 
-# The typed yes for one VM on a cluster where Azure Local's cloud layer runs: that it was not made in Azure, with
-# the risk in Microsoft's words. Returns $true for yes.
-function Confirm-AcrossNotAzure {
-    param($Scan, $Row)
-    $name = "$($Row.name)"
-    $why = @("Azure Local's cloud layer runs on $($Scan.From.Name): a VM there may have been made in Azure (an Azure Local VM).",
+# The risk of a VM that was made in Azure, in Microsoft's words, and what a yes says about these VMs ($Name).
+function Get-AcrossAzureWords {
+    param($Scan, [string]$Name)
+    return @("Azure Local's cloud layer runs on $($Scan.From.Name): a VM there may have been made in Azure (an Azure Local VM).",
         "Microsoft lists as unsupported for such a VM: 'Live migrate a VM from one cluster to another'.",
         "Microsoft: 'Performing these operations can lead to Azure Local VMs becoming unmanageable from the Azure portal.'",
         "Microsoft: 'Currently, conversion of an Azure Arc-enabled server or an unmanaged VM to an Azure Local VM isn't supported.'",
         "On $($Scan.To.Name) the VM is a plain Hyper-V VM: Azure does not show it. This server cannot see which VMs were made in Azure.",
-        "Type yes only when you know that $name was not.")
+        "Type yes only when you know that $Name was.")
+}
+
+# The typed yes for one VM on a cluster where Azure Local's cloud layer runs: that it was not made in Azure. Returns $true for yes.
+function Confirm-AcrossNotAzure {
+    param($Scan, $Row)
+    $name = "$($Row.name)"
+    $why = @(Get-AcrossAzureWords -Scan $Scan -Name $name) -replace ' was\.$', ' was not.'
     return (Read-TypedYes -Question "$name was NOT made in Azure: move it?" -Why $why)
 }
 
 # The marked VMs that go on to their tasks: none after a no to an account whose sign-in ends after four hours (Get-MoveSignInStop);
 # a running VM is left where it is after a no to the shut-down of running VMs, and so is a VM that is not confirmed as not made in
-# Azure. Each VM that is left gets its line in the results.
+# Azure. Each VM that is left gets its line in the results. One yes for the whole list (Confirm-AcrossOneYes) stands for both.
 function Confirm-AcrossRows {
     param($Run, [object[]]$Rows)
     $stop = Get-MoveSignInStop
@@ -62,6 +68,8 @@ function Confirm-AcrossRows {
         foreach ($row in @($Rows)) { Add-AcrossResult -Run $Run -Name "$($row.name)" -On "$($row.computer)" -Kind 'no' -Text "not moved: $stop" }
         return @()
     }
+    $Run.OneYes = Confirm-AcrossOneYes -Run $Run -Rows $Rows
+    if ($Run.OneYes) { return @($Rows) }
     $shut = $true
     if (@($Rows | Where-Object { "$($_.state)" -eq 'Running' }).Count -gt 0) {
         $shut = [bool](Read-YesNo -Question 'Shut running VMs down for their move?' -Why $script:AcrossShutWords)
@@ -80,11 +88,12 @@ function Confirm-AcrossRows {
 }
 
 # One marked VM: its heading with its place in the list ($Place: 'VM 2 OF 4'), its tasks, then where it is and how
-# it ended. After a VM that failed, a VM is not started.
+# it ended. After a VM that ends the run (Get-AcrossRunStop), a VM is not started.
 function Invoke-AcrossVm {
     param($Run, $Row, [string]$Place)
-    if (@($Run.Results | Where-Object { $_.Kind -eq 'failed' }).Count -gt 0) {
-        Add-AcrossResult -Run $Run -Name "$($Row.name)" -On "$($Row.computer)" -Kind 'no' -Text 'not started: a VM before it in this run failed'
+    $stop = Get-AcrossRunStop -Run $Run
+    if ($stop) {
+        Add-AcrossResult -Run $Run -Name "$($Row.name)" -On "$($Row.computer)" -Kind 'no' -Text "not started: $stop"
         return
     }
     $ctx = New-AcrossVmCtx -Run $Run -Row $Row
@@ -92,6 +101,7 @@ function Invoke-AcrossVm {
     Write-Section "${Place}: $($ctx.Name)"
     $flow = Invoke-FlowSteps -Title $title -Steps @(Get-AcrossVmSteps -Ctx $ctx) -Ctx $ctx
     Complete-AcrossVm -Run $Run -Ctx $ctx -Flow $flow
+    Set-AcrossRunStop -Run $Run -Ctx $ctx
 }
 
 # The lines at the end of a run: each VM, where it is now, how it ended, and below a VM that its check stopped each
@@ -112,7 +122,7 @@ function Write-AcrossEndTable {
 function Invoke-AcrossMoveStep {
     param($Ctx, $Step)
     $scan = $Ctx.Across
-    $run = @{ Scan = $scan; Cfg = (Get-AcrossSettings); Chosen = @{}; Results = @() }
+    $run = @{ Scan = $scan; Cfg = (Get-AcrossSettings); Chosen = @{}; Results = @(); OneYes = $false; Stop = '' }
     $Step.Data.Run = $run
     Write-MoveLists -Can $scan.List.Can -Cannot $scan.List.Cannot -Warn $scan.List.Warn
     $scan.Left = @(Read-AcrossLeft -Scan $scan)
@@ -128,11 +138,12 @@ function Invoke-AcrossMoveStep {
 }
 
 # Reads task 16.4 back, from the results of its VMs: how many moved, and which did not. A VM that failed fails the
-# task; a VM that was left where it is, or that moved and has no cluster's care or no network, makes the row read GAPS.
+# task; a VM that was left where it is, or that moved and has no cluster's care or no network, makes the row read GAPS. So does
+# a list that was left without a mark: the task runs only when a VM can move, and none did.
 function Test-AcrossMoveStep {
     param($Step)
     $results = @($Step.Data.Run.Results | Where-Object { $_ })
-    if ($results.Count -eq 0) { return (New-StepCheck -Ok $true -Good 'no VM was marked: nothing was moved') }
+    if ($results.Count -eq 0) { return (New-StepCheck -Ok $true -Good 'no VM was marked: nothing was moved' -Gaps) }
     $moved = @($results | Where-Object { @('moved', 'left') -contains $_.Kind })
     $text = "$($moved.Count) of $($results.Count) VM(s) moved"
     if ($moved.Count -gt 0) { $text += " ($(@($moved | ForEach-Object { $_.Name }) -join ', '))" }

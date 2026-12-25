@@ -40,7 +40,7 @@ function Get-RaidPageRecord {
 }
 
 # The page: the state, then what to do, again until Back. Returns the exit code of the last
-# thing that was done.
+# thing that was done: a list that was only looked at changes none (Get-HelperPageCode).
 function Invoke-RaidMenu {
     param($Cfg, $Session)
     $code = 0
@@ -51,11 +51,13 @@ function Invoke-RaidMenu {
         if ($record.Error) { Write-Line 'WARN' "$($record.Error). No RAID drive is made until it can be read." }
         Show-RaidState -State $state -LeftOut $record.LeftOut
         $pick = Read-Choice -Question 'What would you like to do with the RAID drives?' -Options $script:RaidMenu
-        if ($pick -in 0, 1, 2) { Set-HelperIdle $false }
-        if ($pick -eq 0) { $code = [int]@(Invoke-RaidDelete -Cfg $Cfg -Session $Session -State $state)[-1] }
-        elseif ($pick -eq 1) { $code = [int]@(Invoke-RaidMake -Cfg $Cfg -Session $Session -State $state)[-1] }
-        elseif ($pick -eq 2) { $code = [int]@(Invoke-RaidOnline -Cfg $Cfg -State $state)[-1] }
+        $had = $script:HelperTasks
+        $now = 0
+        if ($pick -eq 0) { $now = [int]@(Invoke-RaidDelete -Cfg $Cfg -Session $Session -State $state)[-1] }
+        elseif ($pick -eq 1) { $now = [int]@(Invoke-RaidMake -Cfg $Cfg -Session $Session -State $state)[-1] }
+        elseif ($pick -eq 2) { $now = [int]@(Invoke-RaidOnline -Cfg $Cfg -State $state)[-1] }
         elseif ($pick -ne 3) { return $code }
+        $code = Get-HelperPageCode -Was $code -Had $had -Now $now
     }
     return $code
 }

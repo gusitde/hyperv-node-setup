@@ -116,11 +116,11 @@ Describe 'The catch-up with a cluster that was built without this wizard' {
     }
 
     # Given the same run; When the question of task CU.5 is answered no; Then no file is changed and no copy is made, the row reads that
-    # nothing was changed, the list of what is left still comes, and it says that the file has the planned names; So that a look costs
-    # nothing; As measured by the bytes of the files, the row and the list.
+    # nothing was changed, the list of what is left still comes, it says that the file has the planned names, and the run ends as stopped by
+    # you, not as done; So that a look costs nothing; As measured by the bytes of the files, the row, the list and the exit code.
     It 'S-CATCH-9: a no changes no file, and the list still comes' {
         $before = Get-HVCatchUpFiles
-        Invoke-HVCatchUp -Answers @('1', '', 'n') | Should -Be 0
+        Invoke-HVCatchUp -Answers @('1', '', 'n') | Should -Be 2
         $after = Get-HVCatchUpFiles
         foreach ($name in $before.Keys) { $after[$name] | Should -BeExactly $before[$name] }
         @([System.IO.Directory]::GetFiles((Get-HVFolder), '*before-catchup*')).Count | Should -Be 0
