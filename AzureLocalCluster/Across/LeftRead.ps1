@@ -12,13 +12,15 @@ function Get-AcrossLeftBlind {
     Get-AcrossHeldSaid -Held $Now.Where.Held
 }
 
-# The node of an entry, by its name, when its files can be looked at now, or $null: a node that did not answer, or whose
-# file port is closed, is not waited for.
+# The node of an entry, by the name that its own cluster gives it ($Own), when its files can be looked at now, or $null: a node that
+# is down or did not answer, or whose file port is closed, is not waited for. A server of that name in the other cluster is another
+# one, also when this cluster lists it no more: what lies there under the same path is not what the entry means.
 function Get-AcrossLeftNode {
-    param($Now, [object[]]$Nodes, [string]$Name)
-    $node = @($Nodes | Where-Object { "$($_.Name)" -eq $Name })[0]
+    param($Now, $Cluster, [string]$Own)
+    $node = @($Cluster.Nodes | Where-Object { $_ -and (Get-AcrossOwn -Node $_) -eq $Own })[0]
     $mute = @($Now.Where.Unread) + @($Now.Where.Unasked | ForEach-Object { "$($_.Name)" })
-    if (-not $node -or $mute -contains $Name -or ("$($node.State)" -eq 'Up' -and -not $node.Port445)) { return $null }
+    if (-not $node -or "$($node.State)" -eq 'Down' -or $mute -contains "$($node.Name)") { return $null }
+    if ("$($node.State)" -eq 'Up' -and -not $node.Port445) { return $null }
     return $node
 }
 
@@ -106,17 +108,17 @@ function Read-AcrossLeftOne {
     param($Scan, $Open)
     $entry = $Open.Entry
     $now = @{ Entry = $entry; Later = [bool]$Open.Later; Closed = $false; At = 'other'; Known = $false; Clear = $false; Where = $null; Node = $null
-        Vm = $null; Files = @{ Of = 'none'; Say = '' }; Old = @(); OldUse = $null; Set = '' }
+        Vm = $null; Files = @{ Of = 'none'; Say = '' }; Old = @(); OldUse = $null; Set = ''; Twins = $null }
     $side = @{ "$($Scan.From.Name)" = $Scan.From; "$($Scan.To.Name)" = $Scan.To }
     $from = $side["$($entry.fromCluster)"]
     $to = $side["$($entry.toCluster)"]
     if (-not $from -or -not $to) { return $now }
+    $now.Twins = Get-AcrossTwins -From $from -To $to -Entry $entry
     $now.Where = Find-AcrossVm -Scan $Scan -Id "$($entry.id)"
     $now.Where.Held = @(Get-AcrossHeld -Scan $Scan -Id "$($entry.id)" -Where $now.Where)
     Set-AcrossLeftPlace -Now $now -From $from -To $to
-    $nodes = @(@($from.Nodes) + @($to.Nodes) | Where-Object { $_ })
-    $now.Files = Get-AcrossLeftFolder -Now $now -Cluster $to -To (Get-AcrossLeftNode -Now $now -Nodes $nodes -Name "$($entry.toNode)")
-    $now.Old = @(Get-AcrossLeftOld -Now $now -From (Get-AcrossLeftNode -Now $now -Nodes $nodes -Name "$($entry.fromNode)"))
+    $now.Files = Get-AcrossLeftFolder -Now $now -Cluster $to -To (Get-AcrossLeftNode -Now $now -Cluster $to -Own "$($entry.toNode)")
+    $now.Old = @(Get-AcrossLeftOld -Now $now -From (Get-AcrossLeftNode -Now $now -Cluster $from -Own "$($entry.fromNode)"))
     $there = @($now.Old | Where-Object { $_ -and $_.State -eq 'there' } | ForEach-Object { "$($_.Path)" })
     if ($there.Count -gt 0) { $now.OldUse = Read-AcrossUsers -Cluster $from -Where $now.Where -Places $there }
     $now.Set = Get-AcrossLeftNotSet -Scan $Scan -Now $now

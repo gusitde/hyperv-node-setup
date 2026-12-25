@@ -10,6 +10,7 @@
         'Across/LeftRead.ps1',
         'Across/Lines.ps1',
         'Across/MoveStep.ps1',
+        'Across/Names.ps1',
         'Across/Pace.ps1',
         'Across/PageStep.ps1',
         'Across/Place.ps1',

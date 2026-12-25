@@ -33,16 +33,17 @@ function Get-AcrossOldSaid {
     $entry = $Now.Entry
     if ($Now.Later -or $Now.At -ne 'destination') { return '' }
     $see = 'once you have seen the VM work'
+    $on = Get-AcrossEnd -Now $Now -End 'From'
     if (@($entry.disks | Where-Object { $_ }).Count -eq 0) {
-        return "Its old disk files may still lie in $($entry.fromFolder) on $($entry.fromNode): look there $see."
+        return "Its old disk files may still lie in $($entry.fromFolder) on ${on}: look there $see."
     }
     $old = @($Now.Old | Where-Object { $_ })
     if ($old.Count -eq 0) { return '' }
     $paths = @($old | ForEach-Object { $_.Path }) -join '; '
     if (@($old | Where-Object { $_.State -eq 'unread' }).Count -gt 0) {
-        return "Its old disk files could not be looked at, and may still be on $($entry.fromNode): $paths. Look there $see."
+        return "Its old disk files could not be looked at, and may still be on ${on}: $paths. Look there $see."
     }
-    return "Its old disk files are still on $($entry.fromNode): $paths. $(Get-AcrossOldUseSaid -Now $Now)"
+    return "Its old disk files are still on ${on}: $paths. $(Get-AcrossOldUseSaid -Now $Now)"
 }
 
 # What may be done with old disk files that are still there, as a sentence. A person deletes them by hand after reading it: so it is
@@ -86,8 +87,9 @@ function Get-AcrossLeftResult {
     $entry = $Now.Entry
     $text = "cut off; nothing of it is left: it is $(Get-MoveWhereText -Where $Now.Where)"
     if (Get-AcrossOldSaid -Now $Now) {
-        $old = "its old disk files may still lie in $($entry.fromFolder) on $($entry.fromNode)"
-        if ($Kept.Count -gt 0) { $old = "its old disk files stay on $($entry.fromNode): $($Kept -join '; ')" }
+        $on = Get-AcrossEnd -Now $Now -End 'From'
+        $old = "its old disk files may still lie in $($entry.fromFolder) on $on"
+        if ($Kept.Count -gt 0) { $old = "its old disk files stay on ${on}: $($Kept -join '; ')" }
         $text = "cut off once it was moved: it is $(Get-MoveWhereText -Where $Now.Where); $old"
     }
     if ($Now.Set) { $text += "; $($Now.Set)" }
@@ -134,17 +136,19 @@ function Confirm-AcrossLeftEnded {
 
 # The same before task 16.2 ends because a cluster cannot be read ($Name: the cluster, or a node of it): for each move to it or
 # from it that an earlier run left open. A cluster that was taken down never answers again, and its moves would stay open for
-# ever. Nobody but a person knows what runs there: the question says so.
+# ever. Nobody but a person knows what runs there: the question says so. A name that both ends of the move have asks for both clusters.
 function Confirm-AcrossLeftUnread {
     param([string]$Name)
     $short = ("$Name" -split '\.')[0]
     foreach ($entry in @(Get-MovesCutOff -Moves @((Read-AcrossRecord).Moves) | Where-Object { -not $_.Later } | ForEach-Object { $_.Entry })) {
-        $cluster = ''
-        if (@("$($entry.fromCluster)", "$($entry.fromNode)") -contains $short) { $cluster = "$($entry.fromCluster)" }
-        if (@("$($entry.toCluster)", "$($entry.toNode)") -contains $short) { $cluster = "$($entry.toCluster)" }
-        if (-not $cluster) { continue }
-        Write-Line 'WARN' ("An earlier run began to move $($entry.name) from $($entry.fromNode) to $($entry.toNode) on $($entry.startedAt) and did " +
-            "not end. $cluster could not be read now, so this step cannot say what is left of it.")
+        $meant = @()
+        if (@("$($entry.fromCluster)", "$($entry.fromNode)") -contains $short) { $meant += "$($entry.fromCluster)" }
+        if (@("$($entry.toCluster)", "$($entry.toNode)") -contains $short) { $meant += "$($entry.toCluster)" }
+        if ($meant.Count -eq 0) { continue }
+        $cluster = $meant -join ' or '
+        $move = "from $(Get-AcrossEnd -Now @{ Entry = $entry } -End 'From') to $(Get-AcrossEnd -Now @{ Entry = $entry } -End 'To')"
+        Write-Line 'WARN' ("An earlier run began to move $($entry.name) $move on $($entry.startedAt) and did not end. " +
+            "$cluster could not be read now, so this step cannot say what is left of it.")
         $why = @("Yes: $cluster is gone, or you have looked there. The entry in the record is closed, and this step offers the VM again.",
             "No (Enter): $cluster comes back, or you do not know. One VM must never run twice.")
         $ask = "Is it certain that $($entry.name) does not run on $cluster, and is that move settled?"

@@ -111,7 +111,8 @@ function Get-AcrossLeftLines {
     foreach ($now in @($Scan.Left | Where-Object { $_ -and -not $_.Closed -and $_.At -ne 'other' })) {
         $n++
         $entry = $now.Entry
-        $text = "The move of $($entry.name) from $($entry.fromNode) to $($entry.toNode) that began on $($entry.startedAt) has ended"
+        $move = "from $(Get-AcrossEnd -Now $now -End 'From') to $(Get-AcrossEnd -Now $now -End 'To')"
+        $text = "The move of $($entry.name) $move that began on $($entry.startedAt) has ended"
         $do = @(Get-AcrossLeftDo -Scan $Scan -Now $now) -join ' '
         New-ChapterTwoLine -Id "L-$n" -Text $text -Result 'MISSING' -Found "It did not end. $(Get-AcrossLeftSaid -Now $now)" -Do $do
     }

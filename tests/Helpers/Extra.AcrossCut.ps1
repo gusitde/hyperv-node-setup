@@ -30,10 +30,13 @@ function global:Get-HVAcrossText { return (($global:HVLines -join ' ') -replace 
 function global:Get-HVAcrossAsked { return (($global:HVConsole -join ' ') -replace '\s+', ' ') }
 function global:Get-HVAcrossResults { return (@(Get-HVAcrossRecord | ForEach-Object { "$($_.result)" }) -join ' | ') }
 
-# The nodes of a cluster with the states that it shows now (Get-ClusterNode): a state can change after the scan has read it.
+# The nodes of a cluster with the states that it shows now (Get-ClusterNode): a state can change after the scan has read it. The serial
+# number is empty unless the world gives a node one (Serial).
 function global:Get-HVAcrossStates {
     param([string]$Cluster)
-    foreach ($node in @($global:HVAcross.Clusters[(Get-HVAcrossKey -Cluster $Cluster)].Nodes)) { [pscustomobject]@{ Name = $node.Name; State = $node.State } }
+    foreach ($node in @($global:HVAcross.Clusters[(Get-HVAcrossKey -Cluster $Cluster)].Nodes)) {
+        [pscustomobject]@{ Name = $node.Name; State = $node.State; SerialNumber = "$($node.Serial)" }
+    }
 }
 
 # The VMs of one node with the places that each of them uses (Get-AcrossNodeVms), or the error of a node that is mute (Mute).

@@ -170,7 +170,9 @@ cluster (Azure Local 22H2 or later) and on this server. The wizard runs on this 
 - You are signed in at this server as an account that is an administrator of it and of **every node of both
   clusters**. It needs no right of a domain administrator.
 - This server reaches every node of both clusters. Letter C and the scan of step 16 name a node that they could not
-  read, and why.
+  read, and why. The server that was taken out for the new cluster often still stands in the list of the old one, as
+  down. When both clusters name the same service tag for it, line X-3 of the scan says which server it is by now, and
+  nobody has to wait for it.
 - There is a backup of every VM that you can restore.
 - **Look some days before, for some VMs need work first.** For the VMs of the old cluster choose 16, and answer n to
   "Mark the VMs that move to the other cluster, and move them?". Up to there it changes neither cluster; on this server

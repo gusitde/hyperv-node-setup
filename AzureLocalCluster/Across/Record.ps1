@@ -97,8 +97,10 @@ function Add-AcrossEntry {
     $facts = $null
     if (Test-AcrossRoleFacts -Group $Group) { $facts = ConvertTo-MoveGroupFacts -Group $Group }
     $disks = @($Plan.Row.files | Where-Object { $_ } | ForEach-Object { "$($_.Path)" })
-    $entry = [ordered]@{ id = "$($Plan.Row.id)"; name = "$($Plan.Row.name)"; fromCluster = "$($Scan.From.Name)"; fromNode = "$($Plan.FromLabel)"
-        fromFolder = "$($Plan.Row.path)"; toCluster = "$($Scan.To.Name)"; toNode = "$($Plan.ToLabel)"; toFolder = "$($Plan.Folder)"
+    $from = Get-AcrossOwnName -Cluster $Scan.From -Name "$($Plan.FromLabel)"
+    $to = Get-AcrossOwnName -Cluster $Scan.To -Name "$($Plan.ToLabel)"
+    $entry = [ordered]@{ id = "$($Plan.Row.id)"; name = "$($Plan.Row.name)"; fromCluster = "$($Scan.From.Name)"; fromNode = $from
+        fromFolder = "$($Plan.Row.path)"; toCluster = "$($Scan.To.Name)"; toNode = $to; toFolder = "$($Plan.Folder)"
         startedAt = (Get-AcrossNow); endedAt = ''; result = 'started'; state = $State; role = "$($Group.Name)"; seconds = 0
         bytes = 0; copySeconds = 0; disks = $disks; kept = @(); group = $facts }
     $record = Read-AcrossRecord

@@ -34,8 +34,9 @@ function Test-AcrossPathIn {
 # such a role uses, nobody sees until the role is started again.
 function Get-AcrossHiddenSaid {
     param($Cluster, [string[]]$Seen, [string[]]$Mute)
-    try { $all = @(Get-ClusterHiddenVMs -Cluster "$($Cluster.Address)" -Seen $Seen | Where-Object { $Mute -notcontains "$($_.Owner)" }) }
+    try { $all = @(Get-ClusterHiddenVMs -Cluster "$($Cluster.Address)" -Seen $Seen) }
     catch { return "the roles of $($Cluster.Name) could not be read ($((Get-MoveErrorLine $_).TrimEnd('.')))" }
+    $all = @($all | Where-Object { $_ -and $Mute -notcontains (Get-AcrossNameOf -Cluster $Cluster -Own "$($_.Owner)") })
     if ($all.Count -eq 0) { return '' }
     $names = @($all | ForEach-Object { "'$($_.Role)'" }) -join ', '
     return "$($Cluster.Name) has $($all.Count) role(s) whose VM none of its nodes shows: $names (a role that is stopped hides its VM)"
@@ -52,7 +53,7 @@ function Read-AcrossUsers {
     $seen = @()
     foreach ($one in @($Where.Unasked | Where-Object { $_ })) { $mute["$($one.Name)"] = "$($one.Why)" }
     foreach ($name in @($Where.Unread | Where-Object { $_ })) { $mute["$name"] = 'no answer' }
-    foreach ($node in @($Cluster.Nodes | Where-Object { $_ })) {
+    foreach ($node in @($Cluster.Nodes | Where-Object { $_ -and -not "$($_.Now)" })) {
         $name = "$($node.Name)"
         if ($mute.ContainsKey($name)) { $out.Dark += "$name did not say which VMs it has ($($mute[$name]))"; continue }
         try { $vms = @(Get-AcrossNodeVms -Fqdn "$($node.Fqdn)") }
@@ -88,11 +89,12 @@ function Get-AcrossFolderOwner {
 
 # The old disk files of a VM that an earlier move kept in a folder of a cluster, by their names: from the record of this step (the
 # move left that cluster) and from that of step 5 (it left a node of that cluster). The same folder on another cluster holds
-# other files, and may hold the VM of today. $After: only the moves of this step that began after that time: a run that copies
-# into a folder found it without files, so what was kept there before is gone.
+# other files, and may hold the VM of today: the record of step 5 names no cluster, so it says nothing of a node whose name stands in
+# both. $After: only the moves of this step that began after that time: a run that copies into a folder found it without files, so
+# what was kept there before is gone.
 function Get-AcrossKeptNames {
     param($Cluster, [string]$Id, [string]$Folder, [string]$After = '')
-    $nodes = @($Cluster.Nodes | ForEach-Object { "$($_.Name)" })
+    $nodes = @($Cluster.Nodes | Where-Object { $_ -and -not $_.Twin } | ForEach-Object { Get-AcrossOwn -Node $_ })
     $moves = @((Read-AcrossRecord).Moves | Where-Object { "$($_.fromCluster)" -eq "$($Cluster.Name)" -and "$($_.startedAt)" -gt $After })
     if (-not $After) { $moves += @((Read-MoveRecord).Moves | Where-Object { $nodes -contains ("$($_.from)" -split '\.')[0] }) }
     $paths = @($moves | Where-Object { "$($_.id)" -eq $Id } | ForEach-Object { $_.kept } | Where-Object { $_ })

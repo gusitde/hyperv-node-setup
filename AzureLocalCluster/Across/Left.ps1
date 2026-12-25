@@ -19,6 +19,7 @@
 #   Files          whose files are in the folder that its copy was to fill (Get-AcrossLeftFolder)
 #   Old, OldUse, Set   its old disk files, when it had reached the other cluster (Get-AcrossLeftOld), who uses them there now
 #                  (Read-AcrossUsers), and what the cluster role that it has now lacks of its old one (Get-AcrossLeftNotSet)
+#   Twins          which end of the entry bears a name that the other cluster has too (Get-AcrossTwins): it is said with its cluster
 
 # By the id of the VM: why a VM that such a run left is not offered at all. It is not proven to be on exactly one computer
 # now: it is on two, on none, a node could not be asked, a copy that was read and never imported is left, or this run does
@@ -43,7 +44,7 @@ function Get-AcrossOpenById {
 # What lies in the folder that the copy of such a move was to fill, as a text, or '' when nothing there is of this move.
 function Get-AcrossLeftFiles {
     param($Now)
-    $at = "$($Now.Entry.toFolder) on $($Now.Entry.toNode)"
+    $at = "$($Now.Entry.toFolder) on $(Get-AcrossEnd -Now $Now -End 'To')"
     $more = ''
     if ("$($Now.Files.Say)") { $more = " (not known as a part of it: $($Now.Files.Say))" }
     if ($Now.Files.Of -eq 'copy') { return "a part of its copy lies in $at$more" }
@@ -78,7 +79,7 @@ function Get-AcrossLeftWarn {
     foreach ($now in @($Scan.Left | Where-Object { $_ -and "$($_.Entry.id)" -eq "$($Row.id)" -and -not $_.Closed -and $_.Clear })) {
         $items = @(Get-AcrossLeftItems -Now $now)
         if ($items.Count -eq 0) { continue }
-        "an earlier run began to move it to $($now.Entry.toNode) on $($now.Entry.startedAt) and did not end: $($items -join '; ')"
+        "an earlier run began to move it to $(Get-AcrossEnd -Now $now -End 'To') on $($now.Entry.startedAt) and did not end: $($items -join '; ')"
     }
 }
 
@@ -113,7 +114,7 @@ function Get-AcrossLeftGo {
     $go = 'To move it now: '
     $stops = 'its check stops a move into a folder that holds files'
     if ($Now.Files.Of -eq 'copy' -and -not "$($Now.Files.Say)") {
-        $go += "delete the part of its copy in $($entry.toFolder) on $($entry.toNode) first ($stops), then "
+        $go += "delete the part of its copy in $($entry.toFolder) on $(Get-AcrossEnd -Now $Now -End 'To') first ($stops), then "
     }
     elseif (@('copy', 'other', 'kept', 'foreign') -contains "$($Now.Files.Of)") {
         $go += "choose another volume in task 16.2 than that of $($entry.toFolder) ($stops), then "
@@ -144,8 +145,8 @@ function Get-AcrossLeftFirst {
         'A node that is gone for good is taken out of its cluster first: this step asks every node that a cluster names.'
     }
     elseif ($held.Count -eq 0 -and @(Get-MovePlaces -Where $Now.Where).Count -eq 0) {
-        "It was deleted, or it was moved to a place that this step does not ask. Its files may lie in $($entry.fromFolder) on $($entry.fromNode), " +
-        "or in $($entry.toFolder) on $($entry.toNode)."
+        "It was deleted, or it was moved to a place that this step does not ask. Its files may lie in $($entry.fromFolder) on " +
+        "$(Get-AcrossEnd -Now $Now -End 'From'), or in $($entry.toFolder) on $(Get-AcrossEnd -Now $Now -End 'To')."
     }
 }
 
@@ -154,7 +155,8 @@ function Get-AcrossLeftLook {
     param($Now)
     $entry = $Now.Entry
     $two = @(Get-MovePlaces -Where $Now.Where).Count -gt 1
-    if ($two) { "Look at each of them before one is started: it was to go from $($entry.fromNode) to $($entry.toNode)." }
+    $move = "from $(Get-AcrossEnd -Now $Now -End 'From') to $(Get-AcrossEnd -Now $Now -End 'To')"
+    if ($two) { "Look at each of them before one is started: it was to go $move." }
     if ($Now.Files.Of -eq 'other') { "The files in $($entry.toFolder) belong to $($Now.Files.Say): they are no part of a copy." }
     if ($Now.Files.Of -eq 'foreign') { "The files in $($entry.toFolder) are not known as a part of its copy: $($Now.Files.Say)." }
     if ($two -and $Now.Files.Of -eq 'own') {
@@ -187,7 +189,8 @@ function Get-AcrossLeftDo {
 function Write-AcrossLeftOne {
     param($Scan, $Now)
     $entry = $Now.Entry
-    $head = "An earlier run began to move $($entry.name) from $($entry.fromNode) to $($entry.toNode) on $($entry.startedAt) and did not end."
+    $move = "from $(Get-AcrossEnd -Now $Now -End 'From') to $(Get-AcrossEnd -Now $Now -End 'To')"
+    $head = "An earlier run began to move $($entry.name) $move on $($entry.startedAt) and did not end."
     if ($Now.At -eq 'other') {
         $say = "Name $($entry.fromCluster) and $($entry.toCluster) in task 16.2, and this step says what is left of it, also when one of them is gone."
         if (-not $Now.Later) { Write-Line 'WARN' "$head $say" }

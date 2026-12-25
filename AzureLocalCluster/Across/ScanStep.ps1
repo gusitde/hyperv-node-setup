@@ -63,7 +63,7 @@ function Get-AcrossNodeRow {
     param($Cluster, [string]$Part, $Node)
     $takes = 'yes'
     if ("$($Node.Why)") { $takes = "no: $($Node.Why)" }
-    return [pscustomobject][ordered]@{ Cluster = "$($Cluster.Name)"; 'Its part' = $Part; Node = "$($Node.Name)"; State = "$($Node.State)"
+    return [pscustomobject][ordered]@{ Cluster = "$($Cluster.Name)"; 'Its part' = $Part; Node = (Get-AcrossOwn -Node $Node); State = "$($Node.State)"
         Windows = "$($Node.Facts.Os) $($Node.Facts.Build)".Trim(); 'Takes part' = $takes }
 }
 
@@ -103,6 +103,9 @@ function Invoke-AcrossScanStep {
     $none = 'the cluster commands are not on this server, and no volume of a cluster can be read without them: task 16.1 installs them'
     if (-not (Test-ClusterTools)) { throw $none }
     $scan = Read-AcrossSides
+    Set-AcrossNames -Scan $scan
+    Set-AcrossNow -Cluster $scan.From -Other $scan.To
+    Set-AcrossNow -Cluster $scan.To -Other $scan.From
     Write-Line 'INFO' "$($scan.From.Name) and $($scan.To.Name) are read. Nothing is changed."
     $scan.Rows = @(Get-AcrossRows -Cluster $scan.From -Problems $scan.Problems)
     Read-AcrossHidden -Scan $scan

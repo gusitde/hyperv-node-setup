@@ -653,6 +653,11 @@ a server in the field, and each is a line that the wizard reads before it acts:
     and that one small VM should move first.
   - **A VM behind a stopped role is named (step 16, line X-9).** Hyper-V does not list the VM of a cluster role that
     was stopped, so no scan could show it. The line names each such role with its node. The other VMs can move.
+  - **The server that was freed for the new cluster is known (step 16, line X-3).** The old cluster goes on listing it, as
+    down, and it can have the same name in the new one. The wizard tells the two apart now: every line, every question and
+    the record say of which cluster a server is, and an old disk file is never looked for on the other one. When both
+    clusters name the same service tag, the line is OK and says which server it is by now, and no VM waits for its answer.
+    A name alone proves nothing: without that tag the line stays open.
   - **Copies are faster (steps 5 and 16).** See "Step 5" above; the way of the files and their check are the same.
   - **An older copy never takes the place of its VM (steps 5 and 16).** A VM is off for hours while it is copied,
     and somebody can start it at its old place meanwhile, or a backup makes a checkpoint of it there. So the
@@ -1296,6 +1301,9 @@ way from an old cluster to a new one that is there already, step by step.
   made. So move one small VM first.
 - **No VM is overlooked (step 16, line X-9).** A VM whose cluster role was stopped is in no list of Hyper-V. The scan
   names it now.
+- **The server that you freed for the new cluster leaves no open line (step 16, line X-3).** The old cluster still lists
+  it as down. When both clusters name the same service tag for it, the line says which server it is by now, also when
+  it has the same name in both.
 - **Step 5 asks which cluster you mean** once a new one is noted: the VMs of this server can go straight to the new
   cluster.
 - **A no settles step 2 when no move needs it.** Between Windows Server and Azure Local VMs move by copy, and the

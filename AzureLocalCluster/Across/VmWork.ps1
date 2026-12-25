@@ -33,8 +33,7 @@ function Get-AcrossCheckReasons {
     param($Ctx, $Plan)
     $scan = $Ctx.Scan
     $fqdn = "$($scan.Node.Fqdn)"
-    $found = @((Get-ClusterNodeNow -Cluster "$($scan.From.Address)" -Name "$($Ctx.Node.Name)"),
-        (Get-ClusterNodeNow -Cluster "$($scan.To.Address)" -Name "$($scan.Node.Name)"))
+    $found = @(Get-AcrossEndsNow -Ctx $Ctx)
     if (-not "$($Plan.Folder)") { return @(@($found) + @('no folder can be named for it on the volume') | Where-Object { $_ }) }
     $files = Get-NodeFolderFiles -Fqdn $fqdn -Path "$($Plan.Folder)"
     $trust = @()
@@ -150,9 +149,7 @@ function Test-AcrossCareOff {
 function Get-AcrossGoStop {
     param($Ctx)
     $scan = $Ctx.Scan
-    $ends = @((Get-ClusterNodeNow -Cluster "$($scan.From.Address)" -Name "$($Ctx.Node.Name)"),
-        (Get-ClusterNodeNow -Cluster "$($scan.To.Address)" -Name "$($scan.Node.Name)"))
-    $why = @($ends | Where-Object { $_ })
+    $why = @(Get-AcrossEndsNow -Ctx $Ctx)
     $where = Find-AcrossVm -Scan $scan -Id $Ctx.Id
     $places = @(Get-MovePlaces -Where $where)
     if ($places.Count -ne 1 -or "$($places[0])" -ne "$($Ctx.Node.Name)" -or @($where.Unread | Where-Object { $_ }).Count -gt 0) {

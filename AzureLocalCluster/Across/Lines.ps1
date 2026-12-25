@@ -6,7 +6,7 @@
 
 $script:AcrossTexts = [ordered]@{ 'X-1' = 'The cluster that the VMs leave answers, and it is an Azure Local system'
     'X-2' = 'The cluster that takes the VMs answers, and it is an Azure Local system'
-    'X-3' = 'Every node of both clusters is up, was read, and is reached on TCP 445'
+    'X-3' = 'Every node of both clusters is up, read and reached on TCP 445, or known to be another server by now'
     'X-4' = 'The cluster commands are on this server'
     'X-5' = 'The place for the VMs was read: a node, and a workload volume that is online'
     'X-6' = 'The storage of the cluster that takes the VMs is healthy'
@@ -35,16 +35,23 @@ function Get-AcrossSystemLine {
 }
 
 # X-3: every node of both clusters takes part. A node that does not is named with its reason; so is a node whose
-# VMs could not be read.
+# VMs could not be read. A node that is down and is a server of the other cluster by now, proven by its service tag, is
+# said too, and leaves nothing open: no VM of this cluster is on it any more (Across/Names.ps1).
 function Get-AcrossNodesLine {
     param($Scan)
     $out = @()
+    $gone = @()
     foreach ($cluster in @($Scan.From, $Scan.To)) {
-        $out += @($cluster.Nodes | Where-Object { "$($_.Why)" } | ForEach-Object { "$($_.Name) of $($cluster.Name): $($_.Why)" })
+        $say = { "$(Get-AcrossOwn -Node $_) of $($cluster.Name): $($_.Why)" }
+        $out += @($cluster.Nodes | Where-Object { "$($_.Why)" -and -not "$($_.Now)" } | ForEach-Object $say)
+        $gone += @($cluster.Nodes | Where-Object { "$($_.Now)" } | ForEach-Object $say)
     }
     $out += @($Scan.Problems.Keys | Sort-Object | ForEach-Object { "${_}: $($Scan.Problems[$_])" })
     $all = @($Scan.From.Nodes).Count + @($Scan.To.Nodes).Count
-    if ($out.Count -eq 0) { return (Get-AcrossLine -Id 'X-3' -Result 'OK' -Found "all $all nodes of $($Scan.From.Name) and $($Scan.To.Name)") }
+    $good = "all $all nodes of $($Scan.From.Name) and $($Scan.To.Name)"
+    if ($gone.Count -gt 0) { $good = "$($all - $gone.Count) of the $all nodes of $($Scan.From.Name) and $($Scan.To.Name); $($gone -join '; ')" }
+    if ($out.Count -eq 0) { return (Get-AcrossLine -Id 'X-3' -Result 'OK' -Found $good) }
+    $out += $gone
     $do = 'The VMs of a node that was not read are not in the list, and such a node takes no VM. Run the scan again when it answers.'
     return (Get-AcrossLine -Id 'X-3' -Result 'NOT CHECKED' -Found ($out -join '; ') -Do $do)
 }
@@ -101,17 +108,19 @@ function Get-AcrossSumLine {
 
 # X-9: no role of the cluster that the VMs leave hides its VM. A role that was stopped takes its VM out of Hyper-V: no node shows it, and
 # whoever reads the list believes that nothing is left there. The VMs of a node that was not read are not in the list either: X-3 names
-# that node, and its roles are not called hidden here.
+# that node, and its roles are not called hidden here. A role on a server that is one of the other cluster by now does hide its VM.
 function Get-AcrossHiddenLine {
     param($Scan)
     $from = "$($Scan.From.Name)"
     if ("$($Scan.HiddenWhy)") {
         return (Get-AcrossLine -Id 'X-9' -Result 'NOT CHECKED' -Found "the roles of $from could not be read: $($Scan.HiddenWhy)" -Do 'Run the scan again.')
     }
-    $mute = @(@($Scan.From.Nodes | Where-Object { "$($_.Why)" } | ForEach-Object { "$($_.Name)" }) + @($Scan.Problems.Keys) | Sort-Object -Unique)
+    $dark = @($Scan.From.Nodes | Where-Object { "$($_.Why)" -and -not "$($_.Now)" } | ForEach-Object { "$($_.Name)" })
+    $mute = @($dark + @($Scan.Problems.Keys) | Sort-Object -Unique)
     $also = ''
     if ($mute.Count -gt 0) { $also = "the VMs of $($mute -join ', ') are not in it (line X-3)" }
-    $names = @($Scan.Hidden | Where-Object { $_ -and $mute -notcontains "$($_.Owner)" } | ForEach-Object { "$($_.Role) ($($_.State), on $($_.Owner))" })
+    $names = @($Scan.Hidden | Where-Object { $_ -and $mute -notcontains (Get-AcrossNameOf -Cluster $Scan.From -Own "$($_.Owner)") } |
+            ForEach-Object { "$($_.Role) ($($_.State), on $($_.Owner))" })
     $again = 'Line X-3 says why. Then run the scan again.'
     if ($names.Count -eq 0 -and $also) { return (Get-AcrossLine -Id 'X-9' -Result 'NOT CHECKED' -Found $also -Do $again) }
     if ($names.Count -eq 0) { return (Get-AcrossLine -Id 'X-9' -Result 'OK' -Found "no role of $from hides its VM") }
