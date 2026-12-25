@@ -10,8 +10,7 @@ each task does is in the chapter "Step 16" of the guide, and as charts in [docs/
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'fontFamily':'Segoe UI, Helvetica, Arial, sans-serif','fontSize':'14px','lineColor':'#64748b','primaryTextColor':'#0f172a','edgeLabelBackground':'#f8fafc'}}}%%
 flowchart LR
-    A["Tick off the list<br>below"]:::mine --> B["<b>One small VM,</b><br>with every question"]:::move
-    B --> C{"Does it work<br>there?"}
+    B["<b>One small VM,</b><br>with every question"]:::move --> C{"Does it work<br>there?"}
     C -->|"yes"| D["<b>One VM of each<br>other VLAN,</b> the same way"]:::move
     D --> E["<b>A list that fits into<br>the night,</b> with one yes"]:::move
     E --> F{"Are VMs<br>left?"}

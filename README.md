@@ -50,17 +50,17 @@ than 7,600 automated tests that need no server.
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'fontFamily':'Segoe UI, Helvetica, Arial, sans-serif','fontSize':'14px','lineColor':'#64748b','primaryTextColor':'#0f172a','edgeLabelBackground':'#f8fafc'}}}%%
 flowchart TD
-    A(["You have an old Azure Local cluster<br>and want its VMs on a new one"]):::mine
+    A(["You want the VMs of an<br>old Azure Local cluster<br>on a new one"]):::mine
     A --> B{"Does the new cluster<br>stand already?"}
     B -->|"yes"| C{"Where are the VMs<br>that still have to move?"}
-    C -->|"all on the old cluster"| W1["<b>Step 16 alone</b><br>no other step before it or after it"]:::move
-    C -->|"some are on the loaner,<br>a server between the two"| W2["<b>C, then 16, 5, 6 and 17</b><br>C reads what is there and what is left"]:::move
+    C -->|"all on the old cluster"| W1["<b>Step 16 alone</b><br>no other step before it<br>or after it"]:::move
+    C -->|"some are on the loaner,<br>a server between the two"| W2["<b>C, then 16, 5, 6 and 17</b><br>C reads what is there<br>and what is left"]:::move
     B -->|"no"| D{"Is there a loaner<br>with Hyper-V and a link<br>to the old cluster?"}
-    D -->|"no"| W3["<b>Chapter 1, steps 1 to 6</b><br>it makes a Dell server the loaner"]:::change
+    D -->|"no"| W3["<b>Chapter 1, steps 1 to 6</b><br>it makes a Dell server<br>the loaner"]:::change
     D -->|"yes"| W4["<b>Chapter 2, steps 7 to 15</b><br>they build the new cluster"]:::change
     W3 --> W4 --> W5["<b>Then 16, 5, 6 and 17</b>"]:::move
     W1 --> P1["Read: MOVE-VMS.md"]:::mine
-    W2 --> P2["Read: UPDATE.md, From the old cluster<br>to a new one that is there already"]:::mine
+    W2 --> P2["Read: UPDATE.md, the part<br>From the old cluster to a new<br>one that is there already"]:::mine
     W5 --> P3["Read: DEPLOYMENT-GUIDE.md"]:::mine
     classDef change fill:#dcfce7,stroke:#16a34a,color:#14532d
     classDef move fill:#fef3c7,stroke:#d97706,color:#78350f
