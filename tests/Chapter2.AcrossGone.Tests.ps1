@@ -1,5 +1,5 @@
 # Step 16 of chapter 2 for real, when a server goes over from the cluster that the VMs leave to the one that takes them while a run waits, or
-# went over before it: what is deleted, and what a person is told to do (S-ACROSS-125 to -129). The stand-ins: Helpers/Extra.Across.ps1,
+# went over before it: what is deleted, and what a person is told to do (S-ACROSS-125 to -129, -138, -139). The stand-ins: Extra.Across.ps1,
 # Extra.AcrossCut.ps1 and Extra.AcrossTwin.ps1. Fictional names only. ASCII only.
 
 BeforeAll {
@@ -11,7 +11,9 @@ BeforeAll {
     $script:Look = 'once you have seen the VM work, through a node that AZL-OLD shows as up, and not through AZL-N3'
 }
 AfterAll {
-    foreach ($name in 'HVAcross', 'HVTwinLook', 'HVTwinJoined', 'HVMuteCluster') { Remove-Variable -Name $name -Scope Global -ErrorAction SilentlyContinue }
+    foreach ($name in 'HVAcross', 'HVTwinLook', 'HVTwinJoined', 'HVMuteCluster', 'HVGoneCase') {
+        Remove-Variable -Name $name -Scope Global -ErrorAction SilentlyContinue
+    }
     Restore-HVEnvironment
 }
 
@@ -155,6 +157,55 @@ Describe 'Step 16: nobody is sent for old files to a server that went over' {
             $text | Should -Not -Match 'It was deleted, or it was moved'
             ((Get-HVAcrossAsked) -match 'Is the move of APP-VM-01 that began on') | Should -Be (-not $known)
             Get-HVAcrossResults | Should -BeExactly 'started'
+        }
+    }
+
+    # Given a run that stays open after its scan, and an open move whose VM is on AZN-01 and whose old disk file was on AZL-N3; When AZL-N3 goes
+    # over to AZL-NEW before task 16.4 reads that move, whether AZL-OLD still says its nodes then or not; Then nobody is told to delete a
+    # file there: while AZL-OLD does not answer, the files count as not looked at, and are named on AZL-OLD, through a node that it shows as
+    # up; and When AZL-N3 stayed; Then the sentence with the delete stands; So that a person never deletes the disk that the VM runs on; As
+    # measured by the lines.
+    It 'S-ACROSS-138: the old files of an open move are offered for deletion only on a server that says itself whose node it is' {
+        foreach ($case in @{ Over = $true; Mute = $true }, @{ Over = $true; Mute = $false }, @{ Over = $false; Mute = $true },
+            @{ Over = $false; Mute = $false }) {
+            Reset-HVTwin -New 'AZN-01'
+            $global:HVMuteCluster = ''
+            Mock Get-ClusterNode {
+                if ("$Cluster" -eq $global:HVMuteCluster) { throw 'The RPC server is unavailable.' }
+                Get-HVAcrossStates -Cluster "$Cluster"
+            }
+            Set-HVAcrossState -Node 'AZL-N3' -State 'Up'
+            Set-HVTwinReached -On 'AZN-01'
+            $global:HVAcross.Roles['AZL-NEW'] = @{}
+            Set-HVTwinFiles
+            $global:HVGoneCase = $case
+            Mock Show-ReportPages {
+                if ($global:HVGoneCase.Over) { Move-HVTwinOver }
+                if ($global:HVGoneCase.Mute) { $global:HVMuteCluster = 'AZL-OLD' }
+                Write-Line 'INFO' 'NOW'
+            }
+            $null = Invoke-HVAcrossRun -Answers 'n', 'y'
+            $after = ((Get-HVAcrossText) -split 'INFO NOW')[1]
+            $because = "over $($case.Over), mute $($case.Mute): $after"
+            $still = 'are still on AZL-N3: .* No VM of AZL-OLD uses them\. Delete them once you have seen the VM work\.'
+            if (-not $case.Over) { $after | Should -Match $still -Because $because; continue }
+            $after | Should -Not -Match 'Delete them' -Because $because
+            if (-not $case.Mute) { continue }
+            $after | Should -Match "Its old disk files could not be looked at, and may still be on AZL-OLD: .*\. Look there $($script:Look): " -Because $because
+        }
+    }
+
+    # Given AZL-N3 was down when task V.7 asked for the typed word, and the question named it as a risk; When it is up right before the delete and
+    # does not say what its VMs use; Then nothing is deleted, for that is another risk than the one that was answered; and When it is still
+    # down, or AZL-OLD lists it no more; Then the old file is deleted; So that a yes counts for what it was given for; As measured by the deletes.
+    It 'S-ACROSS-139: a server that was down at the question and is up and silent at the delete is a new risk' {
+        $silent = { Set-HVAcrossState -Node 'AZL-N3' -State 'Up'; $global:HVAcross.Mute += 'AZL-N3' }
+        foreach ($case in @{ Then = $silent; Deleted = 0 }, @{ Then = { Remove-HVTwinNode -Cluster 'AZL-OLD' -Name 'AZL-N3' }; Deleted = 1 },
+            @{ Then = { }; Deleted = 1 }) {
+            Reset-HVTwin -New 'AZN-01'
+            Set-HVTwinFiles -At 2 -Then $case.Then
+            $null = Invoke-HVAcrossRun -Answers 'y', 'y', 'y', 'y', 'y', 'yes'
+            @(@($global:HVAcross.Calls) -like 'delete *').Count | Should -Be $case.Deleted -Because "$($case.Then): $(Get-HVAcrossText)"
         }
     }
 }

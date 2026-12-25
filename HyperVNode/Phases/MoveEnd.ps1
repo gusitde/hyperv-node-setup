@@ -182,13 +182,13 @@ function Set-MoveRunNote {
 
 # The exit code of a flow over its VMs: 3 when a task failed for any VM; else 1 when a VM was not
 # moved because something stopped it, or is left on a node without the cluster's care; else 2 when
-# the operator said no to a VM; else 0.
+# the operator said no to a VM, or to the question before the first one; else 0.
 function Get-MoveRunExit {
     param($Run)
     $kinds = @($Run.Results | ForEach-Object { "$($_.Kind)" })
     if ($kinds -contains 'failed') { return 3 }
     if ($kinds -contains 'blocked' -or $kinds -contains 'left') { return 1 }
-    if ($kinds -contains 'no') { return 2 }
+    if ($kinds -contains 'no' -or $kinds -contains 'notstarted') { return 2 }
     return 0
 }
 

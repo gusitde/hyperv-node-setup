@@ -1,5 +1,5 @@
 # Moves by copy with an account whose sign-in at other servers ends after four hours: a member of the group Protected Users (S-SIGNEND-1 for
-# step 16, S-SIGNEND-2 for step 5). The stand-ins: Helpers/Extra.Across.ps1, Extra.AcrossCut.ps1 and Extra.Move*.ps1. Fictional names only.
+# step 16, S-SIGNEND-2 to -4 for step 5). The stand-ins: Helpers/Extra.Across.ps1, Extra.AcrossCut.ps1 and Extra.Move*.ps1. Fictional names only.
 # ASCII only.
 
 BeforeAll {
@@ -73,5 +73,40 @@ Describe 'A copy and a sign-in that ends after four hours' {
             @(Get-HVConsoleMatch 'Shut running VMs down for their move\?').Count | Should -Be $case.Shut -Because $because
         }
         Remove-Variable -Name 'HVSignSids' -Scope Global -ErrorAction SilentlyContinue
+    }
+
+    # Given step 5 from this server to a cluster of the other edition, without a proof of the path, once with every node of the cluster up and
+    # once with one that does not answer; When a VM is marked; Then the run knows that it copies in both cases: an account in Protected
+    # Users is asked before anything is copied, and a VM that runs is asked its shut-down, not a live move; So that a server which is just
+    # being added changes nothing in what a person is told; As measured by the questions.
+    It 'S-SIGNEND-3: a run without a proof knows that it copies, also while a node of the cluster does not answer' {
+        foreach ($silent in $false, $true) {
+            Initialize-HVOut -NoProof
+            Set-HVTwoEditions -W $global:HVWorld
+            if ($silent) { $global:HVWorld.Nodes['azl-n2.corp.example'].CimThrow = 'RPC server unavailable' }
+            Mock Get-MoveTokenSids { @('S-1-5-21-111-222-333-513', 'S-1-5-21-111-222-333-525') }
+            Mock Invoke-VMCopyMove { throw 'the copy began. Nothing was moved.' }
+            $null = Invoke-HVOutRun -Keys @('2', 'Enter') -Answers @('y', '1', '1', '')
+            @(Get-HVConsoleMatch $script:Asked).Count | Should -Be 1 -Because "a node is silent: $silent"
+            Should -Invoke Invoke-VMCopyMove -Times 0 -Exactly
+            Mock Get-MoveTokenSids { @('S-1-5-21-111-222-333-513') }
+            $null = Invoke-HVOutRun -Keys @('1', 'Enter') -Answers @('y', '1', '1', 'n', 'n')
+            @(Get-HVConsoleMatch 'Shut running VMs down for their move\?').Count | Should -Be 1 -Because "a node is silent: $silent"
+            @(Get-HVConsoleMatch 'Move running VMs although Microsoft does not support it\?').Count | Should -Be 0 -Because "a node is silent: $silent"
+        }
+    }
+
+    # Given that question in step 5 and Enter, or a no; When the run ends; Then its exit code is 2, so the first page says that the step was
+    # stopped, and not that it is done; and a run in which a VM failed, or was left without the cluster's care, before others were not
+    # started, ends as before; So that nobody takes the VMs of this server for moved; As measured by the exit codes.
+    It 'S-SIGNEND-4: a run of step 5 that a no ended before its first VM is not done' {
+        Initialize-HVOut -NoProof
+        Set-HVTwoEditions -W $global:HVWorld
+        Mock Get-MoveTokenSids { @('S-1-5-21-111-222-333-513', 'S-1-5-21-111-222-333-525') }
+        Invoke-HVOutRun -Answers @('y', '1', '1', '') | Should -Be 2
+        @(Get-HVMoveCalls -Name 'Move-VM').Count | Should -Be 0
+        foreach ($case in @(@('failed', 'notstarted'), 3), @(@('left', 'notstarted'), 1), @(@('moved', 'notstarted'), 2), @(@('moved'), 0)) {
+            Get-MoveRunExit -Run @{ Results = @($case[0] | ForEach-Object { @{ Kind = $_ } }) } | Should -Be $case[1] -Because ($case[0] -join ', ')
+        }
     }
 }

@@ -127,18 +127,26 @@ function Get-AcrossOldStop {
     return @{ Stop = $stop; Dark = @($use.Dark) }
 }
 
-# Why nothing is deleted on the node that the VM came from, or '': the server that its full name leads to is asked itself, now, which
-# cluster it is a node of. One that was freed and installed again answers under its old name, and there the path of an old disk file
-# can be the disk that the VM runs on. No answer is no proof. From then on the old files are said to be on the old cluster (OldAt),
-# and not on that server.
+# What the server that a full name leads to says of itself, now: '' when it is a node of the cluster $Of, else the end of a sentence about
+# it. One that was freed and installed again answers under its old name, and there the path of an old disk file can be the disk that the
+# VM runs on. No answer is no proof.
+function Get-AcrossNodeDoubt {
+    param([string]$Fqdn, [string]$Of)
+    $now = Find-Cluster -Name $Fqdn
+    if (-not "$($now.Error)" -and "$($now.Name)" -eq $Of) { return '' }
+    if ("$($now.Error)") { return "did not say which cluster it is a node of now ($("$($now.Error)".TrimEnd('.')))" }
+    return "is a node of $($now.Name) now, and not of $Of"
+}
+
+# Why nothing is deleted on the node that the VM came from, or '': that server is asked itself (Get-AcrossNodeDoubt). From then on the old
+# files are said to be on the old cluster (OldAt), and not on that server.
 function Get-AcrossOldDoubt {
     param($Ctx)
     $of = "$($Ctx.Scan.From.Name)"
-    $now = Find-Cluster -Name "$($Ctx.Node.Fqdn)"
-    if (-not "$($now.Error)" -and "$($now.Name)" -eq $of) { return '' }
+    $doubt = Get-AcrossNodeDoubt -Fqdn "$($Ctx.Node.Fqdn)" -Of $of
+    if (-not $doubt) { return '' }
     $Ctx.OldAt = $of
-    if ("$($now.Error)") { return "$($Ctx.Node.Name) did not say which cluster it is a node of now ($("$($now.Error)".TrimEnd('.')))" }
-    return "$($Ctx.Node.Name) is a node of $($now.Name) now, and not of $of"
+    return "$($Ctx.Node.Name) $doubt"
 }
 
 # Completes task V.7 before its head is shown: each old file as it is now, with its size, the risk and the command.
@@ -168,12 +176,16 @@ function Set-AcrossOldText {
     return ''
 }
 
-# The nodes of which it is not known what their VMs use ($Dark), without those that the question of task V.7 named as a risk ($Known). They
-# are compared without the reason: a node that was down then and that its cluster lists no more now is no new risk.
+# The nodes of which it is not known what their VMs use ($Dark), without those that the question of task V.7 named as a risk ($Known). The
+# reason counts too: a node that was down at the question and is up and silent now can run a VM on these files, and that is a new risk.
+# One that is down, listed no more or a server of the other cluster now is none, whatever it was before.
 function Get-AcrossNewDark {
     param([string[]]$Dark, [string[]]$Known)
     $told = @($Known | ForEach-Object { "$_" -replace ' \(.*\z', '' })
-    return @($Dark | Where-Object { $_ -and $told -notcontains ("$_" -replace ' \(.*\z', '') })
+    $less = '\((its cluster lists it no more|its cluster shows it as down|it is .* by now.*)\)\z'
+    foreach ($one in @($Dark | Where-Object { $_ -and $Known -notcontains "$_" })) {
+        if ($told -notcontains ("$one" -replace ' \(.*\z', '') -or "$one" -notmatch $less) { $one }
+    }
 }
 
 # The work of task V.7: every kept file is looked at again right before it is deleted, and so is who uses it, where the VM is, and, last

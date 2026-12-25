@@ -179,7 +179,9 @@ cluster (Azure Local 22H2 or later) and on this server. The wizard runs on this 
 - **Before a server is taken out of the old cluster: end every run of step 16 (close its window), and settle the moves
   that a run left open.** Start the step again afterwards: it reads both clusters anew. The log keeps, for each VM, the
   command that deletes its old disk files, with the full name of the server. **Never run that command by hand later.** Once
-  that server is a node of the new cluster, the same path there can be the disk that the VM runs on.
+  that server is a node of the new cluster, the same path there can be the disk that the VM runs on. The same holds for
+  every place of old files that the table, the log and the record name ("its old disk files stay on ..."): go to them
+  through a node that the old cluster shows as up, never by the name of a server alone.
 - There is a backup of every VM that you can restore.
 - **Look some days before, for some VMs need work first.** For the VMs of the old cluster choose 16, and answer n to
   "Mark the VMs that move to the other cluster, and move them?". Up to there it changes neither cluster; on this server
@@ -199,6 +201,11 @@ cluster (Azure Local 22H2 or later) and on this server. The wizard runs on this 
   Tell everybody who could, and pause the backup jobs of these VMs for that time: a backup can make a checkpoint of a VM
   that is off. The wizard looks at the old place again before it registers the copy: when the VM ran there meanwhile, or
   stands on other disk files, the move ends with nothing moved, and the hours of copying are lost.
+- **While one window copies, choose step 5 and step 16 in no other one**, also not in another sign-in, and do nothing of
+  what another window says about that VM. It cannot see that the copy still runs: it calls the move broken off, and names
+  commands that would end it. The hours of copying are lost then.
+- **Restart a VM that has updates waiting, before its move.** A VM gets ten minutes to shut down. One that installs updates
+  while it shuts down needs longer: its move ends with nothing moved, and the VM goes off later by itself.
 - **Do not click into the window of the wizard while it copies.** A click marks text there, and Windows holds the
   program until the mark is gone: the copy stands still and the VM stays off. When the title of the window begins with
   "Select", press Esc.
