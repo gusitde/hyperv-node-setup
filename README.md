@@ -275,6 +275,9 @@ For the update from 2.8.0, 2.7.0, 2.6.1, 2.6.0, 2.5.2, 2.5.1 or 2.5.0 to 2.8.1 t
 task, how to go back, what to do when it stops, and how to go on when your new cluster was built without the wizard:
 [UPDATE.md](UPDATE.md).
 
+**You only move VMs from an old Azure Local cluster to a new one?** That is step 16 alone, and
+[MOVE-VMS.md](MOVE-VMS.md) is the one page for that day.
+
 **First, on the server**
 
 1. Download `HyperV-Node-Setup-<new version>.zip` from the

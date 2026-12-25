@@ -214,7 +214,8 @@ cluster (Azure Local 22H2 or later) and on this server. The wizard runs on this 
   "Select", press Esc.
 
 **You only want to move the VMs?** Step 16 works alone: no other step has to run before it, and none after it. It scans the
-old cluster and the new one itself, shows every VM with its size, and moves the ones that you mark.
+old cluster and the new one itself, shows every VM with its size, and moves the ones that you mark. For the day itself there
+is one page with a list to tick off: [MOVE-VMS.md](MOVE-VMS.md).
 
 1. Start the wizard on a server that reaches every node of both clusters, and type **16**. When Windows lacks the commands
    for clusters or for Hyper-V here, the step installs them after your y.

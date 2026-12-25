@@ -1,0 +1,78 @@
+# Move the VMs to the new cluster: step 16 alone, on one page
+
+For the administrator who moves the VMs of an old Azure Local cluster (22H2 or later) to a new one, with version 2.8.1 of
+the wizard. No other step has to run before step 16, and none after it. It reads both clusters itself, shows every VM,
+and moves the ones that you mark, one after the other. A VM is off while it is copied, and only then.
+
+The reasons, and everything that can come up, are in [UPDATE.md](UPDATE.md), "From the old cluster to a new one that is there already".
+
+## Before the first move
+
+- [ ] You are signed in with an account that is an administrator of this server and of every node of both clusters. It is
+      not in the group Protected Users.
+- [ ] You sit at the console or use Remote Desktop. No policy signs you out when you are idle, and no automatic restart
+      for updates comes to this server or to a node in these days.
+- [ ] There is a backup of every VM that you can restore. The backup jobs of these VMs are paused while they move.
+- [ ] VMs with updates waiting were restarted. ISOs are taken out, checkpoints are deleted, Hyper-V Replica is off.
+- [ ] Everybody who could start a VM on the old cluster knows: not while it is copied, and never after it was moved.
+- [ ] The wizard is there in version 2.8.1, and it is open in one window only. New on this server: see "On a server" in the
+      [README](README.md#on-a-server). There already in an older version: letter U, see [UPDATE.md](UPDATE.md).
+
+## How much fits into a night
+
+At 1 Gbps between the servers, 100 GB are about 35 minutes. Each VM is off for its own size only.
+
+| Time you have | Mark at most |
+|---|---|
+| 1 hour | 150 GB |
+| 8 hours | 1.3 TB |
+| 12 hours | 2 TB |
+| 60 hours, a weekend | 10 TB |
+
+20 TB are about five days and nights without a break. After the first moves the list reckons with the speed that your own
+network showed.
+
+## The first VM: small, and with every question
+
+1. Start `Setup-HyperVNode.ps1` in Windows PowerShell as administrator, and type **16**.
+2. Choose the old cluster, then the new one, there a node and a volume. Nothing is changed up to here. Read the list: each
+   VM says whether it can move, and what is held against it.
+3. Mark **one small VM of 1 GB or more** that runs and that nobody misses for ten minutes.
+4. Answer:
+
+| The wizard asks | You answer |
+|---|---|
+| "Shut running VMs down for their move?" | `y` |
+| "... was NOT made in Azure: move it?" | `yes`, when you know that it was not |
+| each task of the VM | `y` |
+| "Delete the old disk files of ...?" | **Enter.** They are your way back |
+
+5. **Look at the VM yourself:** does it run, has it its address, does its program answer?
+6. Do the same with one VM of each VLAN.
+
+## The others: one yes for the list
+
+1. Type **16** again, choose the same two clusters, and mark as many as may be off in the time you have.
+2. A table shows from about when each VM is off, and for how long. "Move these VMs one after the other, with no further
+   question?": type `yes`.
+3. Leave the window open, and do not click into it. When its title begins with "Select", press Esc.
+4. Look at it every morning and every evening. **To stop after the VM that is moving, press S.** Never close the window for
+   that.
+
+Move these in a run of their own, with every question: domain controllers (last, one at a time, while another one runs), and
+each of two VMs that bear the same name. A VM that was off moves with the list and stays off.
+
+## When it stops
+
+- **The table at the end has a line for every VM. Start with the line that says "could NOT be started again" or "is still
+  off".** Every VM after the one that failed is where it was, untouched.
+- **The window was closed, or this server restarted, while a VM was copied:** that VM is off on the old cluster and its files
+  are whole. Start the wizard, type 16 and let it scan: it names the VM, and the commands that put it right.
+- **Never start a VM on both sides**, and close the window of the wizard before you bring a VM back in another way.
+
+## Afterwards
+
+- The old disk files of every VM stay on the old cluster. Keep them until the VMs have worked for some days.
+- Set up the backup of the VMs at their new place.
+- A moved VM is a plain Hyper-V VM: look for it in Failover Cluster Manager or Windows Admin Center, not in the Azure portal.
+- Take no server out of the old cluster while a run of step 16 is open.
