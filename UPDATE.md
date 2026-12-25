@@ -173,6 +173,7 @@ cluster (Azure Local 22H2 or later) and on this server. The wizard runs on this 
   clusters**. It needs no right of a domain administrator. **It is not in the group Protected Users:** Windows ends the
   sign-in of such an account at other servers after four hours, in the middle of a copy too, and the VM stays off then.
   The wizard says so, and asks, before it copies a VM with such an account.
+- This server is a node of neither cluster. Step 5 refuses such a server, step 16 does not, and a move goes wrong then.
 - This server reaches every node of both clusters. Letter C and the scan of step 16 name a node that they could not
   read, and why. The server that was taken out for the new cluster often still stands in the list of the old one, as
   down. When both clusters name the same service tag for it, line X-3 of the scan says which server it is by now, and
@@ -234,7 +235,7 @@ is one page with a list to tick off: [MOVE-VMS.md](MOVE-VMS.md).
 6. Never covered by that yes: old disk files (they all stay on the old cluster), a VM that was off (it stays off, unless an
    earlier run of this step took it down), a VM that could only be turned off, and a domain controller. The wizard knows a
    domain controller only by its name in the directory: look at the list yourself. Those VMs move in a run of their own, with
-   every question. So does each of two VMs that bear the same name.
+   every question. Of two VMs that bear the same name only one can move: give the other one another name first.
 7. Look at the window every morning and every evening. When the run has ended, its table is the last thing in it, and each VM
    has its line. **The VM at which the run stopped can be off. A line with "could NOT be started again" or "is still off" says
    so: start that VM first.** "Its network is not proven" means that the VM answered no ping and took no connection from this
@@ -250,11 +251,12 @@ is one page with a list to tick off: [MOVE-VMS.md](MOVE-VMS.md).
    folder of the wizard, with one name in each line: every VM that the old cluster had before its first VM left it, also
    those that are on this server by now. A list of the backup from before that day has them. Step 17 looks for each of
    them, and ends without that list when VMs have left already.
-2. **C, "Catch up".** Choose the new cluster, then the old one. Read the lines at the end. **K-4 and K-5 are the ones
+2. **C, "Catch up".** Choose the new cluster, then the old one. Answer y: the wizard takes over what it read, and changes
+   no server. Then read the lines at the end. **K-4 and K-5 are the ones
    that decide: they say whether the new cluster has the memory for the VMs that run, and the room for the files of
    every VM that still has to move.** When one of them reads MISSING, make room first or move fewer VMs. A VM of this
    server that step 5 did not bring here is in neither sum: both lines end with how many those are, what they need, and
-   the first three names. Add them yourself when they move too. Then answer y: the wizard takes over what it read.
+   the first three names. Add them yourself when they move too.
 3. **16, "Move VMs to Azure Local", for the VMs of the old cluster.** Choose the cluster that they leave, the one that
    takes them, and there a node and a volume. The page `HyperV-Node.cluster-move.html` lists every VM: can move, can
    move with a warning, cannot move as it is, each with its reason. **Mark one small VM first**, one that nobody
