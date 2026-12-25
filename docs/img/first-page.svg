@@ -10,8 +10,8 @@
 <text x="16" y="147" xml:space="preserve">  Helpers</text>
 <text x="16" y="165" xml:space="preserve">     R) Day 0: validate this server and this account before anything else (it only reads)</text>
 <text x="16" y="183" xml:space="preserve">     D) Storage: make a RAID drive for the VMs (before step 1, only where it is needed)</text>
-<text x="16" y="201" xml:space="preserve">     T) Check the test VM: is it ready to move?</text>
-<text x="16" y="219" xml:space="preserve">     P) Prepare the test VM for a move (the ISO leaves it)</text>
+<text x="16" y="201" xml:space="preserve"> !   T) Check the test VM                    not all OK (last run 2026-12-08 09:00)</text>
+<text x="16" y="219" xml:space="preserve"> &#8730;   P) Prepare the test VM for a move       done (last run 2026-12-08 09:00)</text>
 <text x="16" y="237" xml:space="preserve">     F) Fix issues: helpers for what the report found on the VMs (each is explained and asked)</text>
 <text x="16" y="255" xml:space="preserve">     S) Settings: show them, or have the questions asked again</text>
 <text x="16" y="273" xml:space="preserve">     L) Logs: collect them in one zip for support (it only reads, and writes one zip file)</text>

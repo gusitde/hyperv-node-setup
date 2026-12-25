@@ -5,11 +5,12 @@
 
 # The settings of the move engine that a move by copy uses, at their defaults: how long a VM may take to shut
 # down, how often a wait reads, how long Hyper-V is given to settle after an order, and how a copy is compared (by
-# its SHA-256).
+# its SHA-256). A VM of a cluster is a server at work: it gets an hour to shut down (StopMinutes), for its updates.
 function Get-AcrossSettings {
     $cfg = @{}
     foreach ($key in 'GuestStopMinutes', 'PollSeconds', 'SettleSeconds') { $cfg[$key] = [int](Get-SettingSpec -Key $key).Default }
     $cfg.CopyVerify = "$((Get-SettingSpec -Key 'CopyVerify').Default)"
+    $cfg.StopMinutes = 60
     return $cfg
 }
 

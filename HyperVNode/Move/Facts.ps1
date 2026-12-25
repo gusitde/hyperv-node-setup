@@ -201,13 +201,15 @@ function Get-MoveRows {
 # names of the usable nodes that hold it. Unread: who could not be asked ("this server", or a node's
 # name): a twin cannot be ruled out there. Planned: where a planned VM of the id is ("this server",
 # or a node's name; Read-MoveVM), which is no VM. One VM (one id) on two servers must never happen.
+# A server without the Hyper-V service has no VM: it is not named as one that could not be asked.
 function Find-MoveVM {
     param([string]$Id, [object[]]$Nodes)
     $out = @{ Here = $false; Nodes = @(); Unread = @(); Planned = @() }
     $asked = @(@{ Name = 'this server'; Fqdn = ''; Here = $true }) +
         @($Nodes | Where-Object { $_ } | ForEach-Object { @{ Name = "$($_.Name)"; Fqdn = "$($_.Fqdn)"; Here = $false } })
     foreach ($one in $asked) {
-        try { $read = Read-MoveVM -Id $Id -Fqdn $one.Fqdn } catch { $out.Unread += $one.Name; continue }
+        try { $read = Read-MoveVM -Id $Id -Fqdn $one.Fqdn }
+        catch { if (-not $one.Here -or (Test-HyperVServiceThere)) { $out.Unread += $one.Name }; continue }
         if ($read.Planned) { $out.Planned += $one.Name }
         if (-not $read.Vm) { continue }
         if ($one.Here) { $out.Here = $true } else { $out.Nodes += $one.Name }

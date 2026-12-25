@@ -18,6 +18,7 @@ BeforeAll {
         Reset-HV; Install-HVMocks; Set-HVAcross; Install-HVAcrossMocks
         @($global:HVAcross.Rows | Where-Object { $_.name -eq 'APP-VM-01' })[0].cards[0].Ips = @($Before)
         $global:HVAcross.NewIps = @($After); $global:HVAcross.Pings = @($Pings)
+        Mock Get-AcrossDoor { '' }     # the VM takes no connection either (S-ACROSS-145 has one that does)
     }
 }
 AfterAll {

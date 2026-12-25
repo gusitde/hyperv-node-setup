@@ -138,37 +138,83 @@ function Clear-MoveCopyPlanned {
 }
 
 # Starts the VM again where it was, when it ran before its copy, and returns what was put back ($Said) with it, as the end of an error
-# sentence. A VM that somebody has started there meanwhile runs already.
+# sentence. A VM that somebody has started there meanwhile runs already. A start that fails is ordered again (Start-MoveVMAgain).
 function Restore-MoveCopyVM {
-    param($Plan, $Stop, [string]$Said)
-    if (-not $Stop.Ran) { return "$Said." }
+    param($Plan, $Stop, [string]$Said, $Cfg)
+    return (Get-MoveBackText -Plan $Plan -Said $Said -Start (Start-MoveCopyBack -Plan $Plan -Stop $Stop -Cfg $Cfg))
+}
+
+# The start of Restore-MoveCopyVM alone: what Start-MoveVMAgain returns, or $null for a VM that did not run. $Tries: how many orders at most, else what
+# the run says.
+function Start-MoveCopyBack {
+    param($Plan, $Stop, $Cfg, [int]$Tries = [int]$Cfg.StartTries)
+    if (-not $Stop.Ran) { return $null }
+    $at = @{ Id = "$($Plan.Row.id)"; But = (Get-MoveCopyFqdn -Plan $Plan -Side 'from'); Other = { Get-MoveCopyVM -Plan $Plan -Side 'to' }
+        Twins = @($Plan.Twins); Tries = $Tries }
+    return (Start-MoveVMAgain -Cfg $Cfg -Name "$($Plan.Row.name)" -Vm $Stop.Vm @at -Read { Get-MoveCopyVM -Plan $Plan -Side 'from' })
+}
+
+# What became of the VM at its old place, behind what was put back ($Said). $Start: what Start-MoveCopyBack returned.
+function Get-MoveBackText {
+    param($Plan, [string]$Said, $Start)
     $name = "$($Plan.Row.name)"
-    $now = ''
-    try { $now = "$((Get-MoveCopyVM -Plan $Plan -Side 'from').State)" } catch { $null = $_ }
-    if ($now -eq 'Running') { return "$Said, and $name runs where it was." }
-    try { Start-VM -VM $Stop.Vm -ErrorAction Stop; return "$Said, and $name was started again where it was." }
-    catch { return "$Said. $name could NOT be started again where it was ($(Get-MoveErrorLine $_)): start it there." }
+    if ($null -eq $Start) { return "$Said." }
+    if ($Start.Ran) { return "$Said, and $name runs where it was." }
+    if (-not $Start.Why) { return "$Said, and $name was started again where it was." }
+    if ("$($Start.At)") { return "$Said. $name was NOT started again where it was: $($Start.Why)." }
+    return "$Said. $name could NOT be started again where it was ($($Start.Why)): start it there."
 }
 
 # After a move by copy that failed before the VM was imported at the destination: the planned VM
 # that Hyper-V made of the copy there is discarded (Clear-MoveCopyPlanned), the copies this run made
 # are removed, and the VM is started again where it was when it ran before. Returns the end of the
 # error sentence: what was put back, and what could not be. -Importing: it failed while Hyper-V took the copy in. The
-# import can have been done all the same: then nothing at the destination is touched (Get-MoveCopyThereText).
+# import can have been done all the same: then nothing at the destination is touched (Get-MoveCopyThereText). The VM is started
+# first of all: it is off, and the destination, which is cleaned after that, can be the one in trouble. When that first order fails, the
+# cleaning comes before the further ones: they can take days, and by then the files at the destination can be somebody's.
 function Undo-MoveCopy {
     param($Plan, $Cfg, $Stop, [object[]]$List, [switch]$Importing)
+    $start = Start-MoveCopyBack -Plan $Plan -Stop $Stop -Cfg $Cfg -Tries 1
     $there = ''
-    if ($Importing) { $there = Get-MoveCopyThereText -Plan $Plan }
-    if ($there) {
-        $off = "Nothing was taken off $(Get-MoveSideText -Plan $Plan -Side 'from')"
-        return "$(Restore-MoveCopyVM -Plan $Plan -Stop $Stop -Said $off) $there"
+    if ($Importing) { $there = Get-MoveCopyThereText -Plan $Plan } else { $there = Get-MoveCopyTakenText -Plan $Plan }
+    $clean = @{ Said = "Nothing was taken off $(Get-MoveSideText -Plan $Plan -Side 'from')"; More = " $there" }
+    if (-not $there) { $clean = Clear-MoveCopyNew -Plan $Plan -Cfg $Cfg -List $List }
+    if ($start -and "$($start.Why)" -and -not "$($start.At)") { $start = Start-MoveCopyBack -Plan $Plan -Stop $Stop -Cfg $Cfg }
+    return "$(Get-MoveBackText -Plan $Plan -Said $clean.Said -Start $start)$($clean.More)"
+}
+
+# Why the files of a copy that failed before its registration stay at the destination all the same, as sentences, or '': a VM with this id or this name is
+# there by now. Hours can lie between the copy and its end (a server that was silent), and somebody can have made a VM from the files.
+function Get-MoveCopyTakenText {
+    param($Plan)
+    $ask = @{}
+    $fqdn = "$(Get-MoveCopyFqdn -Plan $Plan -Side 'to')"
+    if ($fqdn) { $ask.ComputerName = $fqdn }
+    try {
+        if (Get-MoveCopyVM -Plan $Plan -Side 'to') { return (Get-MoveCopyThereText -Plan $Plan) }
+        $named = @(Get-VM @ask -ErrorAction Stop | Where-Object { "$($_.Name)" -eq "$($Plan.Row.name)" })
     }
-    $planned = Clear-MoveCopyPlanned -Plan $Plan -Cfg $Cfg
-    if ($planned) { $planned = " $planned" }
-    $left = @(Remove-MoveCopies -List $List)
+    catch { return '' }
+    if ($named.Count -eq 0) { return '' }
+    return ("A VM named $($Plan.Row.name) is on $(Get-MoveSideText -Plan $Plan -Side 'to') by now, and it can stand on the files of the copy: they stay in " +
+        "$($Plan.Folder).")
+}
+
+# Takes away at the destination what a copy that failed left there: the planned VM, then the files. Returns @{ Said; More }, two parts of the end of an
+# error sentence. No error goes on to the caller.
+function Clear-MoveCopyNew {
+    param($Plan, $Cfg, [object[]]$List)
+    $more = ''
+    $left = @($List | Where-Object { $_ -and $_.Made } | ForEach-Object { "$($_.To)" })
+    try {
+        $planned = Clear-MoveCopyPlanned -Plan $Plan -Cfg $Cfg
+        if ($planned) { $more = " $planned" }
+        $left = @(Remove-MoveCopies -List $List)
+    }
+    catch { $more += " The new place could not be cleaned to the end ($((Get-MoveErrorLine $_).TrimEnd('.')))." }
     $said = 'Nothing was moved: the copies were removed'
     if ($left.Count -gt 0) { $said = "Nothing was moved, but these copies could not be removed: $($left -join '; ')" }
-    return "$(Restore-MoveCopyVM -Plan $Plan -Stop $Stop -Said $said)$planned"
+    return @{ Said = $said; More = $more }
 }
 
 # Before the shut-down of a move by copy: a planned VM of its id at the destination (a copy read there
@@ -190,7 +236,7 @@ function Confirm-MoveCopyPlanned {
         ("Why:     a move by copy reads its copy there as a planned VM of the same id: step 5 moves $name only once this one is gone. " +
         "Discarding it touches no VM: $name stays on $(Get-MoveSideText -Plan $Plan -Side 'from')."),
         "Command: $(Get-MovePlannedRunText -Id "$($Plan.Row.id)" -Fqdn $fqdn)")
-    if (-not (Read-YesNo -Question "Discard the planned VM of $name on ${to}?" -Why $why)) {
+    if ($Cfg.NoQuestion -or -not (Read-YesNo -Question "Discard the planned VM of $name on ${to}?" -Why $why)) {
         throw "$name is not moved: the planned VM of its id on $to stays. Nothing was moved. Discard it there by hand: $hand"
     }
     $way = @{ Wmi = $false }

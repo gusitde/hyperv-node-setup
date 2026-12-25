@@ -29,7 +29,7 @@ function Wait-MoveCopyState {
     param($Plan, [string]$Side, [string]$State, $Cfg)
     $wait = @{ Read = { "$((Get-MoveCopyVM -Plan $Plan -Side $Side).State)" }; Done = { param($s) "$($s[0])" -eq $State }
         Seconds = 60 * [int]$Cfg.GuestStopMinutes; PollSeconds = [int]$Cfg.PollSeconds }
-    return ("$(@(Wait-ForValue @wait)[0])" -eq $State)
+    return ("$(@(Wait-ForValue @wait -Patient)[0])" -eq $State)
 }
 
 # The shut-down service of a VM, by the end of its id in Hyper-V: the same on every server and in
@@ -72,7 +72,9 @@ function Send-MoveCopyStop {
 # when the move task said so and got the typed word yes (Plan.Hard; $Run.Off then says 'turned off',
 # for the lines of a copy that is broken off). Returns @{ Vm; Ran; Beat }: the VM as it is now,
 # whether it ran, and the heartbeat it gave while it ran. Throws, with nothing moved, when it is in
-# another state or does not go off.
+# another state or does not go off (Wait-MoveCopyOff). An order that came back with an error ends the
+# move at once; in a run with nobody at the window ($Cfg.NoQuestion) it is waited all the same: the VM
+# can be on its way down.
 function Stop-MoveCopyVM {
     param($Plan, $Cfg, [hashtable]$Run = @{})
     $name = "$($Plan.Row.name)"
@@ -87,13 +89,37 @@ function Stop-MoveCopyVM {
     }
     if (-not $soft) { $Run.Off = 'turned off' }
     $said = Send-MoveCopyStop -Vm $vm -Name $name -Soft $soft
-    if ($said -and "$((Get-MoveCopyVM -Plan $Plan -Side 'from').State)" -eq 'Running') { throw "$name could not be shut down.$said Nothing was moved." }
-    if (-not (Wait-MoveCopyState -Plan $Plan -Side 'from' -State 'Off' -Cfg $Cfg)) {
+    if ($said -and -not $Cfg.NoQuestion) {
+        $now = ''
+        try { $now = "$((Get-MoveCopyVM -Plan $Plan -Side 'from').State)" } catch { $null = $_ }
+        if ($now -eq 'Running') { throw "$name could not be shut down.$said Nothing was moved." }
+    }
+    Wait-MoveCopyOff -Plan $Plan -Cfg $Cfg -Vm $vm -Said $said
+    try { $vm = Get-MoveCopyVM -Plan $Plan -Side 'from' } catch { $null = $_ }
+    return @{ Vm = $vm; Ran = $true; Beat = $beat }
+}
+
+# Waits until a VM that was asked to shut down is off. How long that may take: GuestStopMinutes, or StopMinutes of $Cfg when the run says so (step 16): a
+# server can install its updates for hours on its way down, and one that is given up in the middle goes off later, when nobody looks. A VM that
+# is still not off by then, or whose server does not say so to the end, is started again if it is off (Restore-MoveCopyVM). Throws then.
+function Wait-MoveCopyOff {
+    param($Plan, $Cfg, $Vm, [string]$Said)
+    $name = "$($Plan.Row.name)"
+    $minutes = [int]$Cfg.StopMinutes
+    if ($minutes -le 0) { $minutes = [int]$Cfg.GuestStopMinutes }
+    $why = ''
+    try {
+        if (Wait-MoveCopyState -Plan $Plan -Side 'from' -State 'Off' -Cfg @{ GuestStopMinutes = $minutes; PollSeconds = [int]$Cfg.PollSeconds }) { return }
         $now = "$((Get-MoveCopyVM -Plan $Plan -Side 'from').State)"
-        throw ("$name is not off after $($Cfg.GuestStopMinutes) minutes (it is $now).$said Nothing was moved. It may still go off by itself: " +
+    }
+    catch { $why = (Get-MoveErrorLine $_).TrimEnd('.') }
+    if (-not $why -and $now -ne 'Off') {
+        throw ("$name is not off after $minutes minutes (it is $now).$Said Nothing was moved. It may still go off by itself: " +
             'look at it, and start it again or choose the move again.')
     }
-    return @{ Vm = (Get-MoveCopyVM -Plan $Plan -Side 'from'); Ran = $true; Beat = $beat }
+    if (-not $why) { return }
+    $back = Restore-MoveCopyVM -Plan $Plan -Stop @{ Ran = $true; Vm = $Vm } -Said 'Nothing was moved' -Cfg $Cfg
+    throw "whether $name went off could not be read for $minutes minutes ($why).$Said $back"
 }
 
 # Points every disk of Hyper-V's report to its copy.
@@ -135,12 +161,15 @@ function Import-MoveCopy {
 function Start-MoveCopyVM {
     param($Plan, $Cfg, [string]$Beat)
     $name = "$($Plan.Row.name)"
-    Start-VM -VM (Get-MoveCopyVM -Plan $Plan -Side 'to') -ErrorAction Stop
+    $at = @{ Id = "$($Plan.Row.id)"; But = (Get-MoveCopyFqdn -Plan $Plan -Side 'to'); Twins = @($Plan.Twins) }
+    $start = Start-MoveVMAgain -Cfg $Cfg -Name $name @at -Read { Get-MoveCopyVM -Plan $Plan -Side 'to' } -Other { Get-MoveCopyVM -Plan $Plan -Side 'from' }
+    if ($start.Why) { throw $start.Why }
     if ($Beat -notlike 'Ok*') { Write-Line 'INFO' "$name is started (it gave no heartbeat before the move, so none is waited for)."; return }
     Write-Line 'INFO' "$name is started: waiting for it to answer (heartbeat) ..."
     $wait = @{ Read = { "$((Get-MoveCopyVM -Plan $Plan -Side 'to').Heartbeat)" }; Done = { param($h) "$($h[0])" -like 'Ok*' }
         Seconds = 60 * [int]$Cfg.GuestStopMinutes; PollSeconds = [int]$Cfg.PollSeconds }
-    $now = "$(@(Wait-ForValue @wait)[0])"
+    $now = 'not read'
+    try { $now = "$(@(Wait-ForValue @wait -Patient)[0])" } catch { $null = $_ }
     if ($now -like 'Ok*') { Write-Line 'OK' "$name answers again (heartbeat $now)."; return }
     Write-Line 'WARN' "$name is started, but it gave no heartbeat within $($Cfg.GuestStopMinutes) minutes (now: $now): look at its screen."
     return "$name answered before the move and does not answer at its new place yet"

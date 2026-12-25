@@ -1,7 +1,7 @@
 # After the tasks of one VM: where it is now, read on every node of both clusters and on this server; the entry of
 # the record closed with how it ended; and its line for the end of the run. A VM whose role was removed for a move
 # that did not happen is never left without the care of its cluster in silence: the task that puts it back is
-# asked at once.
+# asked at once, and done at once in a run that one yes covers.
 
 # How the tasks of a VM ended, in words, from their rows: '' when none failed and none was stopped.
 function Get-AcrossFlowWord {
@@ -28,6 +28,7 @@ function New-AcrossPutBackStep {
     param($Ctx)
     $from = "$($Ctx.Scan.From.Name)"
     $step = @{ Id = 'R.1'; Name = "Back under the care of $from"; Changes = 'clustervm'; Again = $true; Ask = "Put $($Ctx.Name) back under the care of ${from}?"
+        Covered = [bool]$Ctx.OneYes
         Command = "Add-ClusterVirtualMachineRole -Cluster $(ConvertTo-QuotedLiteral "$($Ctx.Scan.From.Address)") -VMId $(ConvertTo-QuotedLiteral $Ctx.Id)"
         What = @("makes the cluster role of $($Ctx.Name) in $from again, under the name it had. The VM is not stopped by this.")
         Why = @("$(Get-AcrossRoleWhy -Ctx $Ctx): without a role $from does not start it again when its node fails.")
@@ -93,7 +94,8 @@ function Close-AcrossMoved {
     if ($Ctx.StateBefore -eq 'Running') { $text = "moved by copy (it was away for $(Format-StepTime -Seconds $Ctx.Seconds))" }
     $kind = 'moved'
     if (-not $Ctx.CareOn) { $text += "; it is WITHOUT the care of $($Ctx.Scan.To.Name)"; $kind = 'left' }
-    if ("$($Ctx.NetLost)") { $text += Get-AcrossNetEnd -Ctx $Ctx; $kind = 'left' }
+    $text += Get-AcrossNetEnd -Ctx $Ctx
+    if ("$($Ctx.NetLost)") { $kind = 'left' }
     $off = Get-AcrossOffEnd -Ctx $Ctx
     if ($off) { $text += $off; $kind = 'left' }
     $text += Get-AcrossNotSetEnd -Ctx $Ctx
@@ -109,7 +111,8 @@ function Close-AcrossMoved {
 }
 
 # The VM is on the node it was on, and nowhere else: it was not moved. A task that failed makes it a failure; a
-# role that was removed is put back, or said. What an earlier run did to the VM is said too, and fails no other VM.
+# role that was removed is put back, or said. What an earlier run did to the VM is said too, and fails no other VM. In a run that one
+# yes covers a VM that an earlier run took down is started again where it is: nobody is there to do it.
 # $Open: why its entry in the record stays open (Get-AcrossOpenEnd), or ''.
 function Close-AcrossStayed {
     param($Run, $Ctx, [string]$Word, [string]$Open = '')
@@ -119,6 +122,7 @@ function Close-AcrossStayed {
     if ($Word -like 'task * failed*') { $kind = 'failed' }
     $care = Restore-AcrossCare -Ctx $Ctx
     if ($care -like '*WITHOUT*' -and $Ctx.RoleRemoved) { $kind = 'failed' }
+    if ($Ctx.OneYes) { $care += Start-AcrossCutOff -Ctx $Ctx }
     $text += $care + (Get-AcrossOffEnd -Ctx $Ctx) + (Get-MoveOthersText -Others $Ctx.Where.Unasked) + $Open
     if ($Ctx.Entry -and -not $Open) { $null = Close-AcrossEntry -Entry $Ctx.Entry -Result $text }
     Add-AcrossResult -Run $Run -Name $Ctx.Name -On "$($Ctx.Node.Name)" -Kind $kind -Text $text -Why @($Ctx.Reasons)

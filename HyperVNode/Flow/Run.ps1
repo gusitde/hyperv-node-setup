@@ -19,11 +19,14 @@ function Confirm-PhaseSteps {
 
 # Asks before a task that changes something. Returns $true to go on. A task that only reads is
 # not asked. A task that names what it acts on (Word) has that name typed: the wrong one cannot be meant.
+# A task that one yes for the whole run covers (Covered: step 16) says so and goes on; one that wants a
+# typed word is never covered.
 function Confirm-FlowStep {
     param($Step)
     if (-not $Step.Changes) { return $true }
     if ("$($Step.Word)") { return (Read-TypedWord -Question $Step.Ask -Hint "$($Step.Hint)" -Word "$($Step.Word)") }
     if ($Step.Typed) { return (Read-TypedYes -Question $Step.Ask) }
+    if ($Step.Covered) { Write-Line 'INFO' "$($Step.Ask) Covered by your yes for this run."; return $true }
     return (Read-YesNo -Question $Step.Ask)
 }
 
@@ -84,7 +87,7 @@ function Set-FlowStepFailed {
 # its step again: the step then reads the server first, and a task that is half done is seen.
 function Test-FlowStepAgain {
     param($Step)
-    if (-not (Test-CanAsk)) { return $false }
+    if (-not (Test-CanAsk) -or $Step.Covered) { return $false }
     return ((-not $Step.Changes) -or [bool]$Step.Again)
 }
 
