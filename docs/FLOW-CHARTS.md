@@ -112,8 +112,9 @@ flowchart TD
         V7 -->|"Enter"| K["They stay:<br>your way back"]:::mine
         V7 -->|"the word yes"| D["They are gone<br>for good"]:::danger
     end
-    BEFORE --> OFF --> AFTER
-    OFF -->|"something fails before<br>it is registered"| B1["<b>Nothing is moved.</b><br>The VM is started again<br>where it was, then the<br>copy is removed.<br><b>R.1</b> Back under the care<br>of the old cluster"]:::danger
+    BEFORE --> OFF
+    OFF -->|"something fails before<br>it is registered"| B1["<b>Nothing is moved</b><br>The VM is started again<br>where it was"]:::danger --> B2["The copy is removed"]:::change --> R1["<b>R.1</b> Back under the care<br>of the old cluster"]:::change
+    OFF --> AFTER
     classDef change fill:#dcfce7,stroke:#16a34a,color:#14532d
     classDef read fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
     classDef move fill:#fef3c7,stroke:#d97706,color:#78350f
