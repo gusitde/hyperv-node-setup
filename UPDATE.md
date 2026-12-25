@@ -168,7 +168,9 @@ cluster (Azure Local 22H2 or later) and on this server. The wizard runs on this 
 **Before you begin**
 
 - You are signed in at this server as an account that is an administrator of it and of **every node of both
-  clusters**. It needs no right of a domain administrator.
+  clusters**. It needs no right of a domain administrator. **It is not in the group Protected Users:** Windows ends the
+  sign-in of such an account at other servers after four hours, in the middle of a copy too, and the VM stays off then.
+  The wizard says so, and asks, before it copies a VM with such an account.
 - This server reaches every node of both clusters. Letter C and the scan of step 16 name a node that they could not
   read, and why. The server that was taken out for the new cluster often still stands in the list of the old one, as
   down. When both clusters name the same service tag for it, line X-3 of the scan says which server it is by now, and
@@ -190,7 +192,8 @@ cluster (Azure Local 22H2 or later) and on this server. The wizard runs on this 
 - You move the VMs at the console of this server or over Remote Desktop, not in a window over SSH: such a window can end
   with its connection, and a VM that is being copied then stays off.
 - While a VM moves, nobody signs this session out and nobody restarts this server or a node. Turn automatic
-  restarts for updates off for these days.
+  restarts for updates off for these days. When a policy of your company ends Remote Desktop sessions that are idle or
+  disconnected, work at the console: such an end stops the copy too.
 - **Nobody starts a VM at its old place while it is copied, or once it was moved, and nobody makes a checkpoint of it.**
   Tell everybody who could, and pause the backup jobs of these VMs for that time: a backup can make a checkpoint of a VM
   that is off. The wizard looks at the old place again before it registers the copy: when the VM ran there meanwhile, or

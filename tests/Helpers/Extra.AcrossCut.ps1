@@ -66,6 +66,8 @@ function global:Get-HVAcrossHidden {
 function global:Install-HVAcrossUse {
     Mock Get-ClusterHiddenVMs { Get-HVAcrossHidden -Cluster $Cluster -Seen $Seen }
     Mock Get-MoveDiskFiles { @(@($global:HVAcross.Rows | Where-Object { "$($_.id)" -eq "$($Vm.VMId)" })[0].files) }
+    # the groups of the account that runs the tests decide nothing
+    Mock Get-MoveTokenSids { @($global:HVAcross.Sids | Where-Object { $_ }) }
 }
 
 # Writes the record of step 16 with these entries.

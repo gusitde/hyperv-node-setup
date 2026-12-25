@@ -150,6 +150,14 @@ The exit code is 1. Moving from this server to the cluster still runs: there the
 WARN  It could not be read whether your account can be delegated (<first line>). If a move fails with 0x8009030E, that is the likely cause.
 ```
 
+**A move by copy with an account in Protected Users.** Step 5 (from this server to the cluster) and step 16 can copy a VM with such an account. But Windows ends its sign-in at other servers after four hours and gives it no new one. A copy that still runs then breaks off, and the session can neither start the VM again nor clean up. So the wizard says it once, before the first VM:
+
+```
+WARN  Your account <account> is a member of the group Protected Users: Windows ends its sign-in at other servers after four hours, and gives it no new one.
+```
+
+It asks "Move VMs by copy with this account all the same?". Enter or n moves nothing: sign in with another administrator account that is not in that group, and choose the step again. A y is for small VMs alone, whose copy ends well within the four hours since you signed in.
+
 Then flows T and I run.
 
 **The choice.** When a VM that an earlier run left half done stands on a node without the cluster's care, or Hyper-V reports something for it (see "What is left where"), the choices are only one "Finish what was left: put <VM> back under the cluster's care" for each VM without the cluster's care, and "Back to the first page". Nothing else can be chosen before. A VM that Hyper-V reports something for is not offered: wait until Hyper-V reports nothing, then start step 5 again. A VM that is found nowhere, whose place or role cannot be read, or that is a twin has its WARN line at every start and locks nothing, because nothing in this step could lift such a lock. The same holds for a VM without the cluster's care while this server's Windows is older than the cluster's and the care was not proven from here ("Older than the cluster"): this server makes no cluster role then, so its WARN line ends with "This server's Windows is older than <node>'s, and the cluster's care was not proven from here: on <node>, run Add-ClusterVirtualMachineRole -VMId '<id>', then choose step 5 again." and nothing is locked. Flows I and O do not offer such a VM for marking while its entry stays open. Otherwise:

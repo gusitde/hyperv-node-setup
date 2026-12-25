@@ -91,11 +91,14 @@ function Get-MoveOpenBlocker {
 # The live question of a run, asked once after the marking (and the place) when a marked VM runs.
 # The answer is kept in the run, a yes with its time. A run that moves by copy is then asked once
 # whether the old disk files stay at the source (Confirm-KeepOldFiles). The method is the proof's;
-# a run without a proof for this cluster reads it from the editions (Test-MoveRunCopy).
+# a run without a proof for this cluster reads it from the editions (Test-MoveRunCopy). An account whose sign-in ends
+# after four hours is asked about first (Get-MoveSignInStop); a no ends the list before its first VM. The small test VM is not asked for.
 function Set-MoveRunLive {
     param($Run, [object[]]$Rows)
     if (-not $Run.Method -and (Test-MoveProof -Record $Run.Record -Cluster $Run.Cluster)) { $Run.Method = "$($Run.Record.Proof.method)" }
     if (-not $Run.Method -and (Test-MoveRunCopy -Run $Run -Rows $Rows)) { $Run.Method = 'copy' }
+    if ($Run.Method -eq 'copy' -and -not $Run.Proving) { $Run.Ended = Get-MoveSignInStop }
+    if ($Run.Ended) { return }
     $Run.Live = Confirm-LiveMoves -Rows $Rows -Copy:($Run.Method -eq 'copy')
     if ($Run.Live -eq 'yes') { $Run.LiveAt = Get-TimeStamp }
     $Run.Keep = Confirm-KeepOldFiles -Run $Run -Rows $Rows

@@ -671,6 +671,10 @@ a server in the field, and each is a line that the wizard reads before it acts:
     more, and then everything is looked at again, for that read can take hours. A server that is silent at that moment
     is asked again for some minutes, so that one lost answer does not cost the hours of a copy. 2.7.0 and earlier do
     not look again.
+  - **An account whose sign-in ends after four hours is asked about (steps 5 and 16).** Windows gives a member of the
+    group Protected Users 240 minutes at other servers and no new sign-in after them. A copy that still runs then breaks
+    off, and the same session can neither start the VM again nor clean up. The wizard says so before the first VM, and
+    copies with such an account only after a yes. Times of an hour or more are written with their hours (5:55:12).
   - **An old disk file that another VM uses stays (step 5).** After the typed yes, step 5 deleted the old disk files
     of a VM without asking whether another VM uses one of them: as a disk of its own, or as the one that its disk
     stands on, like a clone and its template. Windows says nothing when that VM is off. Now every VM of that side is

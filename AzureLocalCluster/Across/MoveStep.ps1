@@ -52,10 +52,16 @@ function Confirm-AcrossNotAzure {
     return (Read-TypedYes -Question "$name was NOT made in Azure: move it?" -Why $why)
 }
 
-# The marked VMs that go on to their tasks: a running VM is left where it is after a no to the shut-down of running
-# VMs, and so is a VM that is not confirmed as not made in Azure. Each VM that is left gets its line in the results.
+# The marked VMs that go on to their tasks: none after a no to an account whose sign-in ends after four hours (Get-MoveSignInStop);
+# a running VM is left where it is after a no to the shut-down of running VMs, and so is a VM that is not confirmed as not made in
+# Azure. Each VM that is left gets its line in the results.
 function Confirm-AcrossRows {
     param($Run, [object[]]$Rows)
+    $stop = Get-MoveSignInStop
+    if ($stop) {
+        foreach ($row in @($Rows)) { Add-AcrossResult -Run $Run -Name "$($row.name)" -On "$($row.computer)" -Kind 'no' -Text "not moved: $stop" }
+        return @()
+    }
     $shut = $true
     if (@($Rows | Where-Object { "$($_.state)" -eq 'Running' }).Count -gt 0) {
         $shut = [bool](Read-YesNo -Question 'Shut running VMs down for their move?' -Why $script:AcrossShutWords)
