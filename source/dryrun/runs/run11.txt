@@ -26,8 +26,8 @@ V 2.8.1
   Helpers
      R) Day 0: validate this server and this account before anything else (it only reads)
      D) Storage: make a RAID drive for the VMs (before step 1, only where it is needed)
-     T) Check the test VM: is it ready to move?
-     P) Prepare the test VM for a move (the ISO leaves it)
+ !   T) Check the test VM                    not all OK (last run 2026-12-08 09:00)
+ √   P) Prepare the test VM for a move       done (last run 2026-12-08 09:00)
      F) Fix issues: helpers for what the report found on the VMs (each is explained and asked)
      S) Settings: show them, or have the questions asked again
      L) Logs: collect them in one zip for support (it only reads, and writes one zip file)
@@ -282,8 +282,8 @@ APP-DB02  AZL-N2 Off     30 GB  8.1       ExtSwitch no
   Helpers
      R) Day 0: validate this server and this account before anything else (it only reads)
      D) Storage: make a RAID drive for the VMs (before step 1, only where it is needed)
-     T) Check the test VM: is it ready to move?
-     P) Prepare the test VM for a move (the ISO leaves it)
+ !   T) Check the test VM                    not all OK (last run 2026-12-08 09:00)
+ √   P) Prepare the test VM for a move       done (last run 2026-12-08 09:00)
      F) Fix issues: helpers for what the report found on the VMs (each is explained and asked)
      S) Settings: show them, or have the questions asked again
      L) Logs: collect them in one zip for support (it only reads, and writes one zip file)
