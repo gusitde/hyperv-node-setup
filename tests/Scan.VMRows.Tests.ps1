@@ -32,7 +32,7 @@ Describe 'Scan: the rows of the VMs of one computer' {
             $names = (& $script:Row (New-HVClusterVm -Name 'O' -Dir 'V:\x')).PSObject.Properties.Name
             $names -join ',' | Should -Be ('side,computer,name,id,state,running,version,generation,cpu,cpuUsage,memoryGB,memAssignedGB,memDemandGB,' +
                 'dynamic,memMinGB,memMaxGB,memNeedGB,disks,diskGB,usedGB,passThrough,sharedDisk,switches,vlans,checkpoints,clustered,' +
-                'compat,compatMode,tpm,devices,iso,replication,platform,flags,blockers,movable,counted,otherSide') -Because 'the column order'
+                'compat,compatMode,tpm,devices,iso,replication,platform,flags,blockers,movable,counted,otherSide,tpmWhy') -Because 'the column order'
         }
         It 'a node: Get-VM and Get-VHD are asked with its name; the rows come in name order' {
             $rows = @(Get-VMRows -ComputerName 'azl-n1.corp.example' -Side 'cluster' -Label 'AZL-N1')

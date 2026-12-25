@@ -71,13 +71,16 @@ function Request-MoveCluster {
 
 # The gates of step 5, each a FAIL line: this server is a cluster node, the folder of the wizard is
 # open to others, Hyper-V does not run, no cluster is named (it is asked for first when somebody can
-# answer, and kept as step 2 keeps it), the link cannot be read, no node is usable. Returns $null to
-# go on, else the exit code (1, or that of the cluster question).
+# answer, and kept as step 2 keeps it), the link cannot be read, no node is usable. Beside a new cluster
+# it is asked which one is meant (Phases/MoveWhich.ps1). Returns $null to go on, else the exit code (1, or
+# that of a question about the cluster).
 function Test-MovePhaseGates {
     param($Run)
     if (Test-ThisIsClusterNode) { return 1 }
     if (Stop-AtOpenFolder -What 'Step 5') { return 1 }
     if (Test-HyperVMissing) { return 1 }
+    $stop = Select-MoveCluster -Run $Run
+    if ($null -ne $stop) { return $stop }
     $asked = (-not "$($Run.Cfg.ClusterName)")
     $stop = Request-MoveCluster -Cfg $Run.Cfg
     if ($null -ne $stop) { return $stop }
@@ -91,6 +94,7 @@ function Test-MovePhaseGates {
     Set-MoveRunLink -Run $Run -Link $link
     if (@($Run.Nodes).Count -gt 0) { return $null }
     Write-Line 'FAIL' "No node of $($Run.Cluster) can be used by step 5 (the INFO lines above say why). Nothing was moved."
+    Write-MoveStepTwoWay -Run $Run
     return 1
 }
 

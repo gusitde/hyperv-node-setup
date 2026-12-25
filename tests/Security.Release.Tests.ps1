@@ -30,6 +30,20 @@ BeforeAll {
         $out = @(& $script:Python.Source -B (Join-Path $Root 'tools/build_release.py') @Arguments 2>&1 | ForEach-Object { "$_" })
         return @{ Lines = $out; Code = $LASTEXITCODE; Text = ($out -join "`n") }
     }
+    # The files of a zip, by their names, each as one text in which every byte is one character.
+    function script:Get-SecZipTexts {
+        param([string]$Path)
+        $all = @{}
+        $archive = [System.IO.Compression.ZipFile]::OpenRead($Path)
+        try {
+            foreach ($entry in @($archive.Entries)) {
+                $reader = New-Object System.IO.StreamReader($entry.Open(), [System.Text.Encoding]::GetEncoding(28591))
+                try { $all[$entry.FullName] = $reader.ReadToEnd() } finally { $reader.Dispose() }
+            }
+        }
+        finally { $archive.Dispose() }
+        return $all
+    }
     function script:Add-SecPart {
         param([string]$Root, [string]$Relative = 'HyperVNode/Core/Added.ps1')
         [System.IO.File]::WriteAllText((Join-Path $Root $Relative), "# added part`n")
@@ -68,6 +82,10 @@ Describe 'tools/build_release.py on a copy of the project' {
         $need += 'AzureLocalCluster/Firewall/Endpoints.psd1'
         # The values of the switch report (Microsoft's figures and its list of switches): a data file too.
         $need += 'AzureLocalCluster/Cables/Switches.psd1'
+        # What runs on real servers have shown, for the tasks that cannot be taken back: a data file too.
+        $need += 'AzureLocalCluster/Lab/LabProofs.psd1'
+        # The texts of the catch-up's tasks: a data file too.
+        $need += 'AzureLocalCluster/CatchUp/Tasks.psd1'
         foreach ($name in $need) { $r.Lines | Should -Contain $name }
         @($r.Lines | Where-Object { $_ -like 'AzureLocalCluster/*' }).Count | Should -Be ($need.Count - 3)
     }
@@ -175,6 +193,33 @@ Describe 'tools/build_release.py on a copy of the project' {
         try { $names = @($archive.Entries | ForEach-Object { $_.FullName }) } finally { $archive.Dispose() }
         $names | Should -Contain 'HyperV-Node-Setup/HyperVNode/Parts.psd1'
         $names | Should -Contain 'HyperV-Node-Setup/DRY-RUN.html'
+    }
+    # Given a copy of the project; When a release is built, a build for the lab, and then both from a list that says LAB BUILD itself; Then the
+    # lab's zip has a name of its own and differs from the release in the one line of that list, and the last two make no zip; So that a
+    # build for test servers never goes out as a release; As measured by the names and the texts in both zips.
+    It 'S-LAB-4: a build for the lab says it in its name and in its list, and nothing else in it differs from the release' {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $texts = @{}
+        foreach ($kind in 'release', 'lab') {
+            $arguments = @('--out', $script:Root) + @(@{ lab = '--lab' }[$kind] | Where-Object { $_ })
+            $r = Invoke-SecBuild -Root $script:Root -Arguments $arguments
+            $r.Code | Should -Be 0 -Because $r.Text
+            $r.Lines[0] | Should -Match (@{ release = 'Setup-[\d.]+\.zip$'; lab = 'Setup-[\d.]+-LAB\.zip$' }[$kind])
+            $texts[$kind] = Get-SecZipTexts -Path $r.Lines[0]
+        }
+        $name = 'HyperV-Node-Setup/AzureLocalCluster/Lab/LabProofs.psd1'
+        @($texts.lab.Keys | Sort-Object) | Should -Be @($texts.release.Keys | Sort-Object)
+        @($texts.lab.Keys | Where-Object { $texts.lab[$_] -cne $texts.release[$_] }) | Should -Be @($name)
+        $texts.release[$name] | Should -Match "(?m)^    Build = ''\r?$"
+        $texts.lab[$name] | Should -BeExactly ($texts.release[$name].Replace("    Build = ''", "    Build = 'LAB BUILD'"))
+        [System.IO.File]::WriteAllText((Join-Path $script:Root 'AzureLocalCluster/Lab/LabProofs.psd1'), $texts.lab[$name])
+        Remove-Item -Path (Join-Path $script:Root '*.zip')
+        foreach ($arguments in @('--out', $script:Root), @('--lab', '--out', $script:Root)) {
+            $r = Invoke-SecBuild -Root $script:Root -Arguments $arguments
+            $r.Code | Should -Not -Be 0
+            $r.Text | Should -Match "LabProofs\.psd1 does not say Build = ''"
+        }
+        @(Get-ChildItem -LiteralPath $script:Root -Filter '*.zip').Count | Should -Be 0
     }
     It 'the zip holds chapter 2 and the update script, all under its one folder, and exactly the files of --list' {
         $listed = @((Invoke-SecBuild -Root $script:Root -Arguments @('--list')).Lines | Where-Object { $_ -notmatch '^\d+ files$' })

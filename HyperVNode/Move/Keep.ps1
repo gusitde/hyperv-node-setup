@@ -12,6 +12,7 @@ $script:MoveKeepChoice = 'Remove the old files that earlier moves kept'
 $script:MoveKeepWords = @(
     'A move by copy can delete the old disk files at the source once the copy is compared, registered at the other side and started.',
     'Type yes for that: the copy at the other side is then the only copy of the VM, apart from your backups.',
+    'After a yes they stay all the same when another VM uses one of them, and when a VM that answered before does not answer at its new place.',
     'Any other answer (Enter too) leaves the old disk files of every VM of this run where they are: a second copy, which takes its room there.',
     "The record of the moves names them, and '$script:MoveKeepChoice' on the page of step 5 removes them later.")
 
@@ -103,11 +104,21 @@ function Get-MoveKeptEntries {
     return @($Record.Moves | Where-Object { $_ -and -not "$($_.keptGone)" -and @($_.kept | Where-Object { $_ }).Count -gt 0 })
 }
 
-# True when a path is known not to be there: the nearest folder above it that is there can be listed, and it does
-# not hold the next part of the path. A folder that cannot be seen or listed says nothing: a file in it may be there,
+# Whether the cluster volume that a path is on answers: its folder below ClusterStorage is there. True for a path on no such volume. A volume
+# that is offline takes its folder away with it: nothing on it is known to be gone then. An error of the look goes to the caller.
+function Test-MoveVolumeThere {
+    param([string]$Open)
+    $found = [regex]::Match("$Open", '(?i)\A(?:[A-Z]:|\\\\[^\\]+\\[A-Z]\$)\\ClusterStorage\\[^\\]+')
+    if (-not $found.Success) { return $true }
+    return [bool](Test-Path -LiteralPath $found.Value -ErrorAction Stop)
+}
+
+# True when a path is known not to be there: the cluster volume that it is on answers, the nearest folder above it that is there can be listed,
+# and it does not hold the next part of the path. A folder that cannot be seen or listed says nothing: a file in it may be there,
 # unseen. Throws when the listing fails.
 function Test-MovePathGone {
     param([string]$Open)
+    if (-not (Test-MoveVolumeThere -Open $Open)) { return $false }
     $child = $Open
     $parent = [System.IO.Path]::GetDirectoryName($child)
     while ($parent -and -not [System.IO.Directory]::Exists($parent)) { $child = $parent; $parent = [System.IO.Path]::GetDirectoryName($child) }

@@ -87,7 +87,7 @@ function Get-RightsRowsRead {
         $do = 'Name the cluster, or see why it could not be read, then validate again.'
         $rows += @(Get-RightsUnknownRows -Keys $script:RightsOfCluster -Why $read.Why -Do $do)
     }
-    $rows += Get-RightsPathRow
+    $rows += Get-RightsPathRow -Cluster $(if ($read.Link) { "$($read.Link.Cluster.Name)" })
     return $rows
 }
 

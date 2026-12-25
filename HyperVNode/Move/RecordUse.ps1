@@ -35,6 +35,14 @@ function Get-MoveOrigin {
     return $found[-1]
 }
 
+# Whether the node that an entry names as the one the VM left is a node of the cluster that this run works with.
+# A run that knows no node of its cluster cannot tell: the entry counts then.
+function Test-MoveFromHere {
+    param($Run, $Entry)
+    $nodes = @($Run.Link.Nodes | Where-Object { $_ } | ForEach-Object { "$($_.Name)" })
+    return ($nodes.Count -eq 0 -or $nodes -contains ("$($Entry.from)" -split '\.')[0])
+}
+
 # Where a VM on the cluster was on this server before: the latest entry 'to the cluster' after which
 # it was on the cluster (result moved, role made, or moved without the cluster's care), or $null.
 # Its fromFolder is the folder it had here, the 'was' of its cards the switches it was on here.
@@ -57,6 +65,19 @@ function Get-MoveNoCareEntries {
         if ("$($last.way)" -eq 'to the cluster' -and "$($last.result)" -like "moved, without the cluster's care*") { $out += $last }
     }
     return $out
+}
+
+# Whether such a VM can still stand where its entry says. The record does not learn what happened to it since: step 16 moves VMs too, and a
+# person can give it a role by hand. False when the cluster of this run has a role for it, or when every node of that cluster was asked and
+# none has it. A VM of another cluster is judged by a run for that one. What cannot be asked stays as the record has it.
+function Test-MoveBareStill {
+    param($Run, $Entry)
+    $nodes = @($Run.Nodes | Where-Object { $_ })
+    if ($nodes.Count -eq 0) { return $true }
+    if ((Get-MoveRoleState -Cluster $Run.ClusterAddress -Id "$($Entry.id)").State -eq 'role') { return $false }
+    if (@($nodes | ForEach-Object { "$($_.Name)" }) -notcontains ("$($Entry.to)" -split '\.')[0]) { return $true }
+    $where = Find-MoveVM -Id "$($Entry.id)" -Nodes $nodes
+    return ($where.Nodes.Count -gt 0 -or $where.Unread.Count -gt 0 -or @($Run.Others | Where-Object { $_ }).Count -gt 0)
 }
 
 # What the record shows of the copy of an entry whose VM is still at its source: @{ Copy; Why; Update }.

@@ -22,6 +22,8 @@ $script:MoveReasonSteps = @(
     @{ Match = '^it has a virtual TPM'; Step = ('this wizard does not move such a VM. To move it yourself: export the two certificates of its ' +
             'guardian with their private keys (certificate store ''Shielded VM Local Certificates'' of the source server), import them into ' +
             'the same store at the destination, and move the VM with your own tools') }
+    @{ Match = '^whether it has a virtual TPM could not be read'; Step = ('look at the VM in Hyper-V Manager on its own server (Settings, Security), ' +
+            'then run the move again') }
     @{ Match = '^Hyper-V Replica is set up'; Step = 'remove its replication first, and set it up again at the destination after the move' }
     @{ Match = '^the size of its disks could not be read'; Step = 'make sure that its disk files can be reached from this server, then run the move again' }
     @{ Match = '^two of its disks have the same file name'; Step = $script:MoveSameNameStep }

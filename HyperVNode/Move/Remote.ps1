@@ -28,6 +28,13 @@ function Get-ClusterObjectName {
     return "$Thing"
 }
 
+# The cluster resources of the type Virtual Machine: one for each VM that the cluster cares for. An
+# error goes to the caller.
+function Get-ClusterVMResources {
+    param([string]$Cluster)
+    return @(Get-ClusterResource -Cluster $Cluster -ErrorAction Stop | Where-Object { (Get-ClusterObjectName $_.ResourceType) -eq 'Virtual Machine' })
+}
+
 # The cluster resource of a VM: the resource of type Virtual Machine whose VmID is the VM's id, or
 # $null when the cluster has none (then it has no role for the VM). The cluster's own list is read
 # and compared. Asking by the id (Get-ClusterGroup -VMId) is not used for it: for a VM without a
@@ -38,12 +45,24 @@ function Get-ClusterObjectName {
 function Get-ClusterVMResource {
     param([string]$Cluster, [string]$Id)
     $want = "$([guid]$Id)"
-    $all = @(Get-ClusterResource -Cluster $Cluster -ErrorAction Stop | Where-Object { (Get-ClusterObjectName $_.ResourceType) -eq 'Virtual Machine' })
-    foreach ($res in $all) {
+    foreach ($res in @(Get-ClusterVMResources -Cluster $Cluster)) {
         $has = "$((Get-ClusterParameter -InputObject $res -Name VmID -ErrorAction Stop).Value)"
         if ($has -ieq $want) { return $res }
     }
     return $null
+}
+
+# The roles whose VM no node of the cluster shows: @{ Role; State; Owner } each. $Seen: the ids of the
+# VMs that its nodes showed. A role that was stopped as a whole takes its VM out of Hyper-V (measured
+# on a real Azure Local system): its files are there, and in use again once the role is started, and
+# no list of VMs names it. An error goes to the caller: roles that could not be read are never "none".
+function Get-ClusterHiddenVMs {
+    param([string]$Cluster, [string[]]$Seen)
+    foreach ($res in @(Get-ClusterVMResources -Cluster $Cluster)) {
+        $id = "$((Get-ClusterParameter -InputObject $res -Name VmID -ErrorAction Stop).Value)"
+        if (@($Seen) -contains $id) { continue }
+        @{ Role = (Get-ClusterObjectName $res.OwnerGroup); State = "$($res.State)"; Owner = (Get-ClusterObjectName $res.OwnerNode) }
+    }
 }
 
 # The cluster role (group) of a VM, found by the VM's id (Get-ClusterVMResource). Returns $null when
@@ -152,9 +171,9 @@ function Test-FolderHoldsFile {
 
 # What a folder is now, on a node ($Fqdn, looked at through its administrative share) or on this
 # server ($Fqdn ''), with the names of up to $Max files in it. Returns @{ State; Files }: State is
-# none (it is not there), empty (it holds no file), files, or unread. The drive of the folder must
-# answer before "none" is said: a share that cannot be reached must never look like a folder that
-# is not there.
+# none (it is not there), empty (it holds no file), files, or unread. The drive of the folder, and
+# the cluster volume that it is on (Test-MoveVolumeThere), must answer before "none" is said: a share
+# that cannot be reached, or a volume that is offline, must never look like a folder that is not there.
 function Get-NodeFolderFiles {
     param([string]$Fqdn, [string]$Path, [int]$Max = 5)
     $out = @{ State = 'unread'; Files = @() }
@@ -165,7 +184,7 @@ function Get-NodeFolderFiles {
     if (-not $look -or -not $drive) { return $out }
     try {
         if (-not (Test-Path -LiteralPath $drive -ErrorAction Stop)) { return $out }
-        if (-not (Test-Path -LiteralPath $look -ErrorAction Stop)) { $out.State = 'none'; return $out }
+        if (-not (Test-Path -LiteralPath $look -ErrorAction Stop)) { if (Test-MoveVolumeThere -Open $look) { $out.State = 'none' }; return $out }
         $found = Find-MoveFolderFiles -Path $look -Max $Max
         $out.Files = @($found.Files)
         $out.State = 'empty'

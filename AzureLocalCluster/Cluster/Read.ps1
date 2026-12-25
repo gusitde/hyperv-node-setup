@@ -1,4 +1,4 @@
-# What step 16 reads from a cluster that runs, before a new server joins it. From the directory: which clusters
+# What step 18 reads from a cluster that runs, before a new server joins it. From the directory: which clusters
 # there are. From one node of the cluster, through a remote session with the account that runs the wizard: the
 # cluster itself, its nodes, the version of its system, where it lives in Azure, its networks, its storage and its
 # witness. A remote session reaches a node by the node's own name, never a cluster by the cluster's name: the way
@@ -11,7 +11,7 @@ function Get-ChapterTwoClusterNames {
     $found = @(Get-ADComputer -LDAPFilter '(servicePrincipalName=MSServerCluster/*)' -ErrorAction Stop | Sort-Object Name)
     return @($found | ForEach-Object {
             $path = "$($_.DistinguishedName)"
-            @{ Name = "$($_.Name)"; Place = $path.Substring($path.IndexOf(',') + 1) }
+            @{ Name = "$($_.Name)"; Place = $path.Substring($path.IndexOf([char]',') + 1) }
         })
 }
 
@@ -82,15 +82,16 @@ function Get-ChapterTwoClusterBase {
     return (Get-ChapterTwoFromNode -Node $Node -Script $read)
 }
 
-# The Azure Local system of the cluster, as its node says it: the version of the system, and whether the storage
-# ports are cabled server to server (switchless). The version is what the image of a new server must be of. Both
-# are read the way Microsoft's own commands read them. Version '' says: the node has no module of Microsoft for
-# it, so the cluster is no Azure Local system. The lines that those commands write while they load are not shown.
+# The Azure Local system of the cluster, as its node says it: the version of the system, the version it was formed
+# with (Initial), the version of the package of the maker of its servers (Package), and whether the storage ports are
+# cabled server to server (switchless). A new server must be of the version that runs. All are read the way Microsoft's
+# own commands read them. Version '' says: the node has no module of Microsoft for it, so the cluster is no Azure
+# Local system. The lines that those commands write while they load are not shown.
 function Get-ChapterTwoClusterSystem {
     param([string]$Node)
     $read = {
         $WarningPreference = 'SilentlyContinue'; $VerbosePreference = 'SilentlyContinue'
-        if (-not (Get-Module -ListAvailable -Name ECEClient -Verbose:$false)) { return @{ Version = ''; Switchless = '' } }
+        if (-not (Get-Module -ListAvailable -Name ECEClient -Verbose:$false)) { return @{ Version = ''; Initial = ''; Package = ''; Switchless = '' } }
         Import-Module -Name ECEClient -DisableNameChecking -Verbose:$false -ErrorAction Stop 3>$null 4>$null
         $stamp = Get-StampInformation -ErrorAction Stop 3>$null 4>$null
         $switchless = ''
@@ -101,7 +102,7 @@ function Get-ChapterTwoClusterSystem {
             if ($null -ne $network.storageConnectivitySwitchless) { $switchless = "$([bool]$network.storageConnectivitySwitchless)" }
         }
         catch { $switchless = '' }
-        @{ Version = "$($stamp.StampVersion)"; Switchless = $switchless }
+        @{ Version = "$($stamp.StampVersion)"; Initial = "$($stamp.InitialDeployedVersion)"; Package = "$($stamp.OemVersion)"; Switchless = $switchless }
     }
     return (Get-ChapterTwoFromNode -Node $Node -Script $read)
 }
@@ -128,7 +129,8 @@ function Get-ChapterTwoClusterAzure {
 }
 
 # The networks of the cluster: its intents (which ports carry management, the VMs, storage; the storage VLANs), and
-# the management network of the node: its address with the length of the prefix, the gateway, the DNS servers.
+# the management network of the node: its address with the length of the prefix, the gateway, the DNS servers. The node
+# that carries the cluster has the cluster's own addresses on the same port: those are not the address of the node.
 function Get-ChapterTwoClusterNetwork {
     param([string]$Node)
     $read = {
@@ -141,7 +143,10 @@ function Get-ChapterTwoClusterNetwork {
             $intents += @{ Name = "$($intent.IntentName)"; Kinds = $kinds; Storage = [bool]$intent.IsStorageIntentSet; Ports = $ports; Vlans = $vlans }
         }
         $route = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | Sort-Object RouteMetric)[0]
-        $address = @(Get-NetIPAddress -InterfaceIndex $route.InterfaceIndex -AddressFamily IPv4 -ErrorAction Stop)[0]
+        $shared = @(Get-ClusterResource -ErrorAction Stop | Where-Object { "$($_.ResourceType)" -eq 'IP Address' })
+        $shared = @($shared | ForEach-Object { "$((Get-ClusterParameter -InputObject $_ -Name Address -ErrorAction Stop).Value)" })
+        $all = @(Get-NetIPAddress -InterfaceIndex $route.InterfaceIndex -AddressFamily IPv4 -ErrorAction Stop)
+        $address = @($all | Where-Object { $shared -notcontains "$($_.IPAddress)" })[0]
         $dns = @((Get-DnsClientServerAddress -InterfaceIndex $route.InterfaceIndex -AddressFamily IPv4 -ErrorAction Stop).ServerAddresses)
         @{ Intents = $intents; Address = "$($address.IPAddress)"; Prefix = [int]$address.PrefixLength; Gateway = "$($route.NextHop)"; Dns = $dns }
     }

@@ -23,7 +23,7 @@ CONFIG = os.path.join(PROJECT, 'source', 'readme', 'pictures.json')
 RUNS = os.path.join(PROJECT, 'source', 'dryrun', 'runs')
 OUT = os.path.join(PROJECT, 'docs', 'img')
 
-WRAP, MIN_ROWS, MAX_ROWS = 110, 16, 40
+WRAP, MIN_ROWS, MAX_ROWS = 110, 16, 42
 FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
 FONT_SIZE, LINE_H, PAD_X, PAD_TOP, PAD_BOTTOM, BAR_H, RADIUS = 13, 18, 16, 14, 16, 30, 10
 # The width of one character at 13 px: 0.6 em, written as 39/5 so that every size is a whole number.

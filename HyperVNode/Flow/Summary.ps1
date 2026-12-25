@@ -16,11 +16,13 @@ function Get-FlowRows {
     return $out
 }
 
-# Seconds as mm:ss; a task that did not run has no time.
+# Seconds as mm:ss, from an hour on as h:mm:ss (355:12 reads like hours); a task that did not run has no time.
 function Format-StepTime {
     param([int]$Seconds)
     if ($Seconds -lt 0) { return '-' }
-    return ('{0:00}:{1:00}' -f [math]::Floor($Seconds / 60), ($Seconds % 60))
+    $short = '{0:00}:{1:00}' -f ([math]::Floor($Seconds / 60) % 60), ($Seconds % 60)
+    if ($Seconds -lt 3600) { return $short }
+    return ('{0}:{1}' -f [math]::Floor($Seconds / 3600), $short)
 }
 
 # One row of the table. The name of a task may hold a name from outside (step 5 names the VM in

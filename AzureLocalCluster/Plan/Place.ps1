@@ -113,7 +113,7 @@ function Get-PlanKeptText {
 # that; $null when a placement may exist.
 function Get-PlanPlaceShort {
     param($Plan, [object[]]$Rows, [object[]]$Places)
-    $do = 'A move carries a VM whole to one server: free room on this server, add a server to the new cluster first (step 16), or decide which VMs stay.'
+    $do = 'A move carries a VM whole to one server: free room on this server, add a server to the new cluster first (step 18), or decide which VMs stay.'
     $names = "$($Places[0].Name) ($($Places[0].Logical) logical processors) and $($Places[1].Name) ($($Places[1].Logical))"
     $big = @($Rows | Where-Object { -not (Test-PlanFitsAlone -Places $Places -Row $_ -Doubt) })
     $texts = @($big | ForEach-Object { Get-PlanNeedText -Row $_ })

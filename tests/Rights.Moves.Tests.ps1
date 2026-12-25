@@ -66,24 +66,40 @@ Describe 'The proof of the path and the account that made it' {
         $at = '2026-12-08 09:41 UTC+01:00'
         $global:HVPathProof = @{ cluster = 'AZL-OLD'; node = 'AZL-N1'; at = $at; by = 'CORP\hvadmin' }
         Mock Read-MoveRecord { @{ State = 'ok'; Proof = $global:HVPathProof } }
-        $row = Get-RightsPathRow
+        $row = Get-RightsPathRow -Cluster 'AZL-OLD'
         $row.Result | Should -Be 'PASS'
         $row.Found | Should -Be "proved by the move of a test VM on $at, by this account"
         $global:HVWorld.Account = 'corp\HVADMIN'
-        (Get-RightsPathRow).Result | Should -Be 'PASS' -Because 'Windows does not tell the case of an account name apart'
+        (Get-RightsPathRow -Cluster 'AZL-OLD').Result | Should -Be 'PASS' -Because 'Windows does not tell the case of an account name apart'
         $global:HVWorld.Account = 'CORP\second'
-        $row = Get-RightsPathRow
+        $row = Get-RightsPathRow -Cluster 'AZL-OLD'
         $row.Result | Should -Be 'NOT KNOWN'
         $row.Found | Should -Be "proved by the move of a test VM on $at, by CORP\hvadmin, not by this account"
         $row.Do | Should -Match 'choose step 5 and "Prove the path"'
         $global:HVPathProof.by = ''
-        $row = Get-RightsPathRow
+        $row = Get-RightsPathRow -Cluster 'AZL-OLD'
         $row.Result | Should -Be 'NOT KNOWN'
         $row.Found | Should -Be "proved by the move of a test VM on $at, the record does not say by which account"
         $global:HVPathProof = $null
-        $row = Get-RightsPathRow
+        $row = Get-RightsPathRow -Cluster 'AZL-OLD'
         $row.Result | Should -Be 'NOT KNOWN'
         $row.Found | Should -Be 'only the move of a test VM proves it, and none is on record'
+    }
+
+    It 'S-RIGHTS-18: a proof made with another cluster is NOT KNOWN for this one, and the line names both clusters' {
+        Reset-HV
+        Install-HVMocks
+        $at = '2026-12-08 09:41 UTC+01:00'
+        $global:HVPathProof = @{ cluster = 'AZL-OLD'; node = 'AZL-N1'; at = $at; by = 'CORP\hvadmin' }
+        Mock Read-MoveRecord { @{ State = 'ok'; Proof = $global:HVPathProof } }
+        (Get-RightsPathRow -Cluster 'azl-old').Result | Should -Be 'PASS' -Because 'the case of a name says nothing'
+        $row = Get-RightsPathRow -Cluster 'AZL-NEXT'
+        $row.Result | Should -Be 'NOT KNOWN'
+        $row.Found | Should -Be "proved by the move of a test VM on $at with the cluster AZL-OLD, not with AZL-NEXT"
+        $row.Do | Should -Match 'choose step 5 and "Prove the path"'
+        $row = Get-RightsPathRow -Cluster ''
+        $row.Result | Should -Be 'NOT KNOWN'
+        $row.Found | Should -Be "proved by the move of a test VM on $at with the cluster AZL-OLD, and no cluster was read now"
     }
 }
 

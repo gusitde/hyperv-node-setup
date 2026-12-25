@@ -166,7 +166,8 @@ function Invoke-PhaseScan {
     param($Cfg)
     Write-Title 'Step 3 - Scan both sides'
     $who = 'this host only: no cluster is named yet (step 2 names it)'
-    if ($Cfg.ClusterName) { $who = "this host and every node of the cluster $($Cfg.ClusterName)" }
+    # the saved name can be the name of a node, so it is not called the name of the cluster
+    if ($Cfg.ClusterName) { $who = "this host and every node of the cluster that answers as $($Cfg.ClusterName)" }
     Write-Explain "Reads $who.", 'It changes nothing on either side: the one task that writes, the transfer test, is asked on its own.',
         'What it finds is saved next to the script.'
     if (Test-HyperVMissing) { return 1 }

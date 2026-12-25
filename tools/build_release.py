@@ -5,6 +5,10 @@ Check:  python3 tools/build_release.py --list     prints the files that would go
 Parts:  python3 tools/build_release.py --parts    writes HyperVNode/Parts.psd1 and AzureLocalCluster/Parts.psd1, the lists
                                                   of the part files that the two modules load; run it after adding or
                                                   removing a part.
+Lab:    python3 tools/build_release.py --lab [--out <folder>]
+                                                  a build for test servers alone, HyperV-Node-Setup-<version>-LAB.zip: it
+                                                  offers the tasks of steps 17 and 18 that no run on real servers has shown
+                                                  yet, and says so at the head of every step. It is never given to a customer.
 
 In the zip, under the one folder HyperV-Node-Setup: the two launchers (Setup-HyperVNode.ps1 for the wizard and its first
 page, Setup-AzureLocalCluster.ps1 for chapter 2 alone), the update script, the modules HyperVNode and AzureLocalCluster, the
@@ -29,6 +33,10 @@ FILES = ('Setup-HyperVNode.ps1', 'Setup-AzureLocalCluster.ps1', 'HyperV-Node.exa
          'GUIDE.html', 'WIZARD-MOCKUP.html', 'REPORT-SAMPLE.html', 'DRY-RUN.html', 'DEPLOYMENT-GUIDE.md', 'LICENSE',
          'Update-HyperVNode.ps1')
 VERSION_FILE = 'HyperVNode/Core/Version.ps1'
+# The list of what runs on real servers have shown. A build for the lab differs from the release in this one line of it.
+LAB_FILE = 'AzureLocalCluster/Lab/LabProofs.psd1'
+LAB_OFF = b"    Build = ''"
+LAB_ON = b"    Build = 'LAB BUILD'"
 # The modules of the kit, each with the first lines of its list of parts. HyperVNode is the wizard and the parts that
 # both chapters share; AzureLocalCluster is chapter 2 (the new cluster).
 MODULES = {
@@ -114,14 +122,22 @@ def release_files():
     return sorted(n.replace(os.sep, '/') for n in names)
 
 
-def write_zip(path, names):
-    """Writes the zip with one fixed time on every entry, so that equal files give an equal zip."""
+def lab_list(lab):
+    """The list of the lab as it goes into the zip. A list that is one of a lab build already goes into none."""
+    data = read_bytes(os.path.join(ROOT, LAB_FILE))
+    if data.count(LAB_OFF) != 1:
+        raise SystemExit(f"{LAB_FILE} does not say Build = '', as every list in the project does: no zip is made")
+    return data.replace(LAB_OFF, LAB_ON) if lab else data
+
+
+def write_zip(path, names, own):
+    """Writes the zip with one fixed time on every entry, so that equal files give an equal zip. own: texts that are given here."""
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for name in names:
             entry = zipfile.ZipInfo(TOP + '/' + name, date_time=FIXED_TIME)
             entry.compress_type = zipfile.ZIP_DEFLATED
             entry.external_attr = 0o644 << 16
-            archive.writestr(entry, read_bytes(os.path.join(ROOT, name)))
+            archive.writestr(entry, own[name] if name in own else read_bytes(os.path.join(ROOT, name)))
 
 
 def read_bytes(path):
@@ -138,6 +154,7 @@ def main(argv):
     parser.add_argument('--out', default=ROOT, help='the folder for the zip (default: the project folder)')
     parser.add_argument('--list', action='store_true', help='print the files of the release; write nothing')
     parser.add_argument('--parts', action='store_true', help='write the Parts.psd1 of each module from its part files; make no zip')
+    parser.add_argument('--lab', action='store_true', help='make a build for test servers alone, never for a customer')
     args = parser.parse_args(argv)
     if args.parts:
         write_parts()
@@ -147,8 +164,9 @@ def main(argv):
         print('\n'.join(names))
         print(f'{len(names)} files')
         return 0
-    target = os.path.join(args.out, f'HyperV-Node-Setup-{read_version()}.zip')
-    write_zip(target, names)
+    kind = '-LAB' if args.lab else ''
+    target = os.path.join(args.out, f'HyperV-Node-Setup-{read_version()}{kind}.zip')
+    write_zip(target, names, {LAB_FILE: lab_list(args.lab)})
     print(f'{target}')
     print(f'{len(names)} files, {os.path.getsize(target)} bytes')
     print(f'SHA-256 {sha256(target)}')

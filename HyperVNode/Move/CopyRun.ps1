@@ -130,7 +130,8 @@ function Import-MoveCopy {
 }
 
 # Starts the VM at the destination and, when it gave a heartbeat before, waits for it to give one
-# again. A VM that does not answer in time is said with a WARN: it is registered and started.
+# again. A VM that does not answer in time is said with a WARN: it is registered and started. Returns nothing, or for
+# such a VM the words that say why its old disk files stay (Remove-MoveCopyOld).
 function Start-MoveCopyVM {
     param($Plan, $Cfg, [string]$Beat)
     $name = "$($Plan.Row.name)"
@@ -142,77 +143,33 @@ function Start-MoveCopyVM {
     $now = "$(@(Wait-ForValue @wait)[0])"
     if ($now -like 'Ok*') { Write-Line 'OK' "$name answers again (heartbeat $now)."; return }
     Write-Line 'WARN' "$name is started, but it gave no heartbeat within $($Cfg.GuestStopMinutes) minutes (now: $now): look at its screen."
+    return "$name answered before the move and does not answer at its new place yet"
 }
 
-# Removes the old disk files at the source after the typed yes and looks for each of them again
-# (Get-MoveFileNow). Returns @{ There; Unread }: the files that are still there, and those that could
-# not be looked at any more. A node that stops answering must never read as files that are gone.
-function Remove-MoveOldFiles {
-    param($Plan, [object[]]$Old)
-    $left = @{ There = @(); Unread = @() }
-    foreach ($file in @($Old)) {
-        Remove-Item -LiteralPath $file.From -Force -ErrorAction SilentlyContinue
-        $now = Get-MoveFileNow -Fqdn (Get-MoveCopyFqdn -Plan $Plan -Side 'from') -Path "$($file.Source)"
-        if ($now.State -eq 'there') { $left.There += $file }
-        if ($now.State -eq 'unread') { $left.Unread += $file }
-    }
-    return $left
-}
-
-# The old disk files at the source, once the VM is the copy: kept and named when the run asked for
-# it (Plan.Keep: Write-MoveKept; the compare of the copies is the same either way); else removed
-# when each copy was read back and is the same file (the setting CopyVerify says hash); left where
-# they are, and named, when the copies were compared by their size only. A file that is still there,
-# or that could not be looked at, stays in the plan (Plan.Kept), so that the record and the migration
-# report name it after a yes too.
-function Remove-MoveCopyOld {
-    param($Plan, $Cfg, [object[]]$List)
-    $from = Get-MoveSideText -Plan $Plan -Side 'from'
-    $old = @($List | Where-Object { $_.Kind -eq 'disk' })
-    if ($Plan.Keep) { Write-MoveKept -Plan $Plan -Old $old; return }
-    if ("$($Cfg.CopyVerify)" -eq 'size') {
-        Write-Line 'WARN' ("The old disk files on $from are left where they are, because the copies were compared by their size only: " +
-            "$(@($old | ForEach-Object { $_.Source }) -join '; '). $(Get-MoveKeptLater -Plan $Plan -Old $old)")
-        return
-    }
-    $left = Remove-MoveOldFiles -Plan $Plan -Old $old
-    Set-MovePlanKept -Plan $Plan -List @($left.There + $left.Unread)
-    if ($left.There.Count + $left.Unread.Count -eq 0) { Write-Line 'INFO' "The old disk files on $from are removed: the VM is the copy now."; return }
-    $lines = @(@{ Files = $left.There; Said = 'could not be removed' }
-        @{ Files = $left.Unread; Said = "could not be looked at after their removal ($from did not answer), so they may still be there" })
-    foreach ($line in @($lines | Where-Object { $_.Files.Count -gt 0 })) {
-        Write-Line 'WARN' ("The old disk files on $from $($line.Said): $(@($line.Files | ForEach-Object { $_.Source }) -join '; '). " +
-            "They are not used any more. $(Get-MoveKeptLater -Plan $Plan -Old $line.Files)")
-    }
-}
-
-# After the VM is registered at the destination: it is taken off the source (its registration; the
+# After the VM is registered at the destination: it is taken off the source (Remove-MoveCopySource: the
 # copy at the destination is the VM now), started again when it ran before, and its old disk files
-# at the source are removed, or kept when the run asked for it (Remove-MoveCopyOld). The files are
+# at the source are removed, or kept when the run asked for it or somebody still needs them (Move/CopyOld.ps1). The files are
 # noted in the plan as soon as the VM is off its source, whatever the run answered: they are a second
 # copy from then on, also when the VM does not start at the destination.
 function Complete-MoveCopy {
     param($Plan, $Cfg, $Stop, [object[]]$List)
     $name = "$($Plan.Row.name)"
     $from = Get-MoveSideText -Plan $Plan -Side 'from'
-    try { Remove-VM -VM $Stop.Vm -Force -ErrorAction Stop }
-    catch {
-        throw ("$name is registered at the destination, but it could not be taken off $from ($(Get-MoveErrorLine $_)): " +
-            "it is on both now, off. Remove it on $from.")
-    }
+    Remove-MoveCopySource -Plan $Plan -Cfg $Cfg -Stop $Stop -List $List
     Set-MovePlanKept -Plan $Plan -List $List
-    try { if ($Stop.Ran) { Start-MoveCopyVM -Plan $Plan -Cfg $Cfg -Beat $Stop.Beat } }
+    $deaf = ''
+    try { if ($Stop.Ran) { $deaf = "$(Start-MoveCopyVM -Plan $Plan -Cfg $Cfg -Beat $Stop.Beat)" } }
     catch {
         throw ("$name is on $(Get-MoveSideText -Plan $Plan -Side 'to') now, with its copied files, but it did not start there " +
             "($(Get-MoveErrorLine $_)). Its old disk files are still on $from.")
     }
-    Remove-MoveCopyOld -Plan $Plan -Cfg $Cfg -List $List
+    Remove-MoveCopyOld -Plan $Plan -Cfg $Cfg -List $List -Deaf $deaf
 }
 
 # Before the VM is shut down: what can be known now is checked now, so that no VM is shut down for
-# a move that cannot be made, and last a planned VM of its id at the destination is said and only
-# discarded after a yes (Confirm-MoveCopyPlanned). Returns the files to copy. Throws with nothing
-# moved.
+# a move that cannot be made, then a planned VM of its id at the destination is said and only
+# discarded after a yes (Confirm-MoveCopyPlanned), and last the VM is still the one that the question
+# was about (Get-MoveCopyChanged). Returns the files to copy. Throws with nothing moved.
 function Get-MoveCopyReady {
     param($Plan, $Cfg)
     $vm = Get-MoveCopyVM -Plan $Plan -Side 'from'
@@ -221,28 +178,38 @@ function Get-MoveCopyReady {
     catch { throw "$((Get-MoveErrorLine $_).TrimEnd('.')). Nothing was moved." }
     Assert-MoveFolderNow -Plan $Plan
     Confirm-MoveCopyPlanned -Plan $Plan -Cfg $Cfg
+    $since = Get-MoveCopyChanged -Plan $Plan -Vm (Get-MoveCopyVM -Plan $Plan -Side 'from')
+    if ($since) { throw "$since. Nothing was moved: choose the move again." }
     return $list
 }
 
-# The tasks of a move by copy once its mark is written: the shut-down, the copy, the registration at
+# The tasks of a move by copy once its mark is written: the shut-down, the copy, a look at the source (a VM that was
+# started there meanwhile, or got a checkpoint, is not the copy any more: Get-MoveCopyStale), the registration at
 # the destination, and the end at the source. $Run.Stage says how far it got (for the lines of a copy
 # that is broken off). Returns the seconds from its shut-down until it was started again (or
 # registered, for a VM that was off). Throws when it fails; up to the registration nothing was
 # moved, and the error says what was put back ($Run.Error, $Run.Undo: Hyper-V's line, what was put back).
+# $Run.Sum holds what the copy came to (Copy-MoveFiles).
 function Invoke-MoveCopySteps {
     param($Plan, $Cfg, [object[]]$List, $Run)
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
     $stop = Stop-MoveCopyVM -Plan $Plan -Cfg $Cfg -Run $Run
+    $name = "$($Plan.Row.name)"
     $Run.Stage = 'copying'
     try {
-        Write-Line 'INFO' "The copy of $($Plan.Row.name) to $(Get-MoveSideText -Plan $Plan -Side 'to') starts now. Leave this window open until it has ended."
-        Copy-MoveFiles -List $List -Cfg $Cfg
+        Write-Line 'INFO' "The copy of $name to $(Get-MoveSideText -Plan $Plan -Side 'to') starts now. Leave this window open until it has ended."
+        Write-Line 'INFO' ("Nobody may start $name on $(Get-MoveSideText -Plan $Plan -Side 'from') or make a checkpoint of it there meanwhile: the move " +
+            'would end with nothing moved.')
+        Write-Line 'INFO' 'Do not click into this window: Windows holds the copy while text is marked in it. Esc lets it go on.'
+        $Run.Sum = Copy-MoveFiles -List $List -Cfg $Cfg
+        $stale = Get-MoveCopyStale -Plan $Plan -Cfg $Cfg -List $List
+        if ($stale) { throw $stale }
         $Run.Stage = 'importing'
         $null = Import-MoveCopy -Plan $Plan -List $List
     }
     catch {
         $Run.Error = (Get-MoveErrorLine $_).TrimEnd('.')
-        $Run.Undo = Undo-MoveCopy -Plan $Plan -Cfg $Cfg -Stop $stop -List $List
+        $Run.Undo = Undo-MoveCopy -Plan $Plan -Cfg $Cfg -Stop $stop -List $List -Importing:($Run.Stage -eq 'importing')
         throw "$($Run.Error). $($Run.Undo)"
     }
     $Run.Stage = 'imported'

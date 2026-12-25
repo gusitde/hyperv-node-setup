@@ -101,7 +101,9 @@
             What = @(
                 'takes the paused node out of the VM placement of Azure Local, so that no new VM is placed on',
                 'it. It is the task that Microsoft''s page on suspending a machine names after the pause. A',
-                'cluster that is no Azure Local system has no such placement, and the task is left out there.'
+                'cluster that is no Azure Local system has no such placement, and the task is left out there.',
+                'Microsoft''s command goes on from one node to the other, and Windows allows that only',
+                'with a full sign-in: the task asks for the password of an administrator of both nodes.'
             )
             Why = @(
                 'a node that is paused takes no VM that the cluster moves, but a new VM that Azure makes',
@@ -144,7 +146,8 @@
                 'come home, the node goes back into the VM placement of Azure Local, and the task waits, half',
                 'an hour at most, until no storage job runs and every virtual disk is healthy. The name of',
                 'the node is typed to do it. A node that somebody else had paused is resumed too, and nothing',
-                'is moved onto it: this wizard moved nothing off it.'
+                'is moved onto it: this wizard moved nothing off it. The way back into the VM placement',
+                'asks for an account and its password, as task 11.4 did.'
             )
             Why = @(
                 'the way back must be as sure as the way in: it is Microsoft''s own tasks for resuming a',

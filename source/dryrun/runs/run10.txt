@@ -3,7 +3,7 @@
  HYPER-V NODE SETUP 
 ███▓▓▓▒▒▒░░░
   Dell host to Hyper-V node, linked with Azure Local  
-V 2.7.0
+V 2.8.0
   set up ─ link ─ scan ─ report ─ move
   Every run is logged next to the script  -  Ctrl+C exits at any time
   ──────────────────────────────────────────────────────────────────────
@@ -33,6 +33,7 @@ V 2.7.0
      L) Logs: collect them in one zip for support (it only reads, and writes one zip file)
      U) Update: put a newer version of the wizard into this folder (what you have done stays)
      I) Import: bring what an earlier install saved into this folder (its folder is not changed)
+     C) Catch up: read a cluster that was built without this wizard, and show what is left
      X) Exit
 
   Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads
@@ -53,9 +54,9 @@ V 2.7.0
     13) Step 13 - Check a server             not run yet
     14) Step 14 - Install a server           not run yet
     15) Step 15 - Form the cluster           not run yet
-    16) Step 16 - Add a server               not run yet
+    16) Step 16 - Move VMs to Azure Local    not run yet
     17) Step 17 - Take down the old cluster  not run yet
-    18) Step 18 - Move VMs to Azure Local    not run yet
+    18) Step 18 - Add a server               not run yet
 
   Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
   Status: chapter 1: 4 of 6 steps done; chapter 2: 0 of 12 steps done
@@ -250,6 +251,7 @@ On this server Administrator of this server PASS   this session runs as an admin
      L) Logs: collect them in one zip for support (it only reads, and writes one zip file)
      U) Update: put a newer version of the wizard into this folder (what you have done stays)
      I) Import: bring what an earlier install saved into this folder (its folder is not changed)
+     C) Catch up: read a cluster that was built without this wizard, and show what is left
      X) Exit
 
   Chapter 1 - The loaner: prepare it, scan the workloads, move the first workloads
@@ -270,9 +272,9 @@ On this server Administrator of this server PASS   this session runs as an admin
     13) Step 13 - Check a server             not run yet
     14) Step 14 - Install a server           not run yet
     15) Step 15 - Form the cluster           not run yet
-    16) Step 16 - Add a server               not run yet
+    16) Step 16 - Move VMs to Azure Local    not run yet
     17) Step 17 - Take down the old cluster  not run yet
-    18) Step 18 - Move VMs to Azure Local    not run yet
+    18) Step 18 - Add a server               not run yet
 
   Marks: √ done   ! not complete, stopped or failed   ~ has dry-run tasks   no mark: not run yet
   Status: chapter 1: 5 of 6 steps done; chapter 2: 0 of 12 steps done

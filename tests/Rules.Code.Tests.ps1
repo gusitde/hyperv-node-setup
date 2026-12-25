@@ -48,6 +48,34 @@ Describe 'The code rule holds for the project' {
         $run.Lines[-1] | Should -Match '^SOURCE RULES: clean'
         $run.Code | Should -Be 0
     }
+    # The parts of both modules, and the helpers of the tests, are all loaded into one session: of two functions with one name the
+    # later one stays, and whoever meant the other one gets the wrong function without a word. The helpers of the moves replace
+    # two stand-ins of Windows on purpose: theirs take one parameter more.
+    It 'no two functions of <Folder> have the same name' -ForEach @(@{ Folder = 'HyperVNode', 'AzureLocalCluster'; Known = @() },
+        @{ Folder = @('tests/Helpers'); Known = @('Get-VM', 'Get-VMDvdDrive') }) {
+        $files = @(Get-ChildItem -LiteralPath @($Folder | ForEach-Object { Join-Path $global:HVRoot $_ }) -Recurse -Filter '*.ps1')
+        $names = @($files | Select-String -Pattern '^function (global:)?([\w-]+)' | ForEach-Object { $_.Matches[0].Groups[2].Value })
+        $names.Count | Should -BeGreaterThan 50
+        @($names | Group-Object | Where-Object { $_.Count -gt 1 } | ForEach-Object { $_.Name } | Sort-Object) | Should -Be $Known
+    }
+    # A call of a function that was renamed or taken away is noticed only when a person comes to that line. So every command that the
+    # wizard calls by its name must be a function of its own or stand in the list of the commands from outside: those of PowerShell, of
+    # Windows and of Microsoft's modules. A new one is written into that list on purpose, and one that nobody calls any more leaves it.
+    It 'every command that the wizard calls is a function of its own or stands in Helpers/OutsideCommands.txt' {
+        $files = @(Get-ChildItem -LiteralPath $global:HVRoot -File) +
+            @('HyperVNode', 'AzureLocalCluster' | ForEach-Object { Get-ChildItem -LiteralPath (Join-Path $global:HVRoot $_) -Recurse -File })
+        $own = @{}; $calls = @{}
+        foreach ($file in @($files | Where-Object { $_.Extension -in '.ps1', '.psm1' })) {
+            $code = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$null)
+            $code.FindAll({ $args[0] -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true) | ForEach-Object { $own[$_.Name] = 1 }
+            $said = @($code.FindAll({ $args[0] -is [System.Management.Automation.Language.CommandAst] }, $true) | ForEach-Object { $_.GetCommandName() })
+            foreach ($name in $said) { if ($name) { $calls[$name] = "$name in $($file.Name)" } }
+        }
+        $own.Count | Should -BeGreaterThan 3000
+        $outside = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Helpers/OutsideCommands.txt') | Where-Object { $_ })
+        @($calls.Keys | Where-Object { -not $own.ContainsKey($_) -and $outside -notcontains $_ } | ForEach-Object { $calls[$_] }) | Should -BeNullOrEmpty
+        @($outside | Where-Object { -not $calls.ContainsKey($_) }) | Should -BeNullOrEmpty -Because 'nobody calls them any more'
+    }
 }
 
 Describe 'The checker of PowerShell files' {

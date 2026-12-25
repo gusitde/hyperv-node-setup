@@ -8,10 +8,11 @@ BeforeAll {
     $script:Id = '6e5d4c3b-2a19-4f08-9e7d-6c5b4a392817'
     $script:Folder = 'D:\Hyper-V\APP-IN06'
     $script:Files = @('Virtual Machines\6E5D.vmcx', 'Virtual Hard Disks\APP-IN06.vhdx')
-    # An open mark of a copy from AZL-N1 to this server of a VM that ran, and the two files of the copy on this server.
+    # An open mark of a copy from AZL-N1 to this server of a VM that ran (or was off), and the two files of the copy on this server.
     function script:Set-OrderMark {
+        param([string]$State = 'Running')
         $mark = [ordered]@{ at = '2026-12-11 10:00'; vm = 'APP-IN06'; id = $script:Id; way = 'to this server'; node = 'azl-n1.corp.example'
-            nodeLabel = 'AZL-N1'; folder = $script:Folder; files = $script:Files; state = 'Running'; startAction = 'StartIfRunning'; ended = ''; result = '' }
+            nodeLabel = 'AZL-N1'; folder = $script:Folder; files = $script:Files; state = $State; startAction = 'StartIfRunning'; ended = ''; result = '' }
         $record = Read-MoveRecord; $record.Copies = @($mark); Write-MoveRecordFile -Record $record
         foreach ($f in $script:Files) {
             $path = Join-Path $TestDrive "here\Hyper-V\APP-IN06\$f"
@@ -22,6 +23,53 @@ BeforeAll {
     }
 }
 AfterAll { Restore-HVEnvironment }
+
+Describe 'A move by copy that was cut off once its copy was registered' {
+    BeforeEach {
+        Reset-HV
+        Install-HVMocks
+        Clear-HVRun
+        $script:RecordPath = Join-Path $TestDrive 'HyperV-Node.moves.json'
+        Mock Get-MoveRecordPath { $script:RecordPath }
+        Mock Get-ClusterVMGroup { $null }
+        Mock Get-MoveBrokenFile { @{ Path = "$Folder\$File"; Open = "$Folder\$File"; State = 'there'; Bytes = 4096 } }
+        Mock Get-MoveVM {
+            $state = $(if ($Fqdn) { $global:HVEndState.Node } else { $global:HVEndState.Here })
+            if ($state) { [pscustomobject]@{ Name = 'APP-IN06'; State = $state } }
+        }
+    }
+    AfterAll { Remove-Variable -Name HVEndState -Scope Global -ErrorAction SilentlyContinue }
+
+    # Given an open mark of a copy from AZL-N1 to this server of a VM that ran before; When the page of step 5 finds the VM here alone, off or running; and
+    # when it finds it on both sides: off on both, running on AZL-N1, or running here; Then the first says that it ran before, is off now and how
+    # it is started here, the second only that the move ended, and both close the mark; the others offer nothing, leave the mark open, and say
+    # which of the two is the VM, how the copy is taken away and how the VM is started again where that is due; and of a VM that was off before
+    # its move no line asks for a start; So that a VM that was cut off right before its start is not forgotten, nobody removes the wrong one of
+    # two, and nobody starts a VM that was to stay off; As measured by the lines, the marks and no question.
+    It 'S-BROKEN-7: a VM that was cut off right before its start is named with the command, and of two the words say which one is the VM' {
+        $vm = "Get-VM -Id '$($script:Id)'"
+        $ended = 'APP-IN06 is on this server alone: the move ended after all, and the record says so now.'
+        $both = 'WARN Nothing is offered for APP-IN06: it is registered on both sides. Two copies of one VM must never run.'
+        $copy = "$both As long as nobody started the one on this server, the one on AZL-N1 is the VM. Take the copy away: $vm | Remove-VM -Force; then " +
+            "delete the folder $($script:Folder)."
+        $ran = "$both The one on this server was started since (it is Running now). When the one on AZL-N1 did not run since 2026-12-11 10:00, the one on " +
+            'this server is the VM, and the other one is removed on AZL-N1. When both ran, look at both before one is removed.'
+        foreach ($case in @(@('', 'Off', "WARN $ended It ran before the move and is off now. Start it there: $vm | Start-VM", 0, 'Running'),
+                @('', 'Running', "INFO $ended", 0, 'Running'), @('', 'Off', "INFO $ended", 0, 'Off'), @('Running', 'Off', $copy, 1, 'Running'),
+                @('Off', 'Running', $ran, 1, 'Running'), @('Off', 'Off', $copy, 1, 'Off'),
+                @('Off', 'Off', "$copy Then start it on AZL-N1: $vm -ComputerName 'azl-n1.corp.example' | Start-VM", 1, 'Running'))) {
+            Clear-HVRun
+            $global:HVEndState = @{ Node = $case[0]; Here = $case[1] }
+            Set-OrderMark -State $case[4]
+            $run = @{ Nodes = @(@{ Name = 'AZL-N1'; Fqdn = 'azl-n1.corp.example' }); Others = @(); ClusterAddress = 'azl-clu.corp.example'; Left = @()
+                Record = Read-MoveRecord; Repaired = 0 }
+            Invoke-MoveBroken -Run $run
+            @($global:HVLines)[-1] | Should -Be $case[2]
+            @(Get-MoveCopyOpen -Record (Read-MoveRecord)).Count | Should -Be $case[3]
+            $global:HVPrompts.Count | Should -Be 0
+        }
+    }
+}
 
 Describe 'The order of the repairs of a broken copy of flow I' {
     BeforeEach {

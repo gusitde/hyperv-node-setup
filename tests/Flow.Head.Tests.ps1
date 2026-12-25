@@ -110,6 +110,15 @@ Describe 'The results table' {
         Format-StepTime 3599 | Should -Be '59:59'
         Format-StepTime -1 | Should -Be '-'
     }
+    # Given a task or a copy that took an hour or more; When its time is written; Then the hours stand before the minutes; So that nobody reads
+    # the 355 minutes of a large disk as 355 hours; As measured by the text of five times.
+    It 'S-LONGTIME-1: a time of an hour or more is written with its hours' {
+        Format-StepTime 3600 | Should -BeExactly '1:00:00'
+        Format-StepTime 4505 | Should -BeExactly '1:15:05'
+        Format-StepTime 21312 | Should -BeExactly '5:55:12'
+        Format-StepTime 86399 | Should -BeExactly '23:59:59'
+        Format-StepTime 255600 | Should -BeExactly '71:00:00'
+    }
     It 'Get-FlowRows keeps the row of a run, DONE for a task not needed, LEFT for one not reached' {
         $steps = @((New-HVStep -Id 'a' -Needed $false), (New-HVStep -Id 'b'), (New-HVStep -Id 'c'))
         $ran = [pscustomobject]@{ Id = 'b'; Name = 'Test task'; Result = 'FAIL'; Seconds = 4; Detail = 'x' }

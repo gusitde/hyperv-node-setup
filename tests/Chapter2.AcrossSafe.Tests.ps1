@@ -1,4 +1,4 @@
-# Step 18 of chapter 2 for real, part 4 (S-ACROSS-19 to S-ACROSS-23): the rules for production VMs that the owner set
+# Step 16 of chapter 2 for real, part 4 (S-ACROSS-19 to S-ACROSS-23): the rules for production VMs that the owner set
 # on 21 December 2026. A VM that ran must run and answer again; a VM that was off is started only after a yes; the old
 # disk files are deleted only after the typed word yes, once the VM was seen where it should be; every question that
 # changes, turns off or deletes something does nothing on Enter; and the folders of a VM that are left empty go only
@@ -9,7 +9,7 @@ BeforeAll {
     $script:C2Root = Join-Path $global:HVRoot 'AzureLocalCluster'
     foreach ($part in @((Import-PowerShellDataFile -LiteralPath (Join-Path $script:C2Root 'Parts.psd1')).Parts)) { . (Join-Path $script:C2Root $part) }
     $script:Disk1 = 'C:\ClusterStorage\UserStorage_1\APP-VM-01\Virtual Hard Disks\APP-VM-01.vhdx'
-    function script:Invoke-AcrossRun { param([string[]]$Answers = @()) return (Invoke-HVEntryRun -Key 18 -Ids '18.2', '18.3', '18.4' -Answers $Answers) }
+    function script:Invoke-AcrossRun { param([string[]]$Answers = @()) return (Invoke-HVEntryRun -Key 16 -Ids '16.2', '16.3', '16.4' -Answers $Answers) }
     function script:Get-AcrossText { return (($global:HVLines -join ' ') -replace '\s+', ' ') }
     function script:Get-AcrossAsked { return (($global:HVConsole -join ' ') -replace '\s+', ' ') }
     function script:Get-AcrossRow { param($Run, [string]$Id) return @($Run.Rows | Where-Object { "$($_.Id)" -eq $Id })[0] }
@@ -22,19 +22,19 @@ AfterAll {
     Restore-HVEnvironment
 }
 
-Describe 'Step 18: production VMs are seen working, and nothing is deleted without a yes' {
+Describe 'Step 16: production VMs are seen working, and nothing is deleted without a yes' {
     BeforeEach { Reset-Across }
 
     # Given APP-VM-01 answered (heartbeat) before its move; When after the move it runs on AZN-01 but does not answer,
     # or does not run at all; Then task V.5 fails with that sentence, task V.7 is not asked, the old disk file stays and
     # is named in the line of the VM and in the record, and the VM counts as failed; So that no production VM is
-    # reported as moved while it is down; As measured by the row of task 18.4, the lines, the questions, the deletes and
+    # reported as moved while it is down; As measured by the row of task 16.4, the lines, the questions, the deletes and
     # the entry of the record.
     It 'S-ACROSS-19: a VM that ran must run and answer again after its move, else task V.5 fails and its old disk files stay' {
         $global:HVAcross.Silent = @('APP-VM-01')
         $run = Invoke-AcrossRun -Answers 'y', 'y', 'y', 'y', 'y', 'yes'
         $text = Get-AcrossText
-        (Get-AcrossRow $run '18.4').Result | Should -BeExactly 'FAIL'
+        (Get-AcrossRow $run '16.4').Result | Should -BeExactly 'FAIL'
         $text | Should -Match ('APP-VM-01 runs on AZN-01, but it does not answer \(heartbeat NoContact; before the move: OkApplicationsHealthy\): ' +
             'look at its screen')
         Get-AcrossAsked | Should -Not -Match 'Delete the old disk files of APP-VM-01'
@@ -45,7 +45,7 @@ Describe 'Step 18: production VMs are seen working, and nothing is deleted witho
         Reset-Across
         $global:HVAcross.StaysOff = @('APP-VM-01')
         $run = Invoke-AcrossRun -Answers 'y', 'y', 'y', 'y', 'y', 'yes'
-        (Get-AcrossRow $run '18.4').Result | Should -BeExactly 'FAIL'
+        (Get-AcrossRow $run '16.4').Result | Should -BeExactly 'FAIL'
         Get-AcrossText | Should -Match 'APP-VM-01 was Running before the move and is Off on AZN-01 now'
         @(Get-AcrossDeletes).Count | Should -Be 0
     }
@@ -60,7 +60,7 @@ Describe 'Step 18: production VMs are seen working, and nothing is deleted witho
         Get-AcrossAsked | Should -Match 'APP-VM-02 was off before its move: start it on AZN-01 of AZL-NEW now\?'
         "$((Get-AcrossVm 'APP-VM-02').computer) $((Get-AcrossVm 'APP-VM-02').state)" | Should -BeExactly 'AZN-01 Off'
         @($global:HVAcross.Calls | Where-Object { "$_" -like 'start *' }).Count | Should -Be 0
-        (Get-AcrossRow $run '18.4').Result | Should -BeExactly 'OK'
+        (Get-AcrossRow $run '16.4').Result | Should -BeExactly 'OK'
         Reset-Across
         $global:HVAcross.Mark = @('APP-VM-02')
         $null = Invoke-AcrossRun -Answers 'y', 'y', 'y', 'y', ''
@@ -95,12 +95,12 @@ Describe 'Step 18: production VMs are seen working, and nothing is deleted witho
         $global:HVAcross.OldBlind = $true
         $run = Invoke-AcrossRun -Answers 'y', 'y', 'y', 'y', 'y', 'yes'
         @(Get-AcrossDeletes).Count | Should -Be 0
-        (Get-AcrossRow $run '18.4').Result | Should -BeExactly 'OK'
+        (Get-AcrossRow $run '16.4').Result | Should -BeExactly 'OK'
         Get-AcrossAsked | Should -Not -Match 'Delete the old disk files of APP-VM-01'
         Get-AcrossText | Should -Match 'could not be looked at now: the old disk files stay on AZL-N1'
     }
 
-    # Given a run of step 18; When a question that removes, turns off or moves something is answered with Enter (the
+    # Given a run of step 16; When a question that removes, turns off or moves something is answered with Enter (the
     # cluster role at task V.2, the shut-down of running VMs, the move of a VM that is off at task V.3), or the typed
     # question to turn a VM off is answered with y; Then nothing is changed for that VM; So that Enter is always no;
     # As measured by the changes (none) and where the VMs are.

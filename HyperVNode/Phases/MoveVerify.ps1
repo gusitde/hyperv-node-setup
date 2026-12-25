@@ -25,15 +25,18 @@ function Get-MoveMacText {
 }
 
 # The cards of the VM at the destination have the MAC addresses it had at the check. Throws otherwise.
-# After a move by copy only the fixed addresses are compared: the VM was started anew on another
-# server, and Hyper-V gives a dynamic MAC address anew then.
+# After a move by copy only the addresses that were fixed are compared, and each must be there: the VM
+# was started anew on another server, and Hyper-V gives a dynamic MAC address anew then. What such a card
+# has now does not matter: a person may have given it its old address as a fixed one, as the WARN line of
+# this task says (Get-MoveVerifyWarnings), and chosen the task again.
 function Assert-MoveMacs {
     param($Ctx, [string]$Fqdn, [object[]]$Before)
     $vm = Get-MoveVM -Id $Ctx.Id -Fqdn $Fqdn
     $copy = ("$($Ctx.Plan.Method)" -eq 'copy')
-    $now = Get-MoveMacText -Cards @(Get-MoveCards -Vm $vm | Where-Object { -not ($copy -and $_.DynamicMac) })
+    $now = Get-MoveMacText -Cards @(Get-MoveCards -Vm $vm)
     $then = Get-MoveMacText -Cards @($Before | Where-Object { $_ -and -not ($copy -and $_.DynamicMac) })
-    if ($now -ne $then) { throw "the MAC addresses of $($Ctx.Name) are $now now; they were $then before the move" }
+    $gone = @($then -split ', ' | Where-Object { $_ -and ($now -split ', ') -notcontains $_ })
+    if ($gone.Count -gt 0 -or (-not $copy -and $now -ne $then)) { throw "the MAC addresses of $($Ctx.Name) are $now now; they were $then before the move" }
 }
 
 # What the verify task says of the MAC addresses ($Cards: the cards at the check): that the cards
@@ -71,8 +74,23 @@ function Write-MoveCardsNow {
     }
 }
 
+# Why a VM that answered before the move is silent now, as far as its own cards tell it. An address that its
+# Windows gave itself (169.254...) means that no DHCP service gave it one: a VM that is started anew has a new MAC
+# address and takes a new address, and the range of the service may have none left. Else the likely cause is the
+# VLAN on the ports ($Ports), which keeps a DHCP service away as well.
+function Get-MoveSilentWhy {
+    param($Ctx, [string]$Fqdn, [string]$Ports)
+    $vlans = (@($Ctx.Row.cards | Where-Object { $_ -and "$($_.Switch)" } | ForEach-Object { Format-MoveVlan "$($_.Vlan)" } | Select-Object -Unique) -join ', ')
+    $own = ''
+    try { $own = "$(@(Get-MoveCards -Vm (Get-MoveVM -Id $Ctx.Id -Fqdn $Fqdn) | ForEach-Object { $_.Ips } | Where-Object { "$_" -like '169.254.*' })[0])" }
+    catch { $own = '' }
+    if (-not $own) { return "Most likely $Ports do not carry its VLAN ($vlans): the physical switch must allow it tagged" }
+    return ("No DHCP service gave it an address (it gave itself $own). Either the range of the service has no free address, as a VM that is " +
+        "started anew takes a new one with its new MAC address, or $Ports do not carry its VLAN ($vlans)")
+}
+
 # The ping after the move: where the VM answered at the check (Ctx.Answer), it must answer now (else
-# it throws with the likely cause: the VLAN); where it did not, its network is not checked (WARN).
+# it throws with the likely cause: Get-MoveSilentWhy); where it did not, its network is not checked (WARN).
 # Sets Ctx.Net.
 function Assert-MoveGuestNow {
     param($Ctx, [string]$Id)
@@ -84,18 +102,20 @@ function Assert-MoveGuestNow {
     if (Test-MoveGuest -Ip $Ctx.Answer) { $Ctx.Net = 'answered'; return }
     if ("$($Ctx.Plan.Method)" -eq 'copy' -and (Find-MoveGuestNow -Ctx $Ctx -Id $Id)) { return }
     $Ctx.Net = 'no answer after the move'
-    $vlans = (@($Ctx.Row.cards | Where-Object { $_ -and "$($_.Switch)" } | ForEach-Object { Format-MoveVlan "$($_.Vlan)" } | Select-Object -Unique) -join ', ')
-    $ports = 'the switch ports of this server'
+    $why = @{ Ctx = $Ctx; Fqdn = ''; Ports = 'the switch ports of this server' }
     $back = 'Move VMs from this server to the cluster'
-    if ($Id -eq 'O.4') { $ports = "the switch ports of $($Ctx.Node.Name)"; $back = 'Move VMs from the cluster to this server' }
-    throw ("$($Ctx.Name) answered a ping at $($Ctx.Answer) before the move and does not now. Most likely $ports do not carry its VLAN ($vlans): " +
-        "the physical switch must allow it tagged. To move it back: choose '$back' and mark it.")
+    if ($Id -eq 'O.4') {
+        $why.Fqdn = "$($Ctx.Node.Fqdn)"; $why.Ports = "the switch ports of $($Ctx.Node.Name)"
+        $back = 'Move VMs from the cluster to this server'
+    }
+    throw ("$($Ctx.Name) answered a ping at $($Ctx.Answer) before the move and does not now. $(Get-MoveSilentWhy @why). " +
+        "To move it back: choose '$back' and mark it.")
 }
 
 # After a move by copy the VM was started anew, with a new dynamic MAC address, and a DHCP service
 # gives another address to another MAC address. So where the old address is silent, the addresses
-# the VM reports now are tried, for at most the minutes of the settings. Returns $true, with
-# Ctx.Answer and Ctx.Net set, when one of them answers.
+# the VM reports now are tried, for at most the minutes of the settings; a line says so when none
+# answers at once. Returns $true, with Ctx.Answer and Ctx.Net set, when one of them answers.
 function Find-MoveGuestNow {
     param($Ctx, [string]$Id)
     $fqdn = ''
@@ -103,7 +123,12 @@ function Find-MoveGuestNow {
     $vmId = $Ctx.Id
     $read = { $vm = Get-MoveVM -Id $vmId -Fqdn $fqdn; if ($vm) { Get-MoveGuestAnswer -Row @{ cards = @(Get-MoveCards -Vm $vm) } } }
     $wait = @{ Read = $read; Done = { param($a) "$($a[0])" }; Seconds = 60 * [int]$Ctx.Run.Cfg.GuestStopMinutes; PollSeconds = [int]$Ctx.Run.Cfg.PollSeconds }
-    $now = "$(@(Wait-ForValue @wait)[0])"
+    $now = "$(@(& $read)[0])"
+    if (-not $now) {
+        Write-Line 'INFO' ("$($Ctx.Name) does not answer at $($Ctx.Answer) now. Started anew, it may get another address: waiting for it, " +
+            "for at most $($Ctx.Run.Cfg.GuestStopMinutes) minutes ...")
+        $now = "$(@(Wait-ForValue @wait)[0])"
+    }
     if (-not $now) { return $false }
     Write-Line 'INFO' "$($Ctx.Name) answers a ping at $now now (before the move: $($Ctx.Answer)). Started anew on another server, it got a new address."
     $Ctx.Answer = $now; $Ctx.Net = 'answered'
@@ -164,7 +189,7 @@ function Invoke-MoveVerify {
     if ($Id -eq 'O.4') { $there = "$($Ctx.Node.Fqdn)"; $from = ''; $fromText = 'this server' }
     Assert-MoveMacs -Ctx $Ctx -Fqdn $there -Before @($Ctx.Row.cards)
     # The WARN lines and the folder come before the ping: a lost network fails the task, and they still matter then.
-    foreach ($line in @(Get-MoveVerifyWarnings -Row $Ctx.Row -Plan $Ctx.Plan -Way $Ctx.Way)) { Write-Line 'WARN' $line }
+    foreach ($line in @(Get-MoveVerifyWarnings -Row $Ctx.Row -Plan $Ctx.Plan -Way $Ctx.Way)) { Write-LineCommand 'WARN' $line }
     if ($Ctx.Way -eq 'to this server') { Write-MoveStartLine -Ctx $Ctx }
     $old = @{ Copy = ("$($Ctx.Plan.Method)" -eq 'copy'); Kept = [bool]$Ctx.Plan.Keep; Stayed = (@($Ctx.Plan.Kept | Where-Object { $_ }).Count -gt 0) }
     Write-MoveLeftFolder -Fqdn $from -Path "$($Ctx.Row.path)" -Where $fromText @old

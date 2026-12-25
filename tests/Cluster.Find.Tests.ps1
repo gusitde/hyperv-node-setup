@@ -1,6 +1,7 @@
 # Finding the cluster (read only): Get-ClusterReadError turns a failed read into a sentence an administrator can act on
 # (the error id carries the number, so the answer is the same in every language of Windows), and the real Find-Cluster
-# asks root\MSCluster, names the nodes and, after a DNS miss, adds the Azure Local machines that Active Directory knows.
+# asks root\MSCluster, names the nodes and, after a DNS miss or a refused Kerberos, adds the Azure Local machines that
+# Active Directory knows.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
@@ -100,7 +101,23 @@ Describe 'Find-Cluster (the real function)' {
         Get-HVCallCount 'Get-DirectoryClusterMachines' | Should -Be 2
         $global:HVWorld.ClusterCimThrow = 'Access is denied.'
         (Find-ClusterReal -Name 'AZL-OLD').Error | Should -Match 'refuses the account'
-        Get-HVCallCount 'Get-DirectoryClusterMachines' | Should -Be 2 -Because 'only a DNS miss asks Active Directory'
+        Get-HVCallCount 'Get-DirectoryClusterMachines' | Should -Be 2 -Because 'an account that is refused needs no other name'
+    }
+
+    # S-FIND-1 A cluster that does not answer under its own name: the wizard says which name to type.
+    #   Given   a cluster whose own network name refuses Kerberos (0x80090322), and two Azure Local machines in Active Directory,
+    #   When    the wizard asks it under that name,
+    #   Then    the sentence says why it did not answer, asks for the name of a node, and names those two machines,
+    #   So that the person types a name that works and does not have to look for one,
+    #   As measured by the sentence.
+    It 'S-FIND-1: the own name of a cluster that refuses Kerberos gives the machines whose names can be typed instead' {
+        $global:HVWorld.ClusterCimThrow = New-HVCimError -Message 'Ein Sicherheitsfehler' -ErrorId 'HRESULT 0x80090322,Cim'
+        $global:HVWorld.AdClusterMachines = @('AZL-N1', 'AZL-N2')
+        $e = (Find-ClusterReal -Name 'AZL-OLD').Error
+        $e | Should -Match "^'AZL-OLD' could not be asked with Kerberos \(0x80090322\)"
+        $e | Should -Match 'not every cluster answers under it: give the name of one of its nodes\.'
+        $e | Should -Match 'Azure Local machines that Active Directory knows: AZL-N1, AZL-N2\.$'
+        $e | Should -Not -Match 'always'
     }
     It 'a read error in another language is mapped by its error id: <Id>' -ForEach @(
         @{ Id = '0x80070035'; Part = "^'AZL-X' was not found in DNS or Active Directory\..*Active Directory knows: AZL-N1\.$" }

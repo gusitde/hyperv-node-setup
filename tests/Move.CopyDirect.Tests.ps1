@@ -1,5 +1,5 @@
 # A direct plan (S-DIRECT-1 to S-DIRECT-4): a move by copy whose two sides are both other computers, a node of one
-# cluster and a node of another (step 18 of chapter 2 makes such plans). The move by copy of chapter 1 always had one
+# cluster and a node of another (step 16 of chapter 2 makes such plans). The move by copy of chapter 1 always had one
 # side on this server; a direct plan names both nodes, and every part that asked "which side is this server" reads
 # the plan instead (Move/Plan.ps1, Move/CopyRun.ps1, Move/CopyFiles.ps1, Move/Run.ps1, Move/CopyPlan.ps1). A plan that
 # is not direct works as before. Fictional names only. ASCII only.

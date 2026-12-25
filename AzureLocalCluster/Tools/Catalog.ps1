@@ -11,7 +11,7 @@
 #   Brings   what it is, for the list that the task shows: short, the list must fit a console of 100 columns
 #   Need     the steps of chapter 2 that read or work with it
 $script:ChapterTwoTools = @(
-    @{ Kind = 'gallery'; Name = 'Az.Accounts'; Brings = 'the sign-in to Azure'; Need = 'steps 7, 8, 9, 15, 17' }
+    @{ Kind = 'gallery'; Name = 'Az.Accounts'; Brings = 'the sign-in to Azure'; Need = 'steps 7, 8, 9, 14, 15, 17, 18' }
     @{ Kind = 'gallery'; Name = 'Az.Resources'; Brings = 'subscriptions, roles, policies'; Need = 'steps 7, 8, 15, 17' }
     @{ Kind = 'gallery'; Name = 'Az.KeyVault'; Brings = 'the vault for the cluster''s secrets'; Need = 'steps 7, 9, 15' }
     @{ Kind = 'gallery'; Name = 'Az.Storage'; Brings = 'the storage account of the witness'; Need = 'steps 7, 9' }

@@ -1,4 +1,4 @@
-# What task 16.1 shows of a cluster: the table of what one of its nodes answered, and the table of what a new
+# What task 18.1 shows of a cluster: the table of what one of its nodes answered, and the table of what a new
 # server must match, taken from the same answers. A part of the cluster that could not be read is one row that says
 # so. The values are shown as they were read.
 
@@ -73,6 +73,8 @@ function Get-ClusterRows {
     $system = "$($base.Windows) ($($base.Build))"
     if ($Cluster.Problems.System) { $system += "; its version was not read: $($Cluster.Problems.System)" }
     if ("$($Cluster.System.Version)") { $system += ", version $($Cluster.System.Version)" }
+    $first = "$($Cluster.System.Initial)"
+    if ($first -and $first -ne "$($Cluster.System.Version)") { $system += "; it was formed with version $first" }
     Get-ClusterRow -Read 'System' -Value $system
     Get-ClusterNodeRows -Cluster $Cluster
     Get-ClusterAzureRows -Cluster $Cluster

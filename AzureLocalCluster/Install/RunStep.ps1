@@ -25,8 +25,9 @@ function New-ChapterTwoRealStep14x5 {
     return (New-FlowStep @step)
 }
 
-# Prepares the task before its head is shown. Returns why it is left out, or ''. A server that is switched on
-# throws: its system is shut down by task 14.3 first, never by this task.
+# Prepares the task before its head is shown. Returns why it is left out, or ''. A server that the guard refuses throws, and so
+# does one that is switched on: its system is shut down by task 14.3 first, never by this task. For a server that step 17
+# released the head says what ends here.
 function Set-InstallRunPlan {
     param($Ctx, $Step)
     $leftOut = Get-InstallStepLeftOut -Ctx $Ctx
@@ -34,6 +35,7 @@ function Set-InstallRunPlan {
     if ($leftOut) { return $leftOut }
     if (-not $Ctx.Install -or -not $Ctx.Install.Media) { return 'task 14.4 has not offered an install image in this run' }
     $plan = $Ctx.Install.Plan
+    $guard = Assert-ServerGuard -Ctx $Ctx
     $power = Get-ChapterTwoServerPower -Session $Ctx.Idrac.Session
     if ($power -ne 'Off') { throw "$($plan.Name) is not switched off (it is $power): task 14.3 shuts its system down first. Nothing was started" }
     $Step.Ask = "Install the new system on $($plan.Name) (service tag $($plan.Tag)) now? What is on its boot mirror is replaced."
@@ -43,6 +45,8 @@ function Set-InstallRunPlan {
     $said = 'Nobody read what ran on this server before it was switched off. The service tag that you type is your word'
     $said = "$said that it carried nothing that is still needed."
     if ($read) { $said = "Before it was switched off, its system was read as $($read): it had no VM, and was no node that carried workloads." }
+    $over = 'Step 17 released it. With this install the volumes of the old cluster most likely go offline for good: nothing on them can be fetched then.'
+    if ($guard.Released) { $said = "$said $over" }
     $Step.What = @($Step.What) + @(Split-ChapterTwoText -Text $said -Width 88)
     return ''
 }
@@ -96,9 +100,10 @@ function Save-InstallBegun {
     $install = $Ctx.Install
     if ($install.Begun -or (Get-InstallReadBytes -Install $install) -lt [long]$script:InstallWatch.Begun) { return }
     $install.Begun = $true
+    Save-GuardState -Ctx $Ctx -State 'install begun'
     $lost = "It could not be noted that the install of $($Ctx.Idrac.Plan.name) has begun. If it breaks off, task 14.3 does not know that"
     $lost = "$lost the old system is gone, and switches nothing off hard: do that at the iDRAC then"
-    Save-ChapterTwoNote -Work { Save-InstallServerStarted -Index (Get-IdracServerNumber -Ctx $Ctx) } -Lost $lost
+    Save-ChapterTwoNote -Work { Save-InstallServerStarted -Index (Get-IdracServerNumber -Ctx $Ctx) -Image $install.From } -Lost $lost
 }
 
 # Watches the install, minute by minute. Returns the sign of life. Throws with what was seen when it gives up.
@@ -122,9 +127,11 @@ function Wait-InstallSign {
 }
 
 # The work of the task: one start from the virtual drive, the watch, and the virtual drive given back. However the
-# watch ends, the server is told to start from its own disk again, and the image is taken out of the drive.
+# watch ends, the server is told to start from its own disk again, and the image is taken out of the drive. The guard is
+# asked once more first: the question can have stood open for hours.
 function Invoke-InstallRunStep {
     param($Ctx, $Step)
+    $null = Assert-ServerGuard -Ctx $Ctx
     $session = $Ctx.Idrac.Session
     $name = "$($Ctx.Install.Plan.Name)"
     $Ctx.Install.ReadBefore = [long]$Ctx.Install.Media.Server.Served
@@ -169,7 +176,9 @@ function Test-InstallRunStep {
     $bad = "the new system of $($plan.Name) called, and does not answer at $($plan.Address) on port 5986: its remote management is not up"
     if (-not (Test-InstallAnswers -Address "$($plan.Address)")) { return (New-StepCheck -Ok $false -Bad $bad) }
     $Ctx.Install.Done = $true
+    Save-GuardState -Ctx $Ctx -State 'install begun'
     $lost = "It could not be noted that $($plan.Name) is installed: when you choose step 14 again for it, the wizard offers to install it"
-    Save-ChapterTwoNote -Work { Save-InstallServerDone -Index (Get-IdracServerNumber -Ctx $Ctx) } -Lost "$lost once more. Answer no then"
+    $lost = "$lost once more. Answer no then"
+    Save-ChapterTwoNote -Work { Save-InstallServerDone -Index (Get-IdracServerNumber -Ctx $Ctx) -Image $Ctx.Install.From } -Lost $lost
     return (New-StepCheck -Ok $true -Good "$($plan.Name) runs its new system and answers at $($plan.Address); the virtual drive is empty again")
 }

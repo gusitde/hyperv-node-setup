@@ -15,13 +15,23 @@ function New-ChapterTwoLineUnread {
     return (New-ChapterTwoLine -Id $Id -Text $Text -Result 'NOT CHECKED' -Found "it could not be read: $why" -Do 'Read it again; if it stays so, send the log.')
 }
 
+# How many characters such a line takes: $Width, or less in a window that is narrower than the 100 characters that the texts are made for.
+# The window would break a longer line once more. Without a window (a file, another program) it is $Width.
+function Get-ChapterTwoRoom {
+    param([int]$Width)
+    $window = Get-ConsoleWidth
+    if ($window -lt 1 -or $window -ge 100) { return $Width }
+    return ($Width - 100 + $window)
+}
+
 # A text as lines of at most $Width characters, broken at its spaces: no line of the console breaks in a word.
 function Split-ChapterTwoText {
     param([string]$Text, [int]$Width = 92)
+    $room = Get-ChapterTwoRoom -Width $Width
     $lines = @()
     $line = ''
     foreach ($word in @("$Text" -split ' ' | Where-Object { $_ -ne '' })) {
-        if ($line -and ($line.Length + 1 + $word.Length) -gt $Width) { $lines += $line; $line = '' }
+        if ($line -and ($line.Length + 1 + $word.Length) -gt $room) { $lines += $line; $line = '' }
         if ($line) { $line += ' ' }
         $line += $word
     }
@@ -39,7 +49,8 @@ function Get-ChapterTwoClock {
 # 104 characters, whatever another program wrote.
 function Write-ChapterTwoWrapped {
     param([string]$Status, [string]$Text)
-    $cut = { param($p) for ($i = 0; $i -lt $p.Length; $i += 92) { $p.Substring($i, [math]::Min(92, $p.Length - $i)) } }
+    $room = Get-ChapterTwoRoom -Width 92
+    $cut = { param($p) for ($i = 0; $i -lt $p.Length; $i += $room) { $p.Substring($i, [math]::Min($room, $p.Length - $i)) } }
     $parts = @(Split-ChapterTwoText -Text $Text -Width 92 | ForEach-Object { & $cut "$_" })
     if ($parts.Count -eq 0) { return }
     Write-Line $Status $parts[0]
@@ -48,14 +59,15 @@ function Write-ChapterTwoWrapped {
 
 # Shows the lines: a short table (the line, its result), then every line with what was read, and for a line that is
 # not OK what gives it. Long texts are broken at their spaces. What was read is shown as it is: a name of the
-# customer may stand at its start, so no letter of it is changed.
+# customer may stand at its start, so no letter of it is changed. $Warn: the lines whose MISSING stops nothing, by
+# their ids: they are shown as a warning.
 function Write-ChapterTwoLines {
-    param([object[]]$Lines)
+    param([object[]]$Lines, [string[]]$Warn = @())
     Write-Table @($Lines | Select-Object Id, Requirement, Result)
     foreach ($line in @($Lines)) {
         $level = 'OK'
         if ($line.Result -eq 'MISSING') { $level = 'FAIL' }
-        if ($line.Result -eq 'NOT CHECKED') { $level = 'WARN' }
+        if ($line.Result -eq 'NOT CHECKED' -or ($level -eq 'FAIL' -and $Warn -contains $line.Id)) { $level = 'WARN' }
         $found = "$($line.Found)".TrimEnd('.') + '.'
         $text = "$($line.Id) $found"
         if ($line.Result -ne 'OK') { $text = "$($line.Id) $($line.Result): $found $($line.Do)".TrimEnd() }

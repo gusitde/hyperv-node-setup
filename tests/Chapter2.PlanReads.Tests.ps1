@@ -117,7 +117,7 @@ Describe 'A read of a server while another window writes the file' {
         Mock Get-NewDrivesOldCluster { @{ Name = "$($Pause.Cluster)"; Node = "$($Pause.Node)"; Volumes = 1; Bad = '' } }
         Mock Get-InstallDoneReason { '' } -ParameterFilter { $Ctx.Open }
         $script:Head = @{ Data = @{}; What = @(); Ask = ''; Word = ''; Hint = '' }
-        $reads = [ordered]@{ 'OLD-N1' = { (Get-InstallServerNow -Ctx $script:Mine).Name }; '5' = { Read-InstallBootDisk -Ctx $script:Mine }
+        $reads = [ordered]@{ 'OLD-N1' = { Get-InstallNotedName -Ctx $script:Mine }; '5' = { Read-InstallBootDisk -Ctx $script:Mine }
             'True' = { Set-InstallShutBlind -Ctx $script:Mine -Step $script:Head; $script:Head.Data.Force }
             "AZN-01 was installed by this wizard ($hour), and its new system answers at 10.10.50.11" = { Get-InstallDoneReason -Ctx $script:Mine }
             'Before it was switched off, its system was read as OLD-N1: ' = {

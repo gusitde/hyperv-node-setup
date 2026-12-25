@@ -30,7 +30,8 @@ BeforeAll {
     . (Join-Path $PSScriptRoot 'Helpers/Load.ps1')
     $script:Header = '"side","computer","name","id","state","running","version","generation","cpu","cpuUsage","memoryGB","memAssignedGB","memDemandGB",' +
         '"dynamic","memMinGB","memMaxGB","memNeedGB","disks","diskGB","usedGB","passThrough","sharedDisk","switches","vlans","checkpoints",' +
-        '"clustered","compat","compatMode","tpm","devices","iso","replication","platform","flags","blockers","movable","counted","otherSide"'
+        '"clustered","compat","compatMode","tpm","devices","iso","replication","platform","flags","blockers","movable","counted","otherSide",' +
+        '"tpmWhy"'
 }
 AfterAll { Restore-HVEnvironment }
 

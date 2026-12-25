@@ -19,7 +19,8 @@ BeforeAll {
     function script:Get-PlaceWarn {
         param([string]$Folder, [string]$Place)
         return ("WARN The folder of the wizard ($Folder) $Place. The wizard changes a server only when it is started from a folder on " +
-            "the server's own disk, so step 1, step 2, step 5 and `"Prepare the test VM for a move`" do not start from it. $script:Copy. " +
+            "the server's own disk, so step 1, step 2, step 5, the RAID page, `"Prepare the test VM for a move`" and the steps of " +
+            "chapter 2 that change something (7, 8, 11, 13 to 16, 18) do not start from it. $script:Copy. " +
             'Take a saved file along only after you have read it.')
     }
     function script:Get-ExactLines { param([string]$Line) return @($global:HVLines | Where-Object { $_ -ceq $Line }) }

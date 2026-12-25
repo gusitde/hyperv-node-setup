@@ -130,9 +130,23 @@ function Get-MoveProofStaleText {
         "$($Run.Cfg.VMName) on this server has the id $($now[0]) now, it was made again. Run 'Prove the path' again before you rely on the proof.")
 }
 
+# The VMs on this server that the record says came from the cluster, without the test VM that a proof of the path made.
+# A VM that came from a node which is not in the cluster of this run stands in a line of its own, with that node.
+function Write-MoveCameState {
+    param($Run, [object[]]$Here)
+    $own = @(); $other = @()
+    foreach ($vm in $Here) {
+        $entry = Get-MoveOrigin -Record $Run.Record -Id "$($vm.id)"
+        if (-not $entry -or $entry.test) { continue }
+        if (Test-MoveFromHere -Run $Run -Entry $entry) { $own += "$($vm.name)" }
+        else { $other += "$($vm.name) ($(("$($entry.from)" -split '\.')[0]))" }
+    }
+    if ($own.Count -gt 0) { Write-Line 'INFO' "On this server from the cluster (the record says so): $($own -join ', ')" }
+    if ($other.Count -gt 0) { Write-Line 'INFO' "On this server from a node that is not in $($Run.Cluster) (the record says so): $($other -join ', ')" }
+}
+
 # The test VM of a proof of an earlier version that did not end: the node it is on (with a node that
-# could not be asked, and a twin). A proof that names an earlier test VM. And the VMs on this server
-# that the record says came from the cluster, without the test VM that a proof of the path made.
+# could not be asked, and a twin). A proof that names an earlier test VM. And the VMs from the cluster.
 function Write-MoveVMsState {
     param($Run)
     $trip = Get-MoveTestTrip -Record $Run.Record
@@ -142,10 +156,8 @@ function Write-MoveVMsState {
     if ($line) { Write-Line $line.Status $line.Text }
     $stale = Get-MoveProofStaleText -Run $Run -Here $here
     if ($stale) { Write-Line 'WARN' $stale }
-    $came = @($here | Where-Object { $from = Get-MoveOrigin -Record $Run.Record -Id "$($_.id)"; $from -and -not $from.test } |
-        ForEach-Object { "$($_.name)" })
-    if ($came.Count -gt 0) { Write-Line 'INFO' "On this server from the cluster (the record says so): $($came -join ', ')" }
-    $bare = @(Get-MoveNoCareEntries -Record $Run.Record | ForEach-Object {
+    Write-MoveCameState -Run $Run -Here $here
+    $bare = @(Get-MoveNoCareEntries -Record $Run.Record | Where-Object { Test-MoveBareStill -Run $Run -Entry $_ } | ForEach-Object {
             "$($_.vm) on $($_.to) since its move of $($_.at) ($("$($_.result)" -replace "^moved, without the cluster's care: ", ''))" })
     if ($bare.Count -gt 0) { Write-Line 'INFO' "On a node WITHOUT the cluster's care (the record says so): $($bare -join '; ')" }
 }
@@ -221,7 +233,8 @@ function Get-MoveLeftOnNode {
 # is the line of the page, Offer: "Finish what was left" can put it under the cluster's care again,
 # Lock: nothing else is offered while it stands, Update: the result its entry gets in a session
 # that can ask ('' for none). A VM that is found nowhere, or whose place cannot be read, locks
-# nothing: its WARN line says what to do, at every start.
+# nothing: its WARN line says what to do, at every start. Where the VM is now decides, also when the
+# server of its move is no node of this cluster: the line says that nobody asked it (MoveWhich.ps1).
 function Get-MoveLeftRow {
     param($Run, $Entry)
     $row = @{ Entry = $Entry; Where = ''; Why = ''; Offer = $false; Lock = $false; Level = 'WARN'; Update = '' }
@@ -233,18 +246,14 @@ function Get-MoveLeftRow {
     if (@($where.Unread).Count -gt 0) { return $row }
     $row.Why = "$name is registered $(Get-MovePlacesText -Places $places): a twin. Two copies of one VM must never run."
     if ($places.Count -gt 1) { return $row }
-    if ($places.Count -eq 0) {
-        $others = (@($Run.Others | ForEach-Object { "$($_.Name) ($($_.Why))" }) -join ', ')
-        if (-not $others) { $others = 'none' }
-        $row.Why = ("$name was found neither here nor on a usable node; not asked: $others. Find $name; when it is on a node of $($Run.Cluster), " +
-            'choose step 5 again.')
-        return $row
-    }
+    if ($places.Count -eq 0) { $row.Why = Get-MoveLostText -Run $Run -Entry $Entry; return $row }
     if (-not $where.Here) { return (Get-MoveLeftOnNode -Run $Run -Row $row -Node $places[0]) }
-    $row.Level = 'INFO'
+    $hint = Get-MoveForeignHint -Run $Run -Entry $Entry
+    if (-not $hint) { $row.Level = 'INFO' }
     $row.Where = 'this server'
     if ("$($Entry.way)" -eq 'to this server') { $row.Why = "$name arrived on this server after the run that moved it ended."; $row.Update = 'moved' }
     else { Set-MoveLeftHere -Run $Run -Row $row }
+    $row.Why += $hint
     return $row
 }
 

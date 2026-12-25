@@ -108,7 +108,11 @@ function global:Install-HVMocksVMDevices {
 }
 
 function global:Install-HVMocksVMLists {
-    Mock Get-VMHardDiskDrive { Add-HVCall 'Get-VMHardDiskDrive'; Get-HVVmItems -VM $VM -Property 'TestDrives' -Default $global:HVWorld.HardDisks }
+    Mock Get-VMHardDiskDrive {
+        Add-HVCall 'Get-VMHardDiskDrive'
+        if ($VMSnapshot) { return @($VMSnapshot.TestDrives) } # the disks that a checkpoint holds
+        Get-HVVmItems -VM $VM -Property 'TestDrives' -Default $global:HVWorld.HardDisks
+    }
     Mock Get-VMSnapshot { Add-HVCall 'Get-VMSnapshot'; Get-HVVmItems -VM $VM -Property 'TestSnaps' -Default $global:HVWorld.Snaps }
     Mock Get-VMAssignableDevice { Add-HVCall 'Get-VMAssignableDevice'; Get-HVVmItems -VM $VM -Property 'TestDevices' -Default $global:HVWorld.Assignable }
     Mock Get-VMGpuPartitionAdapter { Add-HVCall 'Get-VMGpuPartitionAdapter'; Get-HVVmItems -VM $VM -Property 'TestGpu' -Default $global:HVWorld.Gpu }

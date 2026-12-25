@@ -58,6 +58,7 @@ function Get-VMNotes {
     $own = 'looks like a VM of Azure Local itself (Arc resource bridge or AKS): left out of the fit'
     if ($Vm.platform) { $found += @{ Flag = 'platform'; Text = $own } }
     if ($Vm.tpm) { $found += @{ Flag = 'tpm'; Text = 'virtual TPM: its key protector must be on this host first' } }
+    if ("$($Vm.tpmWhy)") { $found += @{ Flag = 'tpm'; Text = 'whether it has a virtual TPM could not be read' } }
     if ([int]$Vm.iso -gt 0) { $found += @{ Flag = 'iso'; Text = 'an ISO is attached: eject it first' } }
     if ([int]$Vm.checkpoints -gt 0) { $found += @{ Flag = 'checkpoint'; Text = "$($Vm.checkpoints) checkpoint(s)" } }
     if ($Vm.replication) { $found += @{ Flag = 'replica'; Text = "Hyper-V Replica ($($Vm.replication))" } }

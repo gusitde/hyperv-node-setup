@@ -28,7 +28,7 @@ Describe 'A move by copy that is broken off' {
         Mock Get-MoveRecordPath { $script:RecordPath }
         Mock Get-MoveCopyReady { $script:List }
         Mock Stop-MoveCopyVM { $global:HVMarksAtStop = @((Read-MoveRecord).Copies).Count; @{ Vm = $null; Ran = $true; Beat = '' } }
-        foreach ($name in 'Import-MoveCopy', 'Complete-MoveCopy') { Mock $name { } }
+        foreach ($name in 'Get-MoveCopyStale', 'Import-MoveCopy', 'Complete-MoveCopy') { Mock $name { } }
         Mock ConvertTo-MoveCopyPath { if ($Fqdn) { Join-Path $TestDrive ('node\' + $Path.Substring(3)) } else { $Path } }
         # The files of the copy are real files in the test drive: the file commands reach them (the world mocks every drive path).
         $script:Drive = "$TestDrive"
@@ -99,7 +99,8 @@ Describe 'A move by copy that is broken off' {
         Set-HVAnswers @('y', 'yes')
         Invoke-MoveBroken -Run $run
         $read = '^WARN The move by copy of APP-COPY02 to AZL-N1, begun .+, was broken off\. Read now: it is registered on this server, Off \(it was ' +
-            'Running before the move\); no VM of its id is on AZL-N1; files of the copy in .+7A6B\.vmcx \(4 KB\), .+APP-COPY02\.vhdx \(4 KB\)\.$'
+            'Running before the move\); no VM of its id is on AZL-N1; files of the copy in .+ \(a size does not say that a file is whole\): ' +
+            '.+7A6B\.vmcx \(4 KB\), .+APP-COPY02\.vhdx \(4 KB\)\.$'
         @(Get-HVLineMatch $read).Count | Should -Be 1
         $info = '^INFO Reading every VM of every node of the cluster \(AZL-N1\) now, with its disks: the files of the broken copy of APP-COPY02 ' +
             'are offered for removal only when no VM has its configuration or a disk in .+APP-COPY02\.$'

@@ -199,12 +199,13 @@ function global:Test-HVSameBytes {
     return ([System.Convert]::ToBase64String($A) -ceq [System.Convert]::ToBase64String($B))
 }
 
-# The only VM of a test (APP-NEW01) on this server ('host') or on azl-n1, and its entry of the record: -Way and -Result as the record writes them,
-# -FromFolder the folder the entry names, -Group the role facts of the entry (New-HVMoveGroupEntry) or $null.
+# The only VM of a test (APP-NEW01) on this server ('host') or on azl-n1, and its entry of the record: -Way and -Result as the record writes them
+# (a move to this server came from azl-n1, any other from this server), -FromFolder the folder the entry names, -Group the role facts of the
+# entry (New-HVMoveGroupEntry) or $null.
 function global:New-HVRecordVm {
     param([string]$Where, [string]$Way, [string]$Result, $FromFolder = '', $Group = $null)
     $vm = Add-HVHostileVm -W $global:HVWorld -Name 'APP-NEW01' -Where $Where
-    $from = $(if ($Where -eq 'host') { 'HV-NODE-01' } else { 'AZL-N1' })
+    $from = $(if ($Way -eq 'to this server') { 'AZL-N1' } else { 'HV-NODE-01' })
     $entry = New-HVMoveEntry -Vm $vm -Way $Way -Result $Result -From $from -To 'X' -FromFolder '' -Group $Group
     $entry.fromFolder = $FromFolder
     return $entry

@@ -47,13 +47,15 @@ function Get-CheckNameTaken {
     if ($records.Count -gt 0) { "$Name stands in DNS ($($records -join ', '))" }
 }
 
-# P-2 and P-3: the names of the cluster and of its servers.
+# P-2 and P-3: the names of the cluster and of its servers. What holds a name may be a cluster that runs, the old one
+# above all: every line of this file that finds something in the way advises another value first, and says what a
+# running cluster needs before it speaks of removing anything.
 function Get-CheckNameLines {
     param($File)
     $domain = "$($File.cluster.domain)"
     $cluster = "$($File.cluster.name)"
     $servers = @($File.servers | ForEach-Object { "$($_.name)" })
-    $do = 'Choose another name in task 9.2, or remove what holds the name.'
+    $do = 'Choose another name in task 9.2. Remove what holds this one only when nothing uses it: a running cluster needs its name and its servers.'
     $free = 'no computer account and no DNS record has it'
     Get-CheckLineRead -Id 'P-2' -Read { Get-CheckNameTaken -Name $cluster -Domain $domain } -Good $free -Do $do
     $each = { $servers | ForEach-Object { Get-CheckNameTaken -Name $_ -Domain $domain } }
@@ -96,7 +98,7 @@ function Get-CheckServerAddressLine {
         }
     }
     catch { return (New-ChapterTwoLineUnread -Id 'P-4' -Text $script:CheckTexts['P-4'] -Problem $_) }
-    $doRecord = 'Remove the record, or choose another address in task 9.2.'
+    $doRecord = 'Choose another address in task 9.2. Remove the record only when the machine that it names is gone.'
     if ($records.Count -gt 0) { return (Get-CheckLine -Id 'P-4' -Result 'MISSING' -Found ($records -join '; ') -Do $doRecord) }
     $which = 'it cannot be told from here whether that is the server itself, before its install, or another machine'
     $unknown = @{ Result = 'NOT CHECKED'; Found = "$($answers -join '; '): $which"; Do = 'Step 13 reads the address on the server itself.' }
@@ -118,7 +120,7 @@ function Get-CheckPoolLine {
         }
     }
     $good = "no machine answers at $($six[0]) to $($six[5]), and no DNS record names one of them"
-    $line = Get-CheckLineRead -Id 'P-5' -Read $read -Good $good -Do 'Choose six other addresses in task 9.2, or free these.'
+    $line = Get-CheckLineRead -Id 'P-5' -Read $read -Good $good -Do 'Choose six other addresses in task 9.2: these are in use.'
     if ($line.Result -ne 'OK') { return $line }
     return (Get-CheckQuietLine -Id 'P-5' -Addresses $six -Good $good)
 }
@@ -138,10 +140,11 @@ function Get-CheckDirectoryLines {
         if (Test-ChapterTwoDirectoryPath -Path $unit) { "the unit $unit is there already" }
         Get-ChapterTwoNamesakeDoubt -Namesakes @(Get-ChapterTwoUnitNamesakes -Path $unit) | Where-Object { $_ }
     }
-    $doUnit = 'Task 7.2 names the place and task 9.2 the unit. A unit that an earlier try left is removed first.'
+    $doUnit = 'Task 7.2 names the place and task 9.2 the unit: choose another one. Remove a unit only when an earlier try left it ' +
+        'and it is empty: the unit of a running cluster holds its servers.'
     Get-CheckLineRead -Id 'P-6' -Read $unitRead -Good "the place is there, and it holds no unit $($File.cluster.unit)" -Do $doUnit
     $accountRead = { if (Get-FormDirectoryAccount -Name $account) { "Active Directory has an account $account already" } }
-    $doAccount = 'Choose another name in task 9.2, or remove the account that an earlier try left.'
+    $doAccount = 'Choose another name in task 9.2. Remove the account only when an earlier try left it: a running cluster needs its own.'
     Get-CheckLineRead -Id 'P-7' -Read $accountRead -Good "Active Directory has no account $account" -Do $doAccount
 }
 

@@ -101,6 +101,7 @@ Describe 'Step 10: both sides are read, and the sums say whether the plan fits' 
         $lines = Get-HVPlanLines
         $lines['FS-1'].Found | Should -Be 'OLD-N1 has 4 SSD of 1.6 TB, 3 HDD of 2.4 TB: a system of one machine takes no hard disk'
         $lines['FS-1'].Do | Should -Match 'Take the hard disks out of the server, .* task 13\.3 \("Expected all flash"\)\.'
+        $lines['FS-1'].Do | Should -Match 'Or let it start with two servers \(task 9\.2\): .* both are freed before the new cluster is formed\.\z'
         $lines['FS-2'].Found | Should -Be '4 of the 4 flash drive(s) of OLD-N1 have 500 GB or more'
         $lines['GB-1'].Found | Should -Match 'OLD-N1 gives 248 GB \(its 256 GB less 8 GB for its own system\): 348 GB$'
         $lines['GB-2'].Found | Should -Match 'of at most 416 \(4 for each of the 104 logical processors of LOANER and OLD-N1\)$'
@@ -180,7 +181,7 @@ Describe 'Step 10: both sides are read, and the sums say whether the plan fits' 
         $lines['GB-1'].Found | Should -Match '^the VMs that run need 215\.7 GB; LOANER has 20 GB free and RUN-N1 gives 152 GB .*: 172 GB$'
         $lines['GB-2'].Found | Should -Match '^506 virtual processors of the VMs that run and 6 that run on LOANER now, of at most 384 '
         $lines['GB-3'].Found | Should -Match '^the disks of the VMs need 5417\.5 GB .*: 3630\.2 GB$'
-        $lines['GB-1'].Do | Should -Match 'add a server to the new cluster first \(step 16\)'
+        $lines['GB-1'].Do | Should -Match 'add a server to the new cluster first \(step 18\)'
         $place = 'no server has room for vm-c (201.59 GB of memory, 5250 GB of disk space, 500 virtual processors) alone: '
         $lines['GB-4'].Found | Should -Be ($place + 'LOANER (32 logical processors) and RUN-N1 (64); 2 GB of memory and 10 GB of disk space stay free on each')
     }

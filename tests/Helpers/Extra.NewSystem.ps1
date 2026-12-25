@@ -37,7 +37,8 @@ function global:Set-HVNewSystem {
         Verify = $verify; Old = $null; Cleared = @(); Calls = [System.Collections.Generic.List[string]]::new(); Users = @(); Asked = 0
         Arc = @{ Status = ''; Parts = @(); Agent = $false; Connected = $false; Version = '' }
         ArcEnds = @{ Status = 'Succeeded'; Connected = $true; Version = '1.64' }
-        ArcLooks = 0; ArcAfter = 2; ArcSent = @(); ArcDrops = $false; Listed = ''; ListedAfter = 'Connected'; SignedIn = 'helper@partner.example'
+        ArcLooks = 0; ArcAfter = 2; ArcSent = @(); ArcDrops = $false; ArcBreaks = $false
+        Listed = ''; ListedAfter = 'Connected'; SignedIn = 'helper@partner.example'
         ArcSays = @('Waiting for bootstrap to complete... Current Status: InProgress', 'the last line of the command'); ArcParts = @(); ArcReadFails = 0
         ArcUpdate = ''; ArcRuns = 0; ArcBuild = '26100.32230'; ArcNewBuild = '26100.34034'
         SignIns = 0; ClearHitsSystem = $false; ShownAt = @() }
@@ -121,13 +122,14 @@ function global:Get-HVNewArcAnswer {
         $w.Calls.Add('register')
         $w.ArcRuns++
         $w.ArcSent = @($Arguments[0..3])
-        $w.ArcToken = "$($Arguments[4])"
+        $w.ArcToken = [System.Net.NetworkCredential]::new('', [System.Security.SecureString]$Arguments[4]).Password
         $w.Arc.Status = 'InProgress'
         $w.Arc.Parts = @($w.ArcParts)
         Set-HVNewArcRun
         if ($w.ArcDrops) { throw 'The I/O operation has been aborted because of either a thread exit or an application request.' }
         # one line after the other, as a command writes them: the count of the console lines at each says what was shown before it
         foreach ($line in @($w.ArcSays)) { $w.ShownAt += $global:HVLines.Count; $line }
+        if ($w.ArcBreaks) { throw 'The I/O operation has been aborted because of either a thread exit or an application request.' }
         return
     }
     if ($Text -eq "$script:NewArcBuildRead") { return "$($w.ArcBuild)" }

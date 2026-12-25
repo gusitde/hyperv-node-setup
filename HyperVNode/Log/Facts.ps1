@@ -9,6 +9,7 @@ function Get-DetailFactList {
     return @(
         @{ Name = 'wizard version'; Read = { "$script:ScriptVersion" } }
         @{ Name = 'kit'; Read = { Get-DetailKitIdentity } }
+        @{ Name = 'kit, chapter 2'; Read = { Get-DetailKitTwoIdentity } }
         @{ Name = 'kit.json'; Read = { Get-DetailKitJson } }
         @{ Name = 'script folder'; Read = { Get-ScriptFolder } }
         @{ Name = 'PowerShell'; Read = { "$($PSVersionTable.PSVersion), edition $($PSVersionTable.PSEdition), host $($Host.Name)" } }
@@ -47,6 +48,18 @@ function Write-DetailFacts {
     Write-DetailLog -Kind 'FACT' -Text "the facts above were read in $($watch.ElapsedMilliseconds) ms"
 }
 
+# One SHA-256 over the bytes of some files, one file after the other.
+function Get-DetailFilesHash {
+    param([string[]]$Files)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        foreach ($f in $Files) { $bytes = [System.IO.File]::ReadAllBytes($f); $null = $sha.TransformBlock($bytes, 0, $bytes.Length, $null, 0) }
+        $null = $sha.TransformFinalBlock((New-Object byte[] 0), 0, 0)
+        return (-join @($sha.Hash | ForEach-Object { $_.ToString('x2') }))
+    }
+    finally { $sha.Dispose() }
+}
+
 # Which kit runs: the count of its part files and one SHA-256 over the bytes of Setup-HyperVNode.ps1 and
 # then of every part, in the order of HyperVNode\Parts.psd1. Two kits that both say the same version
 # are told apart by it.
@@ -55,14 +68,18 @@ function Get-DetailKitIdentity {
     $module = [System.IO.Path]::Combine($root, 'HyperVNode')
     $parts = @((Import-PowerShellDataFile -LiteralPath ([System.IO.Path]::Combine($module, 'Parts.psd1'))).Parts)
     $files = @([System.IO.Path]::Combine($root, 'Setup-HyperVNode.ps1')) + @($parts | ForEach-Object { [System.IO.Path]::Combine($module, $_) })
-    $sha = [System.Security.Cryptography.SHA256]::Create()
-    try {
-        foreach ($f in $files) { $bytes = [System.IO.File]::ReadAllBytes($f); $null = $sha.TransformBlock($bytes, 0, $bytes.Length, $null, 0) }
-        $null = $sha.TransformFinalBlock((New-Object byte[] 0), 0, 0)
-        $hex = -join @($sha.Hash | ForEach-Object { $_.ToString('x2') })
-    }
-    finally { $sha.Dispose() }
+    $hex = Get-DetailFilesHash -Files $files
     return "$($parts.Count) part files, SHA-256 $hex (Setup-HyperVNode.ps1, then the parts in the order of HyperVNode\Parts.psd1)"
+}
+
+# The same for chapter 2, a module of its own: over AzureLocalCluster.psm1 and then every part of it.
+function Get-DetailKitTwoIdentity {
+    param([string]$Module = (Get-ChapterTwoFolder))
+    $list = [System.IO.Path]::Combine($Module, 'Parts.psd1')
+    if (-not [System.IO.File]::Exists($list)) { return 'not there' }
+    $parts = @((Import-PowerShellDataFile -LiteralPath $list).Parts)
+    $hex = Get-DetailFilesHash -Files @(@('AzureLocalCluster.psm1') + $parts | ForEach-Object { [System.IO.Path]::Combine($Module, $_) })
+    return "$($parts.Count) part files, SHA-256 $hex (AzureLocalCluster.psm1, then the parts in the order of AzureLocalCluster\Parts.psd1)"
 }
 
 # The plain values of kit.json next to the script (each cut at 80 characters), or that it is not there.

@@ -34,20 +34,51 @@ function Set-PhaseRepaired {
     $script:PhaseRepaired = $Count
 }
 
+# What step 2 notes when a person answers its question with no and nothing of it is needed (Confirm-LinkSteps):
+# the name of the cluster. VMs move by copy between this server and that cluster (two editions of Windows,
+# Move/Pair.ps1), so there is nothing left to do: the first page marks the step as done and says that it is not
+# needed for this cluster. '' = no note.
+$script:PhaseNotNeeded = ''
+
+function Set-PhaseNotNeeded {
+    param([string]$Cluster)
+    $script:PhaseNotNeeded = $Cluster
+}
+
 function Get-PhaseStatePath {
     return (Get-OutputPath -Name 'HyperV-Node.phases.json')
 }
 
+# The list of steps that a note of today is written for (the key _steps of the file). Up to version 2.7.0 the
+# file had no such key, and two steps of chapter 2 stood under each other's number: 16 was Add a server, and 18
+# was Move VMs to Azure Local. They are in the order of the work now: move the VMs, take down the old cluster,
+# add a server.
+$script:PhaseStepList = 2
+
 # The number under which a note counts now, or '' for a note that is none of a step. The steps 1 to 6 and the
-# steps of chapter 2 (7 to 18, the list of Start/ChapterTwo.ps1) count under their own number. An earlier version
-# kept the notes of chapter 2 under the numbers 20 to 30: such a note counts under the number its step has now.
+# steps of chapter 2 (7 to 18, the list of Start/ChapterTwo.ps1) count under their own number. Earlier versions
+# kept the notes of chapter 2 under other numbers: 20 to 30, and later 16 and 18 the other way round ($Before:
+# the file is of such a version). A note of them counts under the number that its step has now.
 function Get-PhaseStateKey {
-    param([string]$Name)
+    param([string]$Name, [switch]$Before)
     $n = 0
     if (-not [int]::TryParse($Name, [ref]$n)) { return '' }
     if ($n -ge 20 -and $n -le 30) { $n -= 13 }
+    if ($Before -and @(16, 18) -contains $n) { $n = 34 - $n }
     if (($n -ge 1 -and $n -le 6) -or @($script:ChapterTwoKeys) -contains $n) { return "$n" }
     return ''
+}
+
+# Why the notes of the steps cannot be used, as a sentence without its full stop, or '' when they can, or when there
+# are none yet. Who marks a step without having run it asks this first: a save writes over a file that cannot be read.
+function Get-PhaseStateDoubt {
+    $path = Get-PhaseStatePath
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return '' }
+    try { $saved = Get-Content -LiteralPath $path -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
+    catch { $saved = $null }
+    if (-not "$($saved._computer)") { return "the notes of the steps $path cannot be read" }
+    if ("$($saved._computer)" -eq "$env:COMPUTERNAME") { return '' }
+    return "the notes of the steps $path were written by another server ($($saved._computer)): they are not used"
 }
 
 # Reads the notes. Returns a table by the number of the step: chapter 1 ('1' to '6') and chapter 2 ('7' to
@@ -61,8 +92,9 @@ function Read-PhaseState {
     try { $saved = Get-Content -LiteralPath $path -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
     catch { return $state }
     if ("$($saved._computer)" -ne "$env:COMPUTERNAME") { return $state }
+    $before = ("$($saved._steps)" -ne "$script:PhaseStepList")
     foreach ($p in @($saved.PSObject.Properties | Where-Object { $_.Name -match '\A\d+\z' } | Sort-Object { [int]$_.Name })) {
-        $key = Get-PhaseStateKey -Name $p.Name
+        $key = Get-PhaseStateKey -Name $p.Name -Before:$before
         if ($key -and -not $state.ContainsKey($key)) { $state[$key] = $p.Value }
     }
     return $state
@@ -71,17 +103,22 @@ function Read-PhaseState {
 # Notes the result of a step that just ran ($Phase: its number, 1 to 18). A note that cannot be
 # written is left out: the first page then says "not run yet", and the step itself still reads the
 # truth. $Dry: a step of chapter 2 has tasks that are a dry run: the first page never marks it as done.
+# $Outside: this wizard did not run the step; the catch-up found its work done (helper C). $NotNeeded: the
+# cluster for which step 2 is not needed.
 function Save-PhaseResult {
-    param([int]$Phase, [int]$Code, [int]$NoCare = 0, [int]$Repaired = 0, [switch]$Dry)
+    param([int]$Phase, [int]$Code, [int]$NoCare = 0, [int]$Repaired = 0, [string]$NotNeeded = '', [switch]$Dry, [switch]$Outside)
     $state = Read-PhaseState
     $one = [ordered]@{ code = $Code; at = (Get-TimeStamp) }
     if ($NoCare -gt 0) { $one['noCare'] = $NoCare }
     if ($Repaired -gt 0) { $one['repaired'] = $Repaired }
     if ($Dry) { $one['dry'] = $true }
+    if ($Outside) { $one['outside'] = $true }
+    if ($NotNeeded) { $one['notNeeded'] = $NotNeeded }
     $state["$Phase"] = [pscustomobject]$one
     $said = 'The result of the last run of each step (chapter 1: 1 to 6, chapter 2: 7 to 18), as the first page of Setup-HyperVNode shows it.'
     $out = [ordered]@{ _note = $said }
     $out['_computer'] = "$env:COMPUTERNAME"
+    $out['_steps'] = $script:PhaseStepList
     foreach ($key in @($state.Keys | Sort-Object)) { $out[$key] = $state[$key] }
     try { ConvertTo-Json -InputObject $out -Depth 3 | Set-Content -LiteralPath (Get-PhaseStatePath) -Encoding UTF8 -ErrorAction Stop }
     catch { $null = $_ }
@@ -95,11 +132,14 @@ function Get-StepPageLine {
 
 # What a page says after the name of a step: its result, broken copies that its page repaired, and when the
 # step ended (a VM's own time, in STATE, is when its move began). A step of chapter 2 that has tasks which are
-# a dry run says that, and never "done".
+# a dry run says that, and never "done". A step whose work the catch-up found done says since when that is known,
+# and step 2 for which cluster it is not needed.
 function Get-PhaseStateText {
     param([hashtable]$State, [int]$Phase)
     $note = $State["$Phase"]
     if (-not $note) { return 'not run yet' }
+    if ($note.outside) { return "done without this wizard (seen $(("$($note.at)" -split ' ')[0]))" }
+    if ("$($note.notNeeded)") { return "not needed for $($note.notNeeded): VMs move by copy (step ended $($note.at))" }
     $word = $script:PhaseResultWords[[int]$note.code]
     if (-not $word) { $word = "ended with code $($note.code)" }
     if ($note.dry) { $word = 'has dry-run tasks' }
@@ -172,10 +212,16 @@ function Get-PhaseLiveTest {
     return @{ Text = "has work again: the test VM $($Cfg.VMName) is not on this server (done, step ended $($note.at))"; Work = $true }
 }
 
-# Step 5 when the record of the moves holds a move by copy that began and did not end: the line for
-# it, or ''. The record is a file next to the script; the servers are read by the lines of the page.
+# Step 5 when the record of the moves holds a move by copy that began and did not end, or cannot be
+# read: the line for it, or ''. The record is a file next to the script; the servers are read by the
+# lines of the page.
 function Get-PhaseLiveMoves {
-    try { $open = @(Get-MoveCopyOpen -Record (Read-MoveRecord)) } catch { return '' }
+    try {
+        $record = Read-MoveRecord
+        if ("$($record.State)" -eq 'broken') { return $script:MoveRecordUnread }
+        $open = @(Get-MoveCopyOpen -Record $record)
+    }
+    catch { return $script:MoveRecordUnread }
     if ($open.Count -eq 0) { return '' }
     return "broken off: the move by copy of $(@($open | ForEach-Object { "$($_.vm) (began $($_.at))" }) -join ', ') did not end"
 }
@@ -204,9 +250,9 @@ function Invoke-Phase {
     $phase = @($script:Phases | Where-Object { $_.Number -eq $Number })[0]
     if (Test-PhaseNeedsMissing -Number $Number -Cfg $Cfg) { return 1 }
     $couldChange = (Test-CanAsk)
-    $script:PhaseNoCare = 0; $script:PhaseRepaired = 0
+    $script:PhaseNoCare = 0; $script:PhaseRepaired = 0; $script:PhaseNotNeeded = ''
     $code = [int]@(& $phase.Run $Cfg)[-1]
-    $notes = @{ NoCare = $script:PhaseNoCare; Repaired = $script:PhaseRepaired }
+    $notes = @{ NoCare = $script:PhaseNoCare; Repaired = $script:PhaseRepaired; NotNeeded = $script:PhaseNotNeeded }
     if (($couldChange -and (Test-CanAsk)) -or $Number -in 3, 4, 6) { Save-PhaseResult -Phase $Number -Code $code @notes }
     return $code
 }

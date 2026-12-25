@@ -3,6 +3,15 @@
 # is compared with what was read. A file on a node is reached through the node's administrative
 # share, as everywhere in step 5: no remote session is opened. A file that is there already at
 # the destination is never written over.
+#
+# A copy reads, writes and counts its checksum at the same time: while one block is written and counted, the next one is read. Before,
+# the three were done one after the other, and a copy ran at about half of what the network takes (59 to 65 MB/s through a port of
+# 1 Gbps). The order of the blocks and the checksum are the same as ever, and each copy is still read back and compared.
+# Two things were measured on real servers and are kept so. A new file gets its size before its first block: one that grows with every
+# block is written at 61 instead of 100 MB/s. And the files are opened plain, without the option Asynchronous: with it, Windows does the
+# whole write to a share inside the call that only begins it (64 MB/s); without it, that call hands the work to another thread (98 MB/s).
+$script:CopyBlock = 4MB
+$script:CopyOptions = [System.IO.FileOptions]::SequentialScan
 
 # The configuration files of a VM: every file named after its id in the folder "Virtual Machines"
 # of its configuration (.vmcx its settings, .vmgs the state of its firmware, .vmrs its run state).
@@ -46,61 +55,110 @@ function Get-MoveCopyList {
     return $list
 }
 
-# The progress of a read, for its bar: what is said, and the percent. The sizes are counted as wide
-# numbers: a disk file is larger than a 32-bit number holds (the first copy of a real disk stopped
-# on that).
+# The progress of a read, for its bar: what is said (with the time that the rest takes at this speed), and the percent. The sizes are
+# counted as wide numbers: a disk file is larger than a 32-bit number holds (the first copy of a real disk stopped on that).
 function Get-MoveReadProgress {
     param([int64]$Done, [int64]$Total, [double]$Seconds)
-    $rate = Format-Number (([double]$Done / 1MB) / [math]::Max([double]1, $Seconds))
+    $speed = [double]$Done / [math]::Max([double]1, $Seconds)
     $percent = 0
     if ($Total -gt 0) { $percent = [int][math]::Floor(100 * ([double]$Done / [double]$Total)) }
-    $said = "$(Format-Number ([double]$Done / 1GB) 1) of $(Format-Number ([double]$Total / 1GB) 1) GB, $rate MB/s"
+    $said = "$(Format-Number ([double]$Done / 1GB) 1) of $(Format-Number ([double]$Total / 1GB) 1) GB, $(Format-Number ($speed / 1MB)) MB/s"
+    if ($Done -gt 0 -and $Done -lt $Total) { $said += ", about $(Format-LongTime (([double]$Total - [double]$Done) / $speed)) left" }
     return @{ Status = $said; Percent = [math]::Min(100, $percent) }
 }
 
-# Reads a file to its end through $Each (a script block that gets the buffer and the count of each
-# read), with a progress bar that is renewed every $PollSeconds. Returns the bytes read. A file is
-# opened so that nobody else writes it meanwhile: a disk that something still writes is not
-# copied. -Shared opens it beside a writer: Hyper-V keeps the configuration files of a VM open
-# for writing, also while the VM is off (seen on a real server).
+# Renews the progress bar of a read when it is time for it. $Bar: What it says, Every how many seconds, the Watch, and when it was Shown.
+function Write-MoveReadBar {
+    param($Bar, $Stream, [int64]$Done)
+    $at = $Bar.Watch.Elapsed.TotalSeconds
+    if ($at - $Bar.Shown -lt $Bar.Every) { return }
+    $Bar.Shown = $at
+    $now = Get-MoveReadProgress -Done $Done -Total $Stream.Length -Seconds $at
+    Write-Progress -Activity $Bar.What -Status $now.Status -PercentComplete $now.Percent
+}
+
+# Runs one call of an open file ($Call): the start of a block (BeginRead, BeginWrite) or the wait for it (EndRead, EndWrite), and gives
+# back what it says. An error is said with what could not be done ($Said), in the words of Windows. These four calls report an error in
+# both editions of PowerShell. The newer ReadAsync does not in Windows PowerShell 5.1: a read that fails on its way looks like the end
+# of the file there, and a copy that was cut off would have looked whole (seen in a test).
+function Invoke-MoveStream {
+    param([scriptblock]$Call, [string]$Said)
+    try { return (& $Call) }
+    catch { throw "${Said}: $("$($_.Exception.GetBaseException().Message)".Trim())" }
+}
+
+# Closes a file that is read ahead. A block that is still on its way is waited for first: it goes into a buffer of this run. When that
+# block fails here, the read has ended already, or stopped on an error of its own: that one is the one that counts.
+function Close-MoveFileStream {
+    param($Stream, $Ahead)
+    try { if ($Ahead) { $null = $Stream.EndRead($Ahead) } }
+    catch { $null = $_ }
+    finally { $Stream.Close() }
+}
+
+# Reads a file to its end through $Each (a script block that gets the buffer and the count of each read), with a progress bar that is
+# renewed every $PollSeconds. Returns the bytes read. While $Each works on one block, the next one is read into a second buffer; the
+# two change places only when both are done, and the blocks come to $Each one by one, in their order. A file is opened so that nobody
+# else writes it meanwhile: a disk that something still writes is not copied, and one that gave fewer bytes than it holds was not read.
+# -Shared opens it beside a writer: Hyper-V keeps the configuration files of a VM open for writing, also while the VM is off (seen on a
+# real server); whether such a file was read as it is, its reader looks at afterwards (Test-MoveFileAsRead).
 function Read-MoveFileStream {
     param([string]$Path, [string]$What, [int]$PollSeconds, [scriptblock]$Each, [switch]$Shared)
     $share = [System.IO.FileShare]::Read
     if ($Shared) { $share = [System.IO.FileShare]::ReadWrite }
-    $in = New-Object System.IO.FileStream($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, $share, 1MB)
+    $in = New-Object System.IO.FileStream($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, $share, 4096, $script:CopyOptions)
+    $ahead = $null
+    $no = "$Path could not be read"
     try {
-        $buffer = New-Object byte[] (4MB)
+        $full = New-Object byte[] $script:CopyBlock
+        $free = New-Object byte[] $script:CopyBlock
         $done = [int64]0
-        $watch = [System.Diagnostics.Stopwatch]::StartNew()
-        $shown = [double]0
-        while (($n = $in.Read($buffer, 0, $buffer.Length)) -gt 0) {
-            & $Each $buffer $n
+        $bar = @{ What = $What; Every = [math]::Max(1, $PollSeconds); Watch = [System.Diagnostics.Stopwatch]::StartNew(); Shown = [double]0 }
+        $ahead = Invoke-MoveStream -Said $no -Call { $in.BeginRead($full, 0, $full.Length, $null, $null) }
+        while (($n = Invoke-MoveStream -Said $no -Call { $in.EndRead($ahead) }) -gt 0) {
+            $ahead = Invoke-MoveStream -Said $no -Call { $in.BeginRead($free, 0, $free.Length, $null, $null) }
+            & $Each $full $n
+            $full, $free = $free, $full
             $done += $n
-            if ($watch.Elapsed.TotalSeconds - $shown -lt [math]::Max(1, $PollSeconds)) { continue }
-            $shown = $watch.Elapsed.TotalSeconds
-            $now = Get-MoveReadProgress -Done $done -Total $in.Length -Seconds $shown
-            Write-Progress -Activity $What -Status $now.Status -PercentComplete $now.Percent
+            Write-MoveReadBar -Bar $bar -Stream $in -Done $done
         }
+        if (-not $Shared -and $done -ne $in.Length) { throw "$no to its end: $done of its $($in.Length) bytes came" }
         return $done
     }
-    finally { $in.Close(); Write-Progress -Activity $What -Completed }
+    finally { Close-MoveFileStream -Stream $in -Ahead $ahead; Write-Progress -Activity $What -Completed }
 }
 
 # Copies one file of the list ($File) and returns the SHA-256 of what was read from the source, as
-# hex; the count of the bytes that were read is noted in the file's entry (Bytes). The file at the
+# hex; the count of the bytes that were read is noted in the file's entry (Bytes), the count of those that were written (Put), and when
+# the source was written last (Written: nobody could write to a disk while it was read). The file at the
 # destination must not be there: it is made new, never written over, and only a file that this run
-# made is marked so (Made), which is what an undo may remove.
+# made is marked so (Made), which is what an undo may remove. A block is counted into the checksum while it is written, and the
+# buffer is given back only when both are done. The new file has its full size from the start (a volume without room for it says so
+# before the first block), so its size never says that it is whole. At the end the file ends where the read ended: a configuration
+# file can have become shorter or longer meanwhile.
 function Copy-MoveFile {
     param($File, [string]$What, [int]$PollSeconds)
     $dir = [System.IO.Path]::GetDirectoryName($File.To)
     if (-not (Test-Path -LiteralPath $dir)) { $null = New-Item -ItemType Directory -Path $dir -Force -ErrorAction Stop }
     $sha = [System.Security.Cryptography.SHA256]::Create()
-    $out = New-Object System.IO.FileStream($File.To, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None, 1MB)
+    $how = @([System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+    $out = New-Object System.IO.FileStream($File.To, $how[0], $how[1], $how[2], 4096, $script:CopyOptions)
     $File.Made = $true
-    $write = { param($buffer, $n) $out.Write($buffer, 0, $n); $null = $sha.TransformBlock($buffer, 0, $n, $null, 0) }
+    $File.Put = [int64]0
+    $write = {
+        param($buffer, $n)
+        $put = Invoke-MoveStream -Said "$($File.To) could not be written" -Call { $out.BeginWrite($buffer, 0, $n, $null, $null) }
+        $null = $sha.TransformBlock($buffer, 0, $n, $null, 0)
+        $null = Invoke-MoveStream -Said "$($File.To) could not be written" -Call { $out.EndWrite($put) }
+        $File.Put += $n
+    }
     $read = @{ Path = $File.From; What = $What; PollSeconds = $PollSeconds; Each = $write; Shared = ($File.Kind -eq 'configuration') }
     try {
+        $size = Get-MoveFileLength -Path $File.From
+        $null = Invoke-MoveStream -Said "$($File.To) could not be made with its size of $(Format-MoveFileSize $size)" -Call { $out.SetLength($size) }
         $File.Bytes = [int64](Read-MoveFileStream @read)
+        $File.Written = Get-MoveFileTime -Path $File.From
+        $null = Invoke-MoveStream -Said "$($File.To) could not be written" -Call { $out.SetLength($File.Bytes) }
         $null = $sha.TransformFinalBlock((New-Object byte[] 0), 0, 0)
     }
     finally { $out.Close() }
@@ -136,25 +194,6 @@ function Get-MoveCopySumText {
     return "$text."
 }
 
-# The size of a file as it is now, asked of the file itself through an open handle. The size that
-# a folder lists can be an old one while a program holds the file open: Hyper-V holds the
-# configuration files of a VM, and the run state file of a VM that was just shut down on a node was
-# listed with the size it had before (seen on real servers: the move back stopped on it).
-function Get-MoveFileLength {
-    param([string]$Path)
-    $share = [System.IO.FileShare]'ReadWrite, Delete'
-    $in = New-Object System.IO.FileStream($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, $share)
-    try { return [int64]$in.Length } finally { $in.Close() }
-}
-
-# True when a file is still what was read from it: its size now, and its SHA-256 read again.
-function Test-MoveFileAsRead {
-    param($File, [int]$PollSeconds)
-    if ((Get-MoveFileLength -Path $File.From) -ne [int64]$File.Bytes) { return $false }
-    $now = Get-MoveFileHash -Path $File.From -What "Reading $($File.Leaf) again" -PollSeconds $PollSeconds -Shared
-    return ($now -eq $File.Hash)
-}
-
 # Copies one file of the list. A disk is opened so that nobody writes it meanwhile. A configuration
 # file is read beside Hyper-V, which may still write it for a moment after the VM went off: when
 # the file is not what was read any more, the copy is removed and made again, every PollSeconds and
@@ -174,11 +213,13 @@ function Copy-MoveFileSettled {
 }
 
 # Compares one copy with what was read: by its size (the bytes that were read, not a size from a
-# list), and (unless the setting CopyVerify says size) by reading the copy back and comparing its
+# list) and by the count of the bytes that were written (the size alone is there before the first
+# block), and (unless the setting CopyVerify says size) by reading the copy back and comparing its
 # SHA-256. Returns the seconds of the read back. Throws when the copy differs.
 function Confirm-MoveFileCopy {
     param($File, $Cfg)
     if ((Get-MoveFileLength -Path $File.To) -ne [int64]$File.Bytes) { throw "the copy of $($File.Leaf) has another size than the file" }
+    if ([int64]$File.Put -ne [int64]$File.Bytes) { throw "the copy of $($File.Leaf) is not whole: $($File.Put) of $($File.Bytes) bytes were written" }
     if ("$($Cfg.CopyVerify)" -eq 'size') { return [double]0 }
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
     $back = Get-MoveFileHash -Path $File.To -What "Reading the copy of $($File.Leaf) back" -PollSeconds ([int]$Cfg.PollSeconds)
@@ -206,6 +247,7 @@ function Update-MoveConfigCopies {
 # Copies every file of the list and compares each copy with what was read (Confirm-MoveFileCopy).
 # A file whose copy is the same is marked Whole (for the lines of a copy that is broken off). Throws at
 # the first file that differs or cannot be copied; what was copied until then stays for the caller to remove.
+# Returns what it came to: @{ Bytes; Copy; Back }, the last two in seconds (the copy, and its read back).
 function Copy-MoveFiles {
     param([object[]]$List, $Cfg)
     $sum = @{ Bytes = [int64]0; Copy = [double]0; Back = [double]0 }
@@ -219,6 +261,7 @@ function Copy-MoveFiles {
     }
     Update-MoveConfigCopies -List $List -Cfg $Cfg
     Write-Line 'INFO' (Get-MoveCopySumText -Sum $sum)
+    return $sum
 }
 
 # Removes the copies that this run made (Made: a file that was there before is never touched), and

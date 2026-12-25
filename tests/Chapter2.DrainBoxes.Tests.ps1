@@ -51,14 +51,12 @@ Describe 'The VM placement: no box of Microsoft''s module is left on the page' {
     AfterEach { $env:PSModulePath = $script:ModulesWere }
 
     # Given a node whose module Moc opens a progress box with every command and never closes it; When the placement is
-    # read, a node is taken out of it, and a node is put back into it; Then each answer is the list of the placement,
-    # and no box reaches the screen; So that no command line of a Microsoft module stands over the wizard's page;
-    # As measured by the answers and by the number of boxes that the three scripts leave open.
-    It 'S-DRN-14: reading the VM placement, taking a node out and putting it back leave no progress box on the page' {
+    # read; Then the answer is the list of the placement, and no box reaches the screen (the two changes run in a task of
+    # Windows that has no screen: S-DPLC-1 to -5); So that no command line of a Microsoft module stands over the wizard's page;
+    # As measured by the answer and by the number of boxes that the script leaves open.
+    It 'S-DRN-14: reading the VM placement leaves no progress box on the page' {
         $read = Get-ChapterTwoDrainPlacement -Node 'RUN-N1'
         "$($read.Known)|$($read.Nodes -join ',')" | Should -Be 'True|RUN-N2'
-        @(Invoke-ChapterTwoPlacementOut -Via 'RUN-N2' -Node 'RUN-N1') | Should -Be @('RUN-N2')
-        @(Invoke-ChapterTwoPlacementIn -Via 'RUN-N2' -Node 'RUN-N1') | Should -Be @('RUN-N2')
         $script:Boxes | Should -Be 0
     }
 }

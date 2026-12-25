@@ -34,6 +34,9 @@ foreach ($helper in 'Log', 'Stubs.Storage', 'Stubs.Network', 'Stubs.HyperV', 'St
     'Mocks.System', 'Mocks.Network', 'Mocks.Switch', 'Mocks.HyperV', 'Mocks.VM', 'Mocks.Cluster') {
     . (Join-Path $PSScriptRoot "$helper.ps1")
 }
+# What the parts of steps 17 and 18 bring is named by the helper file of each of them (S-C2DRY-8 reads the three): the wizard's own
+# functions with a changing verb, what a part file may call (a table: part file = commands), and the tasks that do their work for real.
+$global:HVDownOwn = @(); $global:HVDownMay = @{}; $global:HVRealMore = @()
 # Further helpers by subject: every file Extra.<Subject>.ps1 in this folder, in name order.
 foreach ($extra in @(& $global:RealGetChildItem -LiteralPath $PSScriptRoot -Filter 'Extra.*.ps1' | Sort-Object Name)) { . $extra.FullName }
 foreach ($part in (Get-HVSourceFiles)) { . $part }

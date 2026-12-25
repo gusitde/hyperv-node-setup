@@ -40,11 +40,12 @@ function Get-UsableNodes {
 }
 
 # Why a usable node cannot take a VM from here, or '': its ports of a move (TCP 6600 for live
-# migration, TCP 445 for the files) must have answered from this server when the link was read.
+# migration, TCP 445 for the files) must have answered from this server when the link was read. A
+# pair of two editions moves by copy, and a copy needs TCP 445 alone (Cluster/NodeNeeds.ps1).
 function Get-NodeDestinationWhy {
     param($Node)
     $shut = @()
-    if (-not $Node.Port6600) { $shut += '6600' }
+    if (-not $Node.Port6600 -and -not $Node.TwoEditions) { $shut += '6600' }
     if (-not $Node.Port445) { $shut += '445' }
     if ($shut.Count -eq 0) { return '' }
     return "it does not answer on TCP $($shut -join ' and ') from this server: it cannot take a VM from here"
@@ -135,6 +136,12 @@ function Get-MoveAccountFlag {
     return (($uac -band 0x100000) -ne 0)
 }
 
+# True when one of these SIDs is the group Protected Users of a domain (it ends in -525).
+function Test-MoveProtectedSid {
+    param([object[]]$Sids)
+    return (@($Sids | Where-Object { "$_" -match '\AS-1-5-21-\d+-\d+-\d+-525\z' }).Count -gt 0)
+}
+
 # Why Active Directory never lets a server act for the signed-in account. Returns @{ Why; Unread }:
 # Why is 'is a member of the group Protected Users' (a group SID that ends in -525 in its token) or
 # "is marked 'sensitive and cannot be delegated'", else ''. Unread holds the first line when one
@@ -143,10 +150,29 @@ function Get-MoveAccountBlock {
     $out = @{ Why = ''; Unread = '' }
     $sids = @()
     try { $sids = @(Get-MoveTokenSids) } catch { $out.Unread = Get-MoveErrorLine $_ }
-    if (@($sids | Where-Object { "$_" -match '\AS-1-5-21-\d+-\d+-\d+-525\z' }).Count -gt 0) {
+    if (Test-MoveProtectedSid -Sids $sids) {
         return @{ Why = 'is a member of the group Protected Users'; Unread = '' }
     }
     try { if (Get-MoveAccountFlag) { return @{ Why = "is marked 'sensitive and cannot be delegated'"; Unread = '' } } }
     catch { if (-not $out.Unread) { $out.Unread = Get-MoveErrorLine $_ } }
     return $out
+}
+
+# What is said under the question about an account whose sign-in ends while a copy may still run.
+$script:MoveSignInWords = @('A copy that still runs at that time breaks off. This session can then neither start the VM again nor clean up: the VM',
+    'stays off until somebody signs in anew and chooses this step again.',
+    'Another administrator account that is not in that group has no such end: sign in with it, and choose this step again.',
+    'A yes is for small VMs alone: the copy of each has to end within four hours of the sign-in. A no moves nothing.')
+
+# Why a run that moves by copy does not begin, or '' to go on: the signed-in account is in the group Protected Users, and nobody said yes to
+# that. Windows ends the sign-in of such an account at other servers after four hours (Microsoft: 240 minutes, not to be changed) and keeps
+# nothing to get a new one with; a file server then refuses the next read. Asked once, before the first VM. A live move that fails leaves its
+# VM running, so it is not asked there.
+function Get-MoveSignInStop {
+    if (-not (Test-MoveProtectedSid -Sids @(Get-MoveTokenSids))) { return '' }
+    $who = "$(Get-CurrentAccount)"
+    Write-Line 'WARN' ("Your account $who is a member of the group Protected Users: Windows ends its sign-in at other servers after four hours, " +
+        'and gives it no new one.')
+    if (Read-YesNo -Question 'Move VMs by copy with this account all the same?' -Why $script:MoveSignInWords) { return '' }
+    return "the sign-in of $who at other servers ends after four hours, and nobody said yes to that"
 }

@@ -43,13 +43,14 @@ function Get-VMCheckpointCount {
 }
 
 # What a move must take care of: virtual TPM, assigned devices and GPU partitions, an attached
-# ISO, checkpoints, Hyper-V Replica. $Has: which of the optional cmdlets this host has.
+# ISO, checkpoints, Hyper-V Replica. $Has: which of the optional cmdlets this host has. TpmWhy: why
+# it is not known whether the VM has a virtual TPM, or ''.
 function Get-VMGuardFacts {
     param($Vm, [hashtable]$Has)
-    $facts = @{ Tpm = $false; Devices = 0; Iso = 0; Checkpoints = (Get-VMCheckpointCount -Vm $Vm); Replication = "$($Vm.ReplicationState)" }
+    $facts = @{ Tpm = $false; TpmWhy = ''; Devices = 0; Iso = 0; Checkpoints = (Get-VMCheckpointCount -Vm $Vm); Replication = "$($Vm.ReplicationState)" }
     if ($facts.Replication -eq 'Disabled') { $facts.Replication = '' }
     if ($Has.Security -and [int]$Vm.Generation -eq 2) {
-        try { $facts.Tpm = [bool](Get-VMSecurity -VM $Vm -ErrorAction Stop).TpmEnabled } catch { $facts.Tpm = $false }
+        try { $facts.Tpm = [bool](Get-VMSecurity -VM $Vm -ErrorAction Stop).TpmEnabled } catch { $facts.TpmWhy = (Get-MoveErrorLine $_).TrimEnd('.') }
     }
     if ($Has.Dda) { $facts.Devices += @(Get-VMAssignableDevice -VM $Vm -ErrorAction SilentlyContinue).Count }
     if ($Has.Gpu) { $facts.Devices += @(Get-VMGpuPartitionAdapter -VM $Vm -ErrorAction SilentlyContinue).Count }

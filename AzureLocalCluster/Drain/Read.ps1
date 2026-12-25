@@ -77,7 +77,8 @@ function Get-ChapterTwoDrainPlacement {
         $WarningPreference = 'SilentlyContinue'; $VerbosePreference = 'SilentlyContinue'; $ProgressPreference = 'SilentlyContinue'
         if (-not (Get-Module -ListAvailable -Name Moc -Verbose:$false)) { return @{ Known = $false; Nodes = @() } }
         Import-Module -Name Moc -DisableNameChecking -Verbose:$false -ErrorAction Stop 3>$null 4>$null
-        $names = @((Get-MocNode -Location (Get-MocConfig).cloudLocation).Name | ForEach-Object { "$_" })
+        $names = @((Get-MocNode -Location (Get-MocConfig).cloudLocation -ErrorAction Stop).Name | Where-Object { $_ } | ForEach-Object { "$_" })
+        if ($names.Count -eq 0) { throw 'the VM placement names no node' }
         @{ Known = $true; Nodes = $names }
     }
     return (Get-ChapterTwoFromNode -Node $Node -Script $read)

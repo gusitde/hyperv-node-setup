@@ -121,7 +121,8 @@ function Get-PlanDriveTypeLine {
     $text = "$($Plan.First.Name) has $(Get-PlanDrivesText -Drives $drives)"
     $hard = @($types | Where-Object { $_ -eq 'HDD' }).Count
     $out = 'Take the hard disks out of the server, or start the new cluster on a server with flash drives only: Microsoft''s own checker '
-    $out += 'refuses the mix in task 13.3 ("Expected all flash").'
+    $out += 'refuses the mix in task 13.3 ("Expected all flash"). Or let it start with two servers (task 9.2): servers that start together '
+    $out += 'may have hard disks next to flash drives, but then both are freed before the new cluster is formed.'
     if ($hard -gt 0) { return (Get-PlanLine -Id 'FS-1' -Result 'MISSING' -Found "${text}: a system of one machine takes no hard disk" -Do $out) }
     $kinds = @($types | Where-Object { $_ -in 'NVMe', 'SSD', 'SCM' } | Sort-Object -Unique)
     $one = 'A system of one machine has one drive type, NVMe or SSD: take the drives of the other types out, or start on another server.'
