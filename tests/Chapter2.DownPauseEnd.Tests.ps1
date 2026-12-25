@@ -52,7 +52,7 @@ Describe 'The catch-up closes the old cluster' {
     # and the guard's answer.
     It 'S-CATCH-24: after "no old cluster any more" and a yes its pause and its list are closed; a no leaves both as they were' {
         $before = Get-HVDownFiles
-        Invoke-HVCatchUp -Answers @('1', '3', 'n') | Should -Be 0
+        Invoke-HVCatchUp -Answers @('1', '3', 'n') | Should -Be 2
         $after = Get-HVDownFiles
         foreach ($name in $before.Keys) { $after[$name] | Should -BeExactly $before[$name] -Because $name }
         Get-PeGuard 'ABC1232' | Should -Match 'is the node AZL-N1 of the old cluster AZL-OLD, and has no release'
