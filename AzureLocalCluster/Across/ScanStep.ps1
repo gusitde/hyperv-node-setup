@@ -83,6 +83,22 @@ function Get-AcrossNodeRows {
     return @($rows) + @($Scan.To.Nodes | ForEach-Object { Get-AcrossNodeRow -Cluster $Scan.To -Part 'it takes the VMs' -Node $_ })
 }
 
+# Throws when this server is a node of one of the two clusters. A move goes through it, and it counts as a place of its own when a VM is looked for: on
+# a node each of its VMs would be found twice, so a VM that moved to it would end as failed and stay without its cluster role, and its own VMs would
+# be refused as twins. A server that bears the name of a node and has no cluster service is none: it was installed anew, and the old cluster lists it still.
+function Assert-AcrossNoNode {
+    param($From, $To)
+    $here = Get-LocalClusterState
+    if ($here.State -eq 'none') { return }
+    foreach ($cluster in @($From, $To)) {
+        $named = @($cluster.Nodes | Where-Object { "$($_.Name)" -eq "$env:COMPUTERNAME" }).Count -gt 0
+        if ($named -or "$($here.Name)" -eq "$($cluster.Name)") {
+            throw ("this server is a node of $($cluster.Name), and a move goes through a server that is a node of neither cluster. Start the wizard on the " +
+                'loaner, or on another server that reaches both. Nothing was changed')
+        }
+    }
+}
+
 # The two clusters of a scan, asked and read. The cluster that takes the VMs must be another one than the cluster
 # that they leave: inside one cluster a VM moves by the live migration of that cluster, not by this step.
 function Read-AcrossSides {
@@ -91,6 +107,7 @@ function Read-AcrossSides {
     if ("$($from.Name)" -eq "$($to.Name)") {
         throw "$($to.Name) was named twice: the cluster that takes the VMs must be another one than the cluster that they leave"
     }
+    Assert-AcrossNoNode -From $from -To $to
     return @{ From = $from; To = $to; Rows = @(); Problems = @{}; Cloud = 'yes'; Node = $null; Volume = $null; Volumes = @(); Target = $null; Side = $null
         Controllers = @(); Left = @(); Doubt = ''; Hidden = @(); HiddenWhy = ''; List = @{ Can = @(); Cannot = @(); Warn = @() }; ReadAt = (Get-Date) }
 }
