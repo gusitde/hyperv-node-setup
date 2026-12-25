@@ -20,7 +20,7 @@ it in a browser from the unzipped folder.
 **At a glance** (`V 2.8.0`): eighteen steps in two chapters, chosen by number on one first page,
 every change a task of its own with its command, a sizing report on one page that needs no internet, four pages to read
 before the first run, thirteen stored end-to-end runs, 65 numbered lab checks (L1 to L65) and more
-than 5,900 automated tests that need no server.
+than 7,600 automated tests that need no server.
 
 **On this page:** [Why teams use it](#why-teams-use-it) | [What you get](#what-you-get) | [How it fits together](#how-it-fits-together) | [What it changes](#what-it-changes-and-what-it-never-does) | [See what you get](#see-what-you-get) | [Try it without a server](#try-it-without-a-server) | [On a server](#on-a-server) | [Step 5](#step-5-move-vms) | [What is in the box](#what-is-in-the-box) | [How it is checked](#how-it-is-checked) | [What is new](#what-is-new) | [Known limitations](#known-limitations-and-contributing) | [Licence](#licence)
 
@@ -152,6 +152,8 @@ own, asked first:
   role of each, after your yes for that VM.
 - **Test files** (step 3): the transfer test, only after a yes, writes a 1 GB test file to the data
   volume of this server and one to the temp folder of a node, and deletes both.
+- **Two events in the log of Hyper-V** (every test whether port 6600, the one for live migration, answers): the node
+  that is asked notes 20400 and 22042 in `Microsoft-Windows-Hyper-V-VMMS-Admin`. They come from the test, not from a move.
 - **Its own files** next to the script: the saved answers, the records of step 2 and step 5, the
   scan, the report page, and a log of every run.
 
@@ -232,14 +234,14 @@ workloads) is written; its chapters 2 and 3 (the new cluster, more nodes, the cl
 Until then, the wizard's own chapter 2 is described in
 [Chapter 2: build the new Azure Local cluster](#chapter-2-build-the-new-azure-local-cluster) below.
 
-1. Download `HyperV-Node-Setup-2.7.0.zip` from the
+1. Download `HyperV-Node-Setup-2.8.0.zip` from the
    [releases page](https://github.com/gusitde/hyperv-node-setup/releases). Each release holds
    `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the release notes. A version that has not
    yet run on a real server is marked as a pre-release there.
 2. Compare the SHA-256 before you unzip. If it is not the same, do not use the file.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.7.0.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.8.0.zip -Algorithm SHA256
    ```
 
 3. If Windows shows **Unblock** in the properties of the zip, check it before you unzip. Unzip it and
@@ -319,7 +321,7 @@ of them by SHA-256, and read every other file before and after to show that it w
 last lines say so. For example, on a server where the wizard had saved 97 files:
 
 ```
-  OK    C:\Program Files\HyperV-Node-Setup holds version 2.7.0 now: 382 file(s) of the wizard, each the same as in this folder (SHA-256).
+  OK    C:\Program Files\HyperV-Node-Setup holds version 2.8.0 now: 472 file(s) of the wizard, each the same as in this folder (SHA-256).
   OK    97 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.migration.html, HyperV-Node.moves.json, ..., and 84 log and support file(s).
 ```
 
