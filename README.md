@@ -321,7 +321,7 @@ of them by SHA-256, and read every other file before and after to show that it w
 last lines say so. For example, on a server where the wizard had saved 97 files:
 
 ```
-  OK    C:\Program Files\HyperV-Node-Setup holds version 2.8.0 now: 474 file(s) of the wizard, each the same as in this folder (SHA-256).
+  OK    C:\Program Files\HyperV-Node-Setup holds version 2.8.0 now: 475 file(s) of the wizard, each the same as in this folder (SHA-256).
   OK    97 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.migration.html, HyperV-Node.moves.json, ..., and 84 log and support file(s).
 ```
 
@@ -512,8 +512,8 @@ warning at the top of this page and the guide chapter on step 5 before you choos
 - **The record.** `HyperV-Node.moves.json` (and its `.bak`) belongs with the script: carry both into
   the folder of a new version. A record that another computer wrote is copied to
   `HyperV-Node.moves.<computer>.json` before this server writes its own.
-- **Not seen on real machines yet.** The guide chapter "The lab run" lists what only a real server,
-  domain and cluster can show.
+- **What only real machines can show** stands in the guide chapter "The lab run". What each version ran
+  on real servers is in its note below.
 
 <p align="center">
   <img src="docs/img/moves.svg" alt="The end of a run of step 5 that moved two VMs from the cluster to this server, from a stored run: the Verify task of the last VM, its results table with three tasks, and the lines THE VMS OF THIS RUN with both VMs moved and now on this server" width="100%">
@@ -1362,6 +1362,12 @@ way from an old cluster to a new one that is there already, step by step.
   - Old disk files were offered for deletion, and deleted after the typed yes of step 5, without asking whether another
     VM uses them. Now every VM of that side is asked first. With 2.7.0 and older, press Enter at those questions.
   - In step 5 a VM that came from another cluster went to the volume of the same name, and not to the chosen one.
+- **Seen on real machines.** Trial builds of this version ran on 23 and 24 December 2026, with a Windows Server 2025 server
+  between two Azure Local clusters of two servers each (versions 2606 and 2611). Letter C read both clusters and took the
+  real values over. Four VMs went from one cluster to the other, to that server and back with steps 5 and 16, and their
+  files were the same afterwards, read inside the VMs. Task 17.1 stopped, as it must, at a cluster that is still in use.
+- **Not seen on real machines yet:** the final build from the first step to the last in one go, an old cluster of version
+  22H2, and a new cluster of one server. For these there are tests against stand-ins alone. So move one small VM first.
 
 **2.7.0: a cluster can start with two servers, and an optional look at the switches of the storage ports**
 

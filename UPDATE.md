@@ -46,7 +46,7 @@ lose what the wizard saved.
    ```
 
    ```
-   @SHA280@
+   9EC52202CF959E562D1A039923BD90997B23A306415E86A24D1E60E5D855449B
    ```
 
 3. **Unblock the zip** if Windows shows **Unblock** in its properties (right-click, Properties).
@@ -66,7 +66,7 @@ lose what the wizard saved.
 
    ```
      INFO  The zip C:\Users\you\Downloads\HyperV-Node-Setup-2.8.0.zip holds version 2.8.0. This folder (C:\Program Files\HyperV-Node-Setup) holds version 2.7.0.
-     INFO  SHA-256 of the zip: @SHA280@
+     INFO  SHA-256 of the zip: 9EC52202CF959E562D1A039923BD90997B23A306415E86A24D1E60E5D855449B
 
      Put version 2.8.0 into this folder?
      ...
@@ -82,7 +82,7 @@ lose what the wizard saved.
 
    ```
      OK    The folder as it was is copied to C:\Program Files\HyperV-Node-Setup.before-2.8.0-<date>-<time> (<n> file(s)).
-     OK    C:\Program Files\HyperV-Node-Setup holds version 2.8.0 now: @FILES280@ file(s) of the wizard, each the same as in this folder (SHA-256).
+     OK    C:\Program Files\HyperV-Node-Setup holds version 2.8.0 now: 475 file(s) of the wizard, each the same as in this folder (SHA-256).
      OK    <n> other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.phases.json, ...
      INFO  Those are what the wizard saved (answers, notes of the steps, scan, reports, records, logs) and what is yours.
      INFO  Start the wizard in C:\Program Files\HyperV-Node-Setup as before: the first page shows the steps you have done.
@@ -96,7 +96,7 @@ lose what the wizard saved.
 
 ## How you know that it worked
 
-- The three OK lines of step 7 are there: the copy, "holds version 2.8.0 now: @FILES280@ file(s)", and
+- The three OK lines of step 7 are there: the copy, "holds version 2.8.0 now: 475 file(s)", and
   "other file(s) are as they were".
 - The first lines of the wizard now show `V 2.8.0`.
 - The first page shows the same steps as done as before the update, with the same times.
@@ -147,7 +147,7 @@ Its first page has no helper U. The new zip brings its own update script, which 
    ```
 
 4. Answer **y** to its one question. Its last lines are the first three OK lines of step 7 (the
-   copy, "holds version 2.8.0 now: @FILES280@ file(s)", "other file(s) are as they were"), and it ends with
+   copy, "holds version 2.8.0 now: 475 file(s)", "other file(s) are as they were"), and it ends with
    exit code 0. The lines about the window and about exit code 11 come only from helper U. A no ends
    the script with exit code 2 and changes nothing.
 5. Start the wizard from the folder you use, as before.
