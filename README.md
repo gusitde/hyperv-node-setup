@@ -4,6 +4,8 @@
 between the two, scans and sizes both sides, builds the new cluster when there is none yet, and
 moves the VMs, with every change shown and asked first.**
 
+This is an independent tool, not a Microsoft product.
+
 The kit is a wizard for Windows PowerShell 5.1 (`Setup-HyperVNode.ps1`) that runs on the server
 itself, a guide, and three pages that show what it does before you run it. It has two chapters.
 
@@ -1388,8 +1390,9 @@ with the release.
   step 16 a VM gets an hour to shut down, and six hours in such a run, for its updates.
 - **The network of a VM that answers no ping is looked at too (step 16).** Before and after the move the wizard tries whether it
   takes a connection on one of six ports. When it did neither before, its line says that its network is not proven.
-- **Step 16 works alone, on any server.** It needs no step before it. When a server lacks the commands of Hyper-V, because it is
-  no Hyper-V host, task 16.1 installs them after your yes, as it does with those for clusters.
+- **Step 16 works alone, on any server that is a node of neither cluster.** It needs no step before it. On a node of one of the
+  two clusters it does not stop you, and a move goes wrong there. When a server lacks the commands of Hyper-V, because it is no
+  Hyper-V host, task 16.1 installs them after your yes, as it does with those for clusters.
 - **Step 16** read `done` when its list was opened and left without a mark, and when VMs were there and none of them could
   move as it is. It reads `not complete` then.
 - **The helpers D, F and C** could read `done` for a RAID drive that nobody made, for a fix that failed before another one was
