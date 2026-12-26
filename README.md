@@ -1,4 +1,4 @@
-# Hyper-V Node Setup Kit
+# Cluster Move Wizard for Azure Local
 
 **Move the VMs of an old Azure Local cluster to a new one. The wizard makes a Dell server the place
 between the two, scans and sizes both sides, builds the new cluster when there is none yet, and
