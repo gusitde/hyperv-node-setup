@@ -1,0 +1,89 @@
+# Option B of step 16 (task 16.5): a VM is copied while it runs, and is off only while its last changes are copied. A checkpoint makes its disks
+# stand still: from then on the VM writes its changes to new files. The disks are copied and compared, another checkpoint makes the changes stand
+# still, these are copied too, and so on until little is left. Then the VM is cut over (Across/SyncCut.ps1).
+# Hyper-V's own replication is not used. On a node of a cluster it takes only a VM that this cluster cares for (its message 29410), and here the VM
+# leaves its cluster first. It would also need a broker role in both clusters, each with a name and an address of its own.
+#
+# What the copy of one VM is made of is in $Ctx.Sync:
+#   List     its disks as the move by copy lists them (Get-MoveCopyReady)
+#   Disks    @{ Base (its file before the first checkpoint); Pieces (the files of it that were copied, the oldest first) } for each disk
+#   Files    every file that was copied, or was about to be: whoever takes the copy away again finds them here
+#   Points   the names of the checkpoints that the wizard ordered
+#   Sum      what the copies came to: @{ Bytes; Copy; Back }; Last: the bytes of the last round
+#   Gone     the copy was taken away again
+
+# Name: the checkpoints of the wizard bear it, with a number. Small: changes of this size are copied while the VM is off. Rounds: how often the changes
+# are copied at most while it runs. RoomGB: what the old volume must have free for them, beside the memory of the VM. MergeMinutes: how long Hyper-V may
+# take to put the changes into a disk. Again: the largest file that is read once more while the VM is off.
+$script:AcrossSync = @{ Name = 'HyperV-Node copy'; Small = 256MB; Rounds = 5; RoomGB = 20; MergeMinutes = 360; PollSeconds = 2; Again = 4GB }
+
+# The disks of the VM as they stand now on its node, each as the chain of its files: @{ Base; Files }, from the first one to the one that it writes to.
+function Get-AcrossSyncChains {
+    param($Ctx)
+    $fqdn = "$($Ctx.Node.Fqdn)"
+    $vm = Get-MoveVM -Id $Ctx.Id -Fqdn $fqdn
+    if (-not $vm) { throw "$($Ctx.Name) is not on $($Ctx.Node.Name) any more" }
+    foreach ($disk in @(Get-MoveDiskFiles -Vm $vm -Fqdn $fqdn)) {
+        $files = @("$($disk.Path)") + @($disk.Parents | Where-Object { $_ } | ForEach-Object { "$_" })
+        [array]::Reverse($files)
+        @{ Base = $files[0]; Files = $files }
+    }
+}
+
+# Whether a chain ($Now) is these files ($Want), in this order, with exactly one more on top.
+function Test-AcrossOneMore {
+    param([string[]]$Now, [string[]]$Want)
+    $below = @($Now | Select-Object -First @($Want).Count)
+    return (@($Now).Count -eq @($Want).Count + 1 -and ($below -join '|') -eq (@($Want) -join '|'))
+}
+
+# Why the disks of the VM are not the ones that were copied, as a sentence without its full stop, or ''. On top of the files that were copied stands
+# one more, the one that it writes to now. A checkpoint that somebody else makes or deletes changes that.
+function Get-AcrossSyncOther {
+    param($Ctx, [object[]]$Chains)
+    $odd = "the disks of $($Ctx.Name) are not the files any more that were copied: a checkpoint was made or deleted, or a disk was added or taken off"
+    if (@($Chains).Count -ne @($Ctx.Sync.Disks).Count) { return $odd }
+    foreach ($disk in @($Ctx.Sync.Disks)) {
+        $now = @($Chains | Where-Object { $_.Base -eq $disk.Base })[0]
+        if (-not (Test-AcrossOneMore -Now $now.Files -Want @($disk.Pieces | ForEach-Object { "$($_.Source)" }))) { return $odd }
+    }
+    return ''
+}
+
+# Why a file that was copied is not the file of then any more, as a sentence without its full stop, or ''. When only its time is another one, it is read
+# again and compared, unless it is larger than $UpTo: that would take too long while the VM is off.
+function Get-AcrossPieceOther {
+    param($Ctx, [int64]$UpTo = [int64]::MaxValue)
+    foreach ($file in @($Ctx.Sync.Disks | ForEach-Object { $_.Pieces })) {
+        $same = ((Get-MoveFileLength -Path $file.From) -eq [int64]$file.Bytes)
+        if ($same -and (Get-MoveFileTime -Path $file.From) -eq $file.Written) { continue }
+        if ($same -and [int64]$file.Bytes -le $UpTo -and (Test-MoveDiskAsRead -File $file -PollSeconds ([int]$Ctx.Cfg.PollSeconds))) { continue }
+        return "$($file.Source) was changed after it was copied"
+    }
+    return ''
+}
+
+# The volume of the old cluster that holds disks of the VM and has the least room: @{ Path; FreeGB }, or $null when none is known. An error goes to the caller.
+function Get-AcrossSyncVolume {
+    param($Ctx)
+    $files = @($Ctx.Row.files | Where-Object { $_ } | ForEach-Object { "$($_.Path)" })
+    $all = @(Get-ClusterVolumes -Cluster "$($Ctx.Scan.From.Address)" | Where-Object { "$($_.Path)" -and $null -ne $_.FreeGB })
+    $mine = @($all | Where-Object { $path = "$($_.Path)"; @($files | Where-Object { Test-AcrossPathIn -Path $_ -Places @($path) }).Count -gt 0 })
+    return @($mine | Sort-Object { [double]$_.FreeGB })[0]
+}
+
+# What stops the copy of a VM while it runs, beside what stops every move, as sentences: its checkpoints are turned off, or its old volume has no room
+# for its changes. A VM that is off needs neither: it is copied as it is.
+function Get-AcrossSyncReasons {
+    param($Ctx, $Vm)
+    if (-not $Ctx.WhileOn -or "$($Vm.State)" -ne 'Running') { return }
+    if ("$($Vm.CheckpointType)" -eq 'Disabled') {
+        ('its checkpoints are turned off, and without one it cannot be copied while it runs. To turn them on: Get-VM -Id ' +
+            "$(ConvertTo-QuotedLiteral $Ctx.Id) -ComputerName $(ConvertTo-QuotedLiteral "$($Ctx.Node.Fqdn)") | Set-VM -CheckpointType Production")
+    }
+    $why = "while it is copied, its changes are written to its old volume"
+    try { $room = Get-AcrossSyncVolume -Ctx $Ctx } catch { "$why, and whose room could not be read ($((Get-MoveErrorLine $_).TrimEnd('.')))"; return }
+    $need = [double]$script:AcrossSync.RoomGB + [double]$Ctx.Row.memNeedGB
+    if (-not $room) { "$why, and no volume of $($Ctx.Scan.From.Name) was found that holds its disks"; return }
+    if ([double]$room.FreeGB -lt $need) { "$why, and $($room.Path) has only $(Format-GB $room.FreeGB) free: $(Format-GB $need) are needed" }
+}

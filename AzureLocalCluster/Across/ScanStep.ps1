@@ -91,11 +91,10 @@ function Assert-AcrossNoNode {
     $here = Get-LocalClusterState
     if ($here.State -eq 'none') { return }
     foreach ($cluster in @($From, $To)) {
-        $named = @($cluster.Nodes | Where-Object { "$($_.Name)" -eq "$env:COMPUTERNAME" }).Count -gt 0
-        if ($named -or "$($here.Name)" -eq "$($cluster.Name)") {
-            throw ("this server is a node of $($cluster.Name), and a move goes through a server that is a node of neither cluster. Start the wizard on the " +
-                'loaner, or on another server that reaches both. Nothing was changed')
-        }
+        $named = @($cluster.Nodes | ForEach-Object { "$($_.Name)" }) -contains "$env:COMPUTERNAME"
+        if (-not $named -and "$($here.Name)" -ne "$($cluster.Name)") { continue }
+        throw ("this server is a node of $($cluster.Name), and a move goes through a server that is a node of neither cluster. Start the wizard on the " +
+            'loaner, or on another server that reaches both. Nothing was changed')
     }
 }
 
@@ -109,7 +108,8 @@ function Read-AcrossSides {
     }
     Assert-AcrossNoNode -From $from -To $to
     return @{ From = $from; To = $to; Rows = @(); Problems = @{}; Cloud = 'yes'; Node = $null; Volume = $null; Volumes = @(); Target = $null; Side = $null
-        Controllers = @(); Left = @(); Doubt = ''; Hidden = @(); HiddenWhy = ''; List = @{ Can = @(); Cannot = @(); Warn = @() }; ReadAt = (Get-Date) }
+        Controllers = @(); Left = @(); Doubt = ''; Hidden = @(); HiddenWhy = ''; Moved = @()
+        List = @{ Can = @(); Cannot = @(); Warn = @() }; ReadAt = (Get-Date) }
 }
 
 # The roles of the cluster that the VMs leave whose VM none of its nodes shows, kept in the scan for line X-9 (Get-ClusterHiddenVMs), or

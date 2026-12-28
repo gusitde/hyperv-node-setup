@@ -13,7 +13,9 @@
         'mark. A VM moves by copy: it is shut down, its files are copied straight from its node to a',
         'volume of the other cluster and compared, it is registered there with the same identity, and',
         'only then is it taken off the cluster it was on. Each VM is away once, for as long as its copy',
-        'takes. The move of a VM that is shut down is the way that Microsoft names onto Azure Local.'
+        'takes. The move of a VM that is shut down is the way that Microsoft names onto Azure Local.',
+        'That is option A (task 16.4). In option B (task 16.5) the VM is copied while it runs, and is off',
+        'only for its last changes: for some minutes.'
     )
     Back = @(
         'The scan and the report change nothing. A move that fails before the VM is registered on the',
@@ -93,7 +95,7 @@
             Reads = 'the report page is there: 12 VMs, 11 can move'
         },
         @{
-            Id = '16.4'; Name = 'Move the VMs'
+            Id = '16.4'; Name = 'Option A: move the VMs by copy'
             Marks = @(
                 'MOVES VMS BETWEEN TWO CLUSTERS'
             )
@@ -120,7 +122,37 @@
             )
             Command = 'Remove-ClusterGroup; Stop-VM; copy; Compare-VM -Register; Import-VM; Remove-VM; Start-VM; Add-ClusterVirtualMachineRole; Remove-Item'
             Shows = @()
-            Ask = 'Mark the VMs that move to the other cluster, and move them?'
+            Ask = 'Option A, each VM is off while it is copied: mark the VMs that move to the other cluster, and move them?'
+            Word = ''
+            Hint = ''
+            Reads = '2 of 2 VMs moved to AZN-01 of AZL-NEW (APP-VM-01, APP-VM-02)'
+        },
+        @{
+            Id = '16.5'; Name = 'Option B: move the VMs while they run'
+            Marks = @(
+                'MOVES VMS BETWEEN TWO CLUSTERS'
+            )
+            What = @(
+                'moves VMs with a short stop. You mark them in the list, as in task 16.4. Each marked VM leaves the',
+                'care of its old cluster (V.2) and is copied while it runs (V.2b): a checkpoint makes its disks',
+                'stand still, they are copied and compared, and then its changes, round by round. When all are',
+                'copied, you are asked for each VM when it is cut over (V.3): its newest changes are copied, it is',
+                'shut down, its last changes are copied, it is registered on the other cluster and started there.',
+                'Then it gets a cluster role there (V.4), is verified (V.5), and its old disk files are deleted',
+                'after the typed word yes, or kept (V.7).'
+            )
+            Why = @(
+                'in option A a VM is off for as long as its copy takes: for hours, when it is large. Here it is off',
+                'for some minutes, at a time that you choose.'
+            )
+            Risk = @(
+                'from task V.2 to task V.4 no cluster cares for a VM: it is not started again when its node fails.',
+                'While a VM is copied it stands on checkpoints of the wizard: nobody may delete or apply them, no',
+                'backup should make one, and its changes take room on its old volume.'
+            )
+            Command = 'Remove-ClusterGroup; Checkpoint-VM; copy; Stop-VM; copy; Merge-VHD; Remove-VMSnapshot; Import-VM; Remove-VM; Start-VM; Add-ClusterVirtualMachineRole'
+            Shows = @()
+            Ask = 'Option B, each VM is copied while it runs: mark the VMs that move to the other cluster, and move them?'
             Word = ''
             Hint = ''
             Reads = '2 of 2 VMs moved to AZN-01 of AZL-NEW (APP-VM-01, APP-VM-02)'

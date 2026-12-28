@@ -23,6 +23,7 @@
 #                                                what task V.5 found wrong with its network, or '' (Across/VmNet.ps1)
 #   Door, Unproven                               where it took a connection before the move when it answered no ping ('ip:port'); neither was there
 #   Cut, RoleLost                                what an earlier run of this step that was cut off left (Across/Carry.ps1)
+#   WhileOn, Sync                                option B: the VM is copied while it runs, and what was copied so far (Across/SyncRead.ps1)
 
 # The context of one VM.
 function New-AcrossVmCtx {
@@ -35,7 +36,7 @@ function New-AcrossVmCtx {
         BeatBefore = ''; FromFolder = ''; Verified = $false; KeptLeft = $null; Folders = @(); Shut = ($Run.Shut -ne $false); NotSet = @()
         IpsBefore = @(); Answer = ''; Door = ''; Unproven = $false; NetLost = ''; Cut = $null; RoleLost = $false; Runs = $false
         PlannedHere = $false; OldDark = @()
-        OldAt = ''; OneYes = [bool]$Run.OneYes; Listed = "$($Row.state)" }
+        OldAt = ''; OneYes = [bool]$Run.OneYes; Listed = "$($Row.state)"; WhileOn = [bool]$Run.WhileOn; Sync = $null }
 }
 
 # Why a task after V.1 is left out, or '': task V.1 did not read the VM, or it found what stops the move.

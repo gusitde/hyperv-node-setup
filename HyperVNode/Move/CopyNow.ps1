@@ -103,7 +103,8 @@ function Get-MoveCopySourceNow {
 
 # One quick look at the source of a copy: @{ Why; Again }. Why says why the copy is not its VM any more (Get-MoveCopyStale), or ''. Again are the
 # disks whose time is another one than the one that was noted when they were read: whoever writes to a disk changes its time, but a share
-# can also say an old one for some seconds, and only a read of the whole disk tells the two apart. An error of a read goes to the caller.
+# can also say an old one for some seconds, and only a read of the whole disk tells the two apart. A disk that Hyper-V itself has just put the changes
+# of a checkpoint into (Merged: option B of step 16) has no read to be compared with: its size is looked at. An error of a read goes to the caller.
 function Read-MoveSourceNow {
     param($Plan, [object[]]$Disks)
     $name = "$($Plan.Row.name)"
@@ -123,6 +124,7 @@ function Read-MoveSourceNow {
     }
     foreach ($file in $Disks) {
         if ((Get-MoveFileLength -Path $file.From) -ne [int64]$file.Bytes) { $look.Why = Get-MoveWrittenText -Plan $Plan -File $file; return $look }
+        if ($file.Merged) { continue }
         if (-not $file.Written -or (Get-MoveFileTime -Path $file.From) -ne $file.Written) { $look.Again += $file }
     }
     return $look

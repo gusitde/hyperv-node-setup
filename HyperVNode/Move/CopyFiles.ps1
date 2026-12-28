@@ -130,7 +130,8 @@ function Read-MoveFileStream {
 
 # Copies one file of the list ($File) and returns the SHA-256 of what was read from the source, as
 # hex; the count of the bytes that were read is noted in the file's entry (Bytes), the count of those that were written (Put), and when
-# the source was written last (Written: nobody could write to a disk while it was read). The file at the
+# the source was written last (Written: nobody could write to a disk while it was read; a file marked Beside is one that a VM which runs stands
+# on: Hyper-V holds it open, and the caller looks afterwards whether it stayed as it was). The file at the
 # destination must not be there: it is made new, never written over, and only a file that this run
 # made is marked so (Made), which is what an undo may remove. A block is counted into the checksum while it is written, and the
 # buffer is given back only when both are done. The new file has its full size from the start (a volume without room for it says so
@@ -152,7 +153,7 @@ function Copy-MoveFile {
         $null = Invoke-MoveStream -Said "$($File.To) could not be written" -Call { $out.EndWrite($put) }
         $File.Put += $n
     }
-    $read = @{ Path = $File.From; What = $What; PollSeconds = $PollSeconds; Each = $write; Shared = ($File.Kind -eq 'configuration') }
+    $read = @{ Path = $File.From; What = $What; PollSeconds = $PollSeconds; Each = $write; Shared = ($File.Kind -eq 'configuration' -or $File.Beside) }
     try {
         $size = Get-MoveFileLength -Path $File.From
         $null = Invoke-MoveStream -Said "$($File.To) could not be made with its size of $(Format-MoveFileSize $size)" -Call { $out.SetLength($size) }
