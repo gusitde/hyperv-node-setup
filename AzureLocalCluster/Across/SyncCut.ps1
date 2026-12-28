@@ -10,6 +10,8 @@ function Get-AcrossChanged {
     param($Ctx, $Vm)
     if (-not $Ctx.Sync) { return (Get-MoveCopyChanged -Plan $Ctx.Plan -Vm $Vm) }
     if ("$($Vm.State)" -ne 'Running') { return "$($Ctx.Name) ran while it was copied, and is $($Vm.State) now" }
+    $else = @(Get-AcrossElsePoints -Ctx $Ctx -Vm $Vm)
+    if ($else.Count -gt 0) { return "$($Ctx.Name) has a checkpoint that is not the wizard's ($($else -join ', ')): delete it first" }
     $other = Get-AcrossSyncOther -Ctx $Ctx -Chains @(Get-AcrossSyncChains -Ctx $Ctx)
     if ($other) { return $other }
     return (Get-AcrossPieceOther -Ctx $Ctx)
@@ -31,7 +33,7 @@ function Copy-AcrossLastChanges {
     if (-not $other) { $other = Get-AcrossPieceOther -Ctx $Ctx -UpTo $script:AcrossSync.Again }
     if ($other) { throw $other }
     foreach ($disk in $chains) { Wait-AcrossFileFree -Ctx $Ctx -Open (ConvertTo-MoveCopyPath -Fqdn "$($Ctx.Plan.From)" -Path $disk.Files[-1]) }
-    $null = Copy-AcrossSyncFiles -Ctx $Ctx -Still @($chains | ForEach-Object { @{ Base = $_.Base; Path = $_.Files[-1] } })
+    $null = Copy-AcrossSyncFiles -Ctx $Ctx -Still @($chains | ForEach-Object { Get-AcrossUncopied -Ctx $Ctx -Chain $_ }) -Quick
 }
 
 # Makes copied files a chain on the node that takes the VM ($Files: the first disk, then its changes, as paths there). Each file with changes says itself
@@ -67,10 +69,10 @@ function Merge-AcrossCopies {
 # checkpoint that somebody else made is never deleted: with one, this throws. Returns whether there was something to delete.
 function Remove-AcrossSyncPoints {
     param($Ctx)
-    $all = @(Get-VMSnapshot -VM (Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)") -ErrorAction Stop | Where-Object { $_ })
-    $mine = @($all | Where-Object { @($Ctx.Sync.Points) -contains "$($_.Name)" })
+    $vm = Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)"
+    $mine = @(Get-VMSnapshot -VM $vm -ErrorAction Stop | Where-Object { $_ -and @($Ctx.Sync.Points) -contains "$($_.Name)" })
     if ($mine.Count -eq 0) { return $false }
-    $else = @($all | Where-Object { @($Ctx.Sync.Points) -notcontains "$($_.Name)" } | ForEach-Object { "'$($_.Name)'" })
+    $else = @(Get-AcrossElsePoints -Ctx $Ctx -Vm $vm)
     if ($else.Count -gt 0) { throw "$($Ctx.Name) has a checkpoint that is not the wizard's ($($else -join ', ')), and none is deleted" }
     $ids = @($mine | ForEach-Object { "$($_.Id)" })
     $first = @($mine | Where-Object { $ids -notcontains "$($_.ParentSnapshotId)" })[0]
@@ -144,10 +146,11 @@ function Invoke-AcrossCutSteps {
 }
 
 # The work of task V.3 in option B. A VM that was not copied before (it was off) moves as in option A. Else: a last look, the changes since its copy while
-# it still runs, a look again (that can have taken a while), and then the cut-over.
+# it still runs, a look again (that can have taken a while), and then the cut-over. What fails up to there can be tried again: the copy stays.
 function Invoke-AcrossCut {
     param($Ctx)
     if (-not $Ctx.Sync) { Invoke-AcrossGo -Ctx $Ctx; return }
+    if ($Ctx.Sync.Gone) { throw 'its copy was taken away again: choose this step once more, and the VM is copied anew' }
     $stop = Get-AcrossGoStop -Ctx $Ctx
     if ($stop) { throw "$stop. Nothing was moved." }
     Invoke-AcrossSyncRounds -Ctx $Ctx -Max $script:AcrossSync.Rounds

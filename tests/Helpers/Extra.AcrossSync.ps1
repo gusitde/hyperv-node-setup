@@ -4,13 +4,14 @@
 # every turn (Write-HVSyncGuest), so a copy that misses one is seen: at the end the disk on the other cluster holds what the old one held when the VM
 # went off. $global:HVSync holds the world. Fictional names only. ASCII only.
 
-$global:HVAcrossOwn = @($global:HVAcrossOwn) + @('New-AcrossSyncPoint', 'New-AcrossSyncFile', 'Copy-AcrossSyncFiles', 'Invoke-AcrossSyncRounds',
+$global:HVAcrossOwn = @($global:HVAcrossOwn) + @('New-AcrossSyncPoint', 'New-AcrossSyncFile', 'Copy-AcrossSyncFile', 'Copy-AcrossSyncFiles',
+    'Invoke-AcrossSyncRounds',
     'Invoke-AcrossSync', 'Copy-AcrossLastChanges', 'Set-AcrossChain', 'Remove-AcrossSyncPoints', 'Invoke-AcrossCutSteps', 'Invoke-AcrossCut',
     'Clear-AcrossSyncPoints', 'Clear-AcrossSync', 'New-AcrossSyncVmStep', 'New-AcrossCutStep', 'Set-AcrossCutText', 'Invoke-AcrossCutFlow',
     'Invoke-AcrossSyncStep', 'Merge-AcrossCopies', 'Copy-MoveFiles', 'Stop-MoveCopyVM', 'Remove-MoveCopies')
 # What the parts of option B may call: the checkpoints of the wizard and the copy; the cut-over, which stops the VM, puts the changes into the disks and
 # registers it through the move by copy; and the clean-up.
-$global:HVAcrossMay['Across/SyncCopy.ps1'] = @('Checkpoint-VM')
+$global:HVAcrossMay['Across/SyncCopy.ps1'] = @('Checkpoint-VM', 'Remove-Item')
 $global:HVAcrossMay['Across/SyncCut.ps1'] = @('Merge-VHD', 'Remove-Item', 'Remove-VMSnapshot', 'Set-VHD')
 
 function global:Checkpoint-VM { [CmdletBinding(SupportsShouldProcess)] param($VM, $SnapshotName) }
@@ -78,10 +79,11 @@ function global:Write-HVSyncGuest {
 }
 
 # The world: every disk file and configuration of the VMs of Set-HVAcross, on the old cluster. Fails: the leaf of a file whose copy fails, or a word for
-# a later step; Astray: the copied changes do not find the disk beside them; Slow: how many looks Hyper-V takes to put the changes into a disk.
+# a later step, and FailsLeft: how often (-1: every time); Astray: the copied changes do not find the disk beside them; Slow: how many looks Hyper-V
+# takes to put the changes into a disk.
 function global:Set-HVSync {
-    $global:HVSync = @{ Root = (Join-Path (Get-HVFolder) 'nodes'); Turn = 0; Points = @{}; Type = 'Production'; Fails = ''; Astray = $false; Slow = 0
-        Before = @{}; AtStop = @{}; Put = @{} }
+    $global:HVSync = @{ Root = (Join-Path (Get-HVFolder) 'nodes'); Turn = 0; Points = @{}; Type = 'Production'; Fails = ''; FailsLeft = -1
+        Astray = $false; Slow = 0; Before = @{}; AtStop = @{}; Put = @{}; Slept = 0 }
     foreach ($row in @($global:HVAcross.Rows)) {
         $fqdn = "$($row.computer).corp.example"
         foreach ($file in @($row.files)) { Add-HVSyncLines -Fqdn $fqdn -Path "$($file.Path)" -Lines @(0..22 | ForEach-Object { "b$_=0" }) }

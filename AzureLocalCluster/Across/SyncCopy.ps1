@@ -1,7 +1,8 @@
 # Option B of step 16: the copy of a VM while it runs (Across/SyncRead.ps1 says how). Nothing here stops the VM.
 
-# One checkpoint of the wizard: the files that the VM wrote to until now stand still, and it writes to new ones. Returns the ones that stand still, one
-# for each disk: @{ Base; Path }. Throws when the disks do not stand so afterwards, or when their volume runs out of room.
+# One checkpoint of the wizard: the files that the VM wrote to until now stand still, and it writes to new ones. Returns the ones that stand still and are
+# not copied yet, the oldest first: @{ Base; Path }. It is one for each disk, and more after a round whose copy failed. Throws when the disks do not
+# stand so afterwards, or when their volume runs out of room.
 function New-AcrossSyncPoint {
     param($Ctx)
     $before = @(Get-AcrossSyncChains -Ctx $Ctx)
@@ -16,9 +17,16 @@ function New-AcrossSyncPoint {
     $after = @(Get-AcrossSyncChains -Ctx $Ctx)
     foreach ($disk in $before) {
         $now = @($after | Where-Object { $_.Base -eq $disk.Base })[0]
-        if (-not (Test-AcrossOneMore -Now $now.Files -Want $disk.Files)) { throw "the checkpoint '$name' did not make $($disk.Files[-1]) stand still" }
-        @{ Base = $disk.Base; Path = $disk.Files[-1] }
+        if (-not (Test-AcrossMore -Now $now.Files -Want $disk.Files)) { throw "the checkpoint '$name' did not make $($disk.Files[-1]) stand still" }
+        Get-AcrossUncopied -Ctx $Ctx -Chain $disk
     }
+}
+
+# The files of a chain that are not copied yet, the oldest first.
+function Get-AcrossUncopied {
+    param($Ctx, $Chain)
+    $done = @(@($Ctx.Sync.Disks | Where-Object { $_.Base -eq $Chain.Base })[0].Pieces | ForEach-Object { "$($_.Source)" })
+    foreach ($path in @($Chain.Files | Where-Object { $done -notcontains $_ })) { @{ Base = $Chain.Base; Path = $path } }
 }
 
 # A file that stands still as the copy takes it: the first file of a disk as the move lists it, a file with changes beside it.
@@ -32,20 +40,37 @@ function New-AcrossSyncFile {
         To = [System.IO.Path]::Combine([System.IO.Path]::GetDirectoryName($first.To), $leaf) }
 }
 
-# Copies files that stand still ($Still: as New-AcrossSyncPoint returns them), compares each copy, and notes it with its disk. Returns the bytes.
-function Copy-AcrossSyncFiles {
-    param($Ctx, [object[]]$Still)
-    $sync = $Ctx.Sync
-    $files = @($Still | ForEach-Object { New-AcrossSyncFile -Ctx $Ctx -Still $_ })
-    # noted before the copy: a half one is found too when the copy is taken away
-    $sync.Files = @($sync.Files) + $files
-    $sum = Copy-MoveFiles -List $files -Cfg $Ctx.Cfg
-    for ($i = 0; $i -lt $files.Count; $i++) {
-        $disk = @($sync.Disks | Where-Object { $_.Base -eq $Still[$i].Base })[0]
-        $disk.Pieces = @($disk.Pieces) + @($files[$i])
+# Copies one file and compares the copy, and tries that again when it fails: a network can be gone for a moment in a copy of hours. A half copy is deleted
+# before the next try. Returns what the copy came to (Copy-MoveFiles).
+function Copy-AcrossSyncFile {
+    param($Ctx, $File, [int]$Tries, [int]$Wait)
+    for ($try = 1; $true; $try++) {
+        try { return (Copy-MoveFiles -List @($File) -Cfg $Ctx.Cfg) }
+        catch { if ($try -ge $Tries) { throw }; $why = (Get-MoveErrorLine $_).TrimEnd('.') }
+        Write-Line 'WARN' "The copy of $($File.Leaf) was broken off ($why). It is begun again in $Wait seconds, try $($try + 1) of $Tries."
+        Start-Sleep -Seconds $Wait
+        if ($File.Made) { Remove-Item -LiteralPath $File.To -Force -ErrorAction SilentlyContinue }
     }
-    foreach ($key in 'Bytes', 'Copy', 'Back') { $sync.Sum[$key] += $sum[$key] }
-    $sync.Last = [int64]$sum.Bytes
+}
+
+# Copies files that stand still ($Still: as New-AcrossSyncPoint returns them), and notes each with its disk. $Quick: the VM is off, so a copy that fails is
+# not tried for long. Returns the bytes.
+function Copy-AcrossSyncFiles {
+    param($Ctx, [object[]]$Still, [switch]$Quick)
+    $sync = $Ctx.Sync
+    $how = @{ Tries = $script:AcrossSync.Tries; Wait = $script:AcrossSync.Wait }
+    if ($Quick) { $how = @{ Tries = 3; Wait = 5 } }
+    $sync.Last = [int64]0
+    foreach ($one in @($Still | Where-Object { $_ })) {
+        $file = New-AcrossSyncFile -Ctx $Ctx -Still $one
+        # noted before the copy: a half one is found too when the copy is taken away
+        $sync.Files = @($sync.Files) + @($file)
+        $sum = Copy-AcrossSyncFile -Ctx $Ctx -File $file @how
+        $disk = @($sync.Disks | Where-Object { $_.Base -eq $one.Base })[0]
+        $disk.Pieces = @($disk.Pieces) + @($file)
+        foreach ($key in 'Bytes', 'Copy', 'Back') { $sync.Sum[$key] += $sum[$key] }
+        $sync.Last += [int64]$sum.Bytes
+    }
     return $sync.Last
 }
 

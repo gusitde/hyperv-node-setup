@@ -14,8 +14,18 @@
 
 # Name: the checkpoints of the wizard bear it, with a number. Small: changes of this size are copied while the VM is off. Rounds: how often the changes
 # are copied at most while it runs. RoomGB: what the old volume must have free for them, beside the memory of the VM. MergeMinutes: how long Hyper-V may
-# take to put the changes into a disk. Again: the largest file that is read once more while the VM is off.
-$script:AcrossSync = @{ Name = 'HyperV-Node copy'; Small = 256MB; Rounds = 5; RoomGB = 20; MergeMinutes = 360; PollSeconds = 2; Again = 4GB }
+# take to put the changes into a disk. Again: the largest file that is read once more while the VM is off. Tries and Wait: how often the copy of a file is
+# tried while the VM runs, and the seconds between two tries.
+$script:AcrossSync = @{ Name = 'HyperV-Node copy'; Small = 256MB; Rounds = 5; RoomGB = 20; MergeMinutes = 360; PollSeconds = 2; Again = 4GB
+    Tries = 10; Wait = 60 }
+
+# The path of a file of the VM as the VM itself had it ($Ctx.Paths, by the names of the files): the file above it can name it in another way.
+function Get-AcrossKnownPath {
+    param($Ctx, [string]$Path)
+    $known = "$($Ctx.Paths[[System.IO.Path]::GetFileName($Path)])"
+    if ($known) { return $known }
+    return $Path
+}
 
 # The disks of the VM as they stand now on its node, each as the chain of its files: @{ Base; Files }, from the first one to the one that it writes to.
 function Get-AcrossSyncChains {
@@ -24,28 +34,36 @@ function Get-AcrossSyncChains {
     $vm = Get-MoveVM -Id $Ctx.Id -Fqdn $fqdn
     if (-not $vm) { throw "$($Ctx.Name) is not on $($Ctx.Node.Name) any more" }
     foreach ($disk in @(Get-MoveDiskFiles -Vm $vm -Fqdn $fqdn)) {
-        $files = @("$($disk.Path)") + @($disk.Parents | Where-Object { $_ } | ForEach-Object { "$_" })
+        $Ctx.Paths[[System.IO.Path]::GetFileName("$($disk.Path)")] = "$($disk.Path)"
+        $files = @(@("$($disk.Path)") + @($disk.Parents | Where-Object { $_ }) | ForEach-Object { Get-AcrossKnownPath -Ctx $Ctx -Path "$_" })
         [array]::Reverse($files)
         @{ Base = $files[0]; Files = $files }
     }
 }
 
-# Whether a chain ($Now) is these files ($Want), in this order, with exactly one more on top.
-function Test-AcrossOneMore {
+# Whether a chain ($Now) begins with these files ($Want), in this order, and has at least one more on top.
+function Test-AcrossMore {
     param([string[]]$Now, [string[]]$Want)
     $below = @($Now | Select-Object -First @($Want).Count)
-    return (@($Now).Count -eq @($Want).Count + 1 -and ($below -join '|') -eq (@($Want) -join '|'))
+    return (@($Now).Count -gt @($Want).Count -and ($below -join '|') -eq (@($Want) -join '|'))
 }
 
-# Why the disks of the VM are not the ones that were copied, as a sentence without its full stop, or ''. On top of the files that were copied stands
-# one more, the one that it writes to now. A checkpoint that somebody else makes or deletes changes that.
+# The checkpoints of the VM that are not the wizard's, by their names.
+function Get-AcrossElsePoints {
+    param($Ctx, $Vm)
+    $all = @(Get-VMSnapshot -VM $Vm -ErrorAction Stop | Where-Object { $_ })
+    return @($all | Where-Object { @($Ctx.Sync.Points) -notcontains "$($_.Name)" } | ForEach-Object { "'$($_.Name)'" })
+}
+
+# Why the disks of the VM are not the ones that were copied, as a sentence without its full stop, or ''. They begin with the files that were copied, and
+# on top of these stands at least one more, the one that it writes to now.
 function Get-AcrossSyncOther {
     param($Ctx, [object[]]$Chains)
     $odd = "the disks of $($Ctx.Name) are not the files any more that were copied: a checkpoint was made or deleted, or a disk was added or taken off"
     if (@($Chains).Count -ne @($Ctx.Sync.Disks).Count) { return $odd }
     foreach ($disk in @($Ctx.Sync.Disks)) {
         $now = @($Chains | Where-Object { $_.Base -eq $disk.Base })[0]
-        if (-not (Test-AcrossOneMore -Now $now.Files -Want @($disk.Pieces | ForEach-Object { "$($_.Source)" }))) { return $odd }
+        if (-not (Test-AcrossMore -Now $now.Files -Want @($disk.Pieces | ForEach-Object { "$($_.Source)" }))) { return $odd }
     }
     return ''
 }

@@ -45,7 +45,7 @@ Describe 'Step 16, option B: a VM is copied while it runs' {
     # So that a large VM is away for minutes and nothing that it wrote is lost; As measured by the order of the calls, the state of the VM at each copy,
     # and the blocks of its disk there against those of the old disk when it went off.
     It 'S-SYNC-1: the VM is copied while it runs, is off once, and its disk there holds everything that it wrote' {
-        $run = Invoke-SyncRun -Answers 'y', 'y', 'y', ''
+        $run = Invoke-SyncRun -Answers 'y', 'y', ''
         $run.Exit | Should -Be 0 -Because (Get-SyncText)
         (Get-SyncRow $run '16.5').Result | Should -Be 'OK' -Because (Get-SyncText)
         $calls = @($global:HVAcross.Calls)
@@ -67,14 +67,14 @@ Describe 'Step 16, option B: a VM is copied while it runs' {
     # cluster in both, its old disk stands alone there with everything that it held when the VM went off and is named, or it is gone with the folders of the
     # VM; and no file with changes is left on either side; So that the person decides whether the old disks are kept; As measured by the files of both sides.
     It 'S-SYNC-2: the VM leaves the old cluster, and the person is asked whether its old disk files are kept' {
-        $null = Invoke-SyncRun -Answers 'y', 'y', 'y', ''
+        $null = Invoke-SyncRun -Answers 'y', 'y', ''
         Get-SyncFiles 'AZL-OLD' | Should -Contain 'ClusterStorage\UserStorage_1\APP-VM-01\Virtual Hard Disks\APP-VM-01.vhdx'
         Get-HVSyncBlocks -Fqdn 'azl-n1.corp.example' -Path 'C:\ClusterStorage\UserStorage_1\APP-VM-01\Virtual Hard Disks\APP-VM-01.vhdx' |
             Should -BeExactly $global:HVSync.AtStop[$script:One]
         @(@(Get-SyncFiles 'AZL-OLD') + @(Get-SyncFiles 'AZL-NEW') | Where-Object { $_ -like '*.avhdx' }) | Should -BeNullOrEmpty
         Get-SyncText | Should -Match 'APP-VM-01 \(now on AZN-01\): moved by copy .*; its old disk files stay on AZL-N1: .*APP-VM-01\.vhdx'
         Reset-HV; Install-HVMocks; Set-HVAcross; Install-HVSyncMocks
-        $null = Invoke-SyncRun -Answers 'y', 'y', 'y', 'yes'
+        $null = Invoke-SyncRun -Answers 'y', 'y', 'yes'
         @(Get-SyncFiles 'AZL-OLD' | Where-Object { $_ -like '*APP-VM-01.vhdx' }) | Should -BeNullOrEmpty -Because (Get-SyncText)
         Get-SyncFiles 'AZL-NEW' | Should -Contain 'ClusterStorage\UserStorage_1\APP-VM-01\Virtual Hard Disks\APP-VM-01.vhdx'
     }
@@ -86,7 +86,7 @@ Describe 'Step 16, option B: a VM is copied while it runs' {
         $two = @($global:HVAcross.Rows | Where-Object { $_.name -eq 'APP-VM-02' })[0]
         $two.state = 'Running'; $two.running = $true
         $global:HVAcross.Mark = @('APP-VM-01', 'APP-VM-02')
-        $run = Invoke-SyncRun -Answers 'y', 'y', 'y', '', 'y', 'y', ''
+        $run = Invoke-SyncRun -Answers 'y', 'y', '', 'y', ''
         (Get-SyncRow $run '16.5').Result | Should -Be 'OK' -Because (Get-SyncText)
         $calls = @($global:HVAcross.Calls)
         $calls.IndexOf('copy the disk of APP-VM-02 while Running') | Should -BeLessThan $calls.IndexOf('stop APP-VM-01')
@@ -114,7 +114,7 @@ Describe 'Step 16, option B: a VM is copied while it runs' {
     # list can be marked as a whole; As measured by the calls and the text of its task.
     It 'S-SYNC-5: a VM that is off is copied as it is, without a checkpoint' {
         $global:HVAcross.Mark = @('APP-VM-02')
-        $run = Invoke-SyncRun -Answers 'y', 'y', 'y', '', ''
+        $run = Invoke-SyncRun -Answers 'y', 'y', '', ''
         @($global:HVAcross.Calls | Where-Object { $_ -like 'checkpoint*' }) | Should -BeNullOrEmpty
         @($global:HVAcross.Calls | Where-Object { $_ -like 'copy APP-VM-02 AZL-N2>AZN-01*' }).Count | Should -Be 1 -Because (Get-SyncText)
         Get-SyncText | Should -Match 'V\.2b Copy it while it runs: not done, APP-VM-02 is off: task V\.3 copies it as it is'

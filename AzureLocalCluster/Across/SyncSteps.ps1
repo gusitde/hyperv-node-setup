@@ -35,10 +35,11 @@ function Get-AcrossSyncLeftOut {
 function New-AcrossCutStep {
     param($Ctx)
     $to = "$($Ctx.Scan.Node.Name) of $($Ctx.Scan.To.Name)"
-    $step = @{ Id = 'V.3'; Name = 'Cut over'; Changes = 'move'; Ask = "Cut $($Ctx.Name) over to $to now? It goes off for some minutes."
+    $step = @{ Id = 'V.3'; Name = 'Cut over'; Changes = 'move'; Again = $true; Ask = "Cut $($Ctx.Name) over to $to now? It goes off for some minutes."
         Command = 'copy of the changes; Stop-VM; copy of the last changes; Merge-VHD; Remove-VMSnapshot; Compare-VM -Register; Import-VM; Remove-VM; Start-VM'
         What = @("copies what $($Ctx.Name) has changed since its copy, while it still runs. Then it is shut down, its last changes are copied, and they are",
-            "put into the copied disks. It is registered on $to with the same identity, taken off $($Ctx.Node.Name), and started there.")
+            "put into the copied disks. It is registered on $to with the same identity, taken off $($Ctx.Node.Name), and started there. Your yes",
+            'covers its new cluster role too (task V.4).')
         Why = @("this is the only time that $($Ctx.Name) is off. The question can wait: until you say y, it runs on where it is.")
         Risk = @("$($Ctx.Name) is off for some minutes. When something fails before it is registered on $to, it is started again where it was, and",
             'the copy is taken away.') }
@@ -74,9 +75,10 @@ function Get-AcrossFirstSteps {
     return $steps
 }
 
-# The tasks of the second flow, from the cut-over on: each asks its own question.
+# The tasks of the second flow, from the cut-over on. The yes to the cut-over covers the role in the new cluster; each other task asks its own question.
 function Get-AcrossLastSteps {
     param($Ctx)
-    return @((New-AcrossCutStep -Ctx $Ctx), (New-AcrossCareOnStep -Ctx $Ctx), (New-AcrossVerifyStep -Ctx $Ctx), (New-AcrossStartStep -Ctx $Ctx),
-        (New-AcrossOldStep -Ctx $Ctx))
+    $care = New-AcrossCareOnStep -Ctx $Ctx
+    $care.Covered = $true
+    return @((New-AcrossCutStep -Ctx $Ctx), $care, (New-AcrossVerifyStep -Ctx $Ctx), (New-AcrossStartStep -Ctx $Ctx), (New-AcrossOldStep -Ctx $Ctx))
 }

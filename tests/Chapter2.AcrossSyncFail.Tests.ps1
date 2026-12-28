@@ -46,9 +46,9 @@ Describe 'Step 16, option B: what goes wrong leaves the VM as it was' {
         Install-HVSyncMocks
     }
 
-    # Given two marked VMs, and the volume of the new cluster is full during the copy of the first; When it fails; Then the first runs on as it was, with
-    # its role back after a yes, its half copy and the checkpoints are gone, and the second is not started; So that a failure of the copy costs nothing;
-    # As measured by the VM, the files of both sides, the role and the lines.
+    # Given two marked VMs, and the network to the new cluster is gone for good during the copy of the first; When its last try fails; Then the first runs
+    # on as it was, with its role back after a yes, its half copy and the checkpoints are gone, and the second is not started; So that a failure of the copy
+    # costs nothing; As measured by the VM, the files of both sides, the role and the lines.
     It 'S-SYNC-8: a copy that fails while the VM runs is taken away, and the VM never went off' {
         $two = @($global:HVAcross.Rows | Where-Object { $_.name -eq 'APP-VM-02' })[0]
         $two.state = 'Running'; $two.running = $true
@@ -60,7 +60,7 @@ Describe 'Step 16, option B: what goes wrong leaves the VM as it was' {
         Assert-SyncBack -Because (Get-SyncText)
         $global:HVAcross.Roles['AZL-OLD'][$script:One] | Should -BeExactly 'APP-VM-01'
         Get-SyncText | Should -Match 'APP-VM-02 \(now on AZL-N2\): not started: a VM before it in this run failed'
-        Get-SyncText | Should -Match 'APP-VM-01 \(now on AZL-N1\): not moved: task V\.2b failed: There is not enough space on the disk'
+        Get-SyncText | Should -Match 'APP-VM-01 \(now on AZL-N1\): not moved: task V\.2b failed: The specified network name is no longer available'
     }
 
     # Given a VM that was copied; When a task of its cut-over fails after it went off: the copy of its last changes, the check of the copied files, the
@@ -71,7 +71,7 @@ Describe 'Step 16, option B: what goes wrong leaves the VM as it was' {
         @{ Case = 'configuration of APP-VM-01 while Off' }) {
         $global:HVSync.Fails = $Case
         $global:HVSync.Astray = ($Case -eq 'chain')
-        $run = Invoke-SyncRun -Answers 'y', 'y', 'y'
+        $run = Invoke-SyncRun -Answers 'y', 'y', '', 'y'
         (Get-SyncRow $run '16.5').Result | Should -Be 'FAIL'
         Assert-SyncBack -Because (Get-SyncText)
         $calls = @($global:HVAcross.Calls)
@@ -88,10 +88,10 @@ Describe 'Step 16, option B: what goes wrong leaves the VM as it was' {
             if (@($global:HVSync.Points[$id] | Where-Object { $_.Name -eq 'Backup' }).Count -eq 0) { New-HVSyncPoint -Id $id -Name 'Backup' }
             return $false
         } -ParameterFilter { @($global:HVSync.Points["$($Plan.Row.id)"] | Where-Object { $_ }).Count -gt 0 }
-        $null = Invoke-SyncRun -Answers 'y', 'y', 'y'
+        $null = Invoke-SyncRun -Answers 'y', 'y', '', 'y'
         @($global:HVAcross.Calls | Where-Object { $_ -like 'stop*' -or $_ -like 'checkpoints deleted*' }) | Should -BeNullOrEmpty
         @($global:HVSync.Points[$script:One] | ForEach-Object { $_.Name }) | Should -Contain 'Backup'
-        Get-SyncText | Should -Match 'the disks of APP-VM-01 are not the files any more that were copied: a checkpoint was made or deleted.*Nothing was moved'
+        Get-SyncText | Should -Match "APP-VM-01 has a checkpoint that is not the wizard's \('Backup'\): delete it first\. Nothing was moved"
         Get-SyncText | Should -Match "has a checkpoint that is not the wizard's \('Backup'\), and none is deleted\): delete them in Hyper-V Manager"
         (Get-HVSyncRow -Id $script:One).state | Should -Be 'Running'
     }
@@ -137,7 +137,7 @@ Describe 'Step 16, option B: what goes wrong leaves the VM as it was' {
     It 'S-SYNC-13: a copied chain is put right on the other node, and the old disks are waited for' {
         $global:HVSync.Astray = $true
         $global:HVSync.Slow = 6
-        $run = Invoke-SyncRun -Answers 'y', 'y', 'y', ''
+        $run = Invoke-SyncRun -Answers 'y', 'y', ''
         (Get-SyncRow $run '16.5').Result | Should -Be 'OK' -Because (Get-SyncText)
         $global:HVSync.Slow | Should -Be 0
         $global:HVSync.Put.Count | Should -BeGreaterThan 1
@@ -149,7 +149,7 @@ Describe 'Step 16, option B: what goes wrong leaves the VM as it was' {
     # checkpoints are gone; So that a VM that hangs in its shut-down is not left half moved; As measured by the calls and the files.
     It 'S-SYNC-14: a VM that does not go off is not cut over' {
         $global:HVSync.Fails = 'stop'
-        $null = Invoke-SyncRun -Answers 'y', 'y', 'y'
+        $null = Invoke-SyncRun -Answers 'y', 'y', '', 'y'
         @($global:HVAcross.Calls | Where-Object { $_ -like 'register*' -or $_ -like 'merge*' }) | Should -BeNullOrEmpty
         Assert-SyncBack -Because (Get-SyncText)
         Get-SyncText | Should -Match 'APP-VM-01 is not off after 60 minutes'
@@ -169,7 +169,7 @@ Describe 'Step 16, option B: what goes wrong leaves the VM as it was' {
             [System.IO.File]::SetLastWriteTimeUtc($open, [DateTime]::UtcNow.AddMinutes(5))
             return $false
         } -ParameterFilter { @($global:HVSync.Points["$($Plan.Row.id)"] | Where-Object { $_ }).Count -gt 0 }
-        $null = Invoke-SyncRun -Answers 'y', 'y', 'y', ''
+        $null = Invoke-SyncRun -Answers 'y', 'y', '', ''
         @($global:HVAcross.Calls | Where-Object { $_ -eq 'stop APP-VM-01' }).Count | Should -Be $Went -Because (Get-SyncText)
         $said = 'APP-VM-01\.vhdx was changed after it was copied\. Nothing was moved'
         if ($Case -eq 'other') { Get-SyncText | Should -Match $said } else { Get-SyncText | Should -Not -Match $said }
@@ -183,5 +183,34 @@ Describe 'Step 16, option B: what goes wrong leaves the VM as it was' {
         $sort = Split-AcrossFolder -Files $files -Kept @() -Disks @('APP-VM-01.vhdx') -Id $script:One
         $sort.Copy | Should -Be @($files[0], $files[1])
         $sort.Other | Should -Be @($files[2], $files[3])
+    }
+
+    # Given the network is gone for a moment while the disk of a VM is copied, and again while its changes are; When the copy goes on; Then each is begun again
+    # by itself after a line that says so, no half copy is in the way, and the VM is cut over with everything that it wrote; So that a copy of a whole night
+    # does not end on one short fault; As measured by the lines, the result and the blocks.
+    It 'S-SYNC-17: a copy that is broken off is begun again by itself (<Of>)' -ForEach @(@{ Of = 'disk' }, @{ Of = 'changes' }) {
+        $global:HVSync.Fails = "$Of of APP-VM-01 while Running"
+        $global:HVSync.FailsLeft = 2
+        $run = Invoke-SyncRun -Answers 'y', 'y', ''
+        (Get-SyncRow $run '16.5').Result | Should -Be 'OK' -Because (Get-SyncText)
+        Get-SyncText | Should -Match 'was broken off \(The specified network name is no longer available\)\. It is begun again in 60 seconds, try 3 of 10'
+        $row = Get-HVSyncRow -Id $script:One -Cluster 'AZL-NEW'
+        Get-HVSyncBlocks -Fqdn 'azn-01.corp.example' -Path "$($row.files[0].Path)" | Should -BeExactly $global:HVSync.AtStop[$script:One]
+    }
+
+    # Given a VM that was copied, and the changes since then cannot be copied at its cut-over, ten times in a row; When the task fails and is tried again
+    # with r; Then the VM still ran, its copy was kept, what was missing is copied, and it is cut over; So that a fault before the shut-down costs no copy
+    # of hours; As measured by the calls (the disk was copied once), the result and the blocks.
+    It 'S-SYNC-18: a cut-over that fails before the shut-down keeps the copy, and is tried again' {
+        Mock Test-MoveCopyHard {
+            $global:HVSync.Fails = 'changes of APP-VM-01 while Running'
+            $global:HVSync.FailsLeft = 10
+            return $false
+        } -ParameterFilter { @($global:HVSync.Points["$($Plan.Row.id)"] | Where-Object { $_ }).Count -gt 0 }
+        $run = Invoke-SyncRun -Answers 'y', 'y', 'r', ''
+        (Get-SyncRow $run '16.5').Result | Should -Be 'OK' -Because (Get-SyncText)
+        @($global:HVAcross.Calls | Where-Object { $_ -eq 'copy the disk of APP-VM-01 while Running' }).Count | Should -Be 1
+        $row = Get-HVSyncRow -Id $script:One -Cluster 'AZL-NEW'
+        Get-HVSyncBlocks -Fqdn 'azn-01.corp.example' -Path "$($row.files[0].Path)" | Should -BeExactly $global:HVSync.AtStop[$script:One]
     }
 }

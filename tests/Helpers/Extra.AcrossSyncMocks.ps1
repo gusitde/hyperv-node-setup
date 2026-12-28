@@ -38,7 +38,10 @@ function global:Install-HVSyncCopy {
         $row = @($global:HVAcross.Rows | Where-Object { "$($File.Source)" -like "*\$($_.name)\*" -or "$($File.Leaf)" -like "$($_.id).*" })[0]
         $kind = "$($File.Kind) of $($row.name) while $($row.state)"
         [void]$global:HVAcross.Calls.Add("copy the $kind")
-        if ("$($global:HVSync.Fails)" -eq $kind) { throw 'There is not enough space on the disk.' }
+        if ("$($global:HVSync.Fails)" -eq $kind -and $global:HVSync.FailsLeft -ne 0) {
+            $global:HVSync.FailsLeft--
+            throw 'The specified network name is no longer available.'
+        }
         # the tests stand in for New-Item
         $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName("$($File.To)"))
         $hash = & $global:HVSyncReal -File $File -What $What -PollSeconds $PollSeconds
@@ -139,5 +142,7 @@ function global:Install-HVSyncMocks {
         [void]$global:HVAcross.Calls.Add("ready $($Plan.Row.name)")
         Get-MoveCopyList -Plan $Plan -ConfigFolder "$($Plan.Row.path)"
     }
+    # nobody waits in a test: the seconds are counted
+    Mock Start-Sleep { $global:HVSync.Slept += [int]$Seconds }
     Install-HVSyncReads; Install-HVSyncCopy; Install-HVSyncDisks; Install-HVSyncDelete; Install-HVSyncEnds
 }
