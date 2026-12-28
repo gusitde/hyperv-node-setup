@@ -59,17 +59,16 @@ function Merge-AcrossCopies {
         Merge-VHD @at -Path $files[-1] -DestinationPath $files[0] -Confirm:$false
         $below = "$((Get-VHD @at -Path $files[0]).ParentPath)"
         if ($below) { throw "$($files[0]) still stands on another disk ($below)" }
-        Clear-AcrossMerged -Ctx $Ctx -Files @($disk.Pieces | Select-Object -Skip 1)
     }
 }
 
-# Deletes the files whose changes are in a copied disk now. Hyper-V deletes them itself as a rule, a moment after its command has ended (seen on real
+# Deletes the files whose changes are in a copied disk now, once the VM runs there: nobody waits for that. Hyper-V deletes them itself as a rule (seen on real
 # servers: a file that was there a moment before was gone when it was to be deleted). A file that stays is named, and stops nothing: no disk needs it.
 function Clear-AcrossMerged {
-    param($Ctx, [object[]]$Files)
-    foreach ($file in $Files) {
+    param($Ctx)
+    foreach ($file in @($Ctx.Sync.Disks | ForEach-Object { $_.Pieces | Select-Object -Skip 1 })) {
         Remove-Item -LiteralPath $file.To -Force -ErrorAction SilentlyContinue
-        $gone = @(Wait-ForValue -Read { [string](Test-MoveOpenGone -Open $file.To) } -Done { param($a) "$($a[0])" -eq 'True' } -Seconds 6 -PollSeconds 2)[0]
+        $gone = @(Wait-ForValue -Read { [string](Test-MoveOpenGone -Open $file.To) } -Done { param($a) "$($a[0])" -eq 'True' } -Seconds 20 -PollSeconds 3)[0]
         if ("$gone" -ne 'True') { Write-Line 'WARN' "$($file.To) could not be deleted. It is not used any more: delete it by hand." }
     }
 }
@@ -151,7 +150,9 @@ function Invoke-AcrossCutSteps {
     }
     $Run.Stage = 'imported'
     Complete-MoveCopy @at -Stop $stop -List $list
-    return [int]$watch.Elapsed.TotalSeconds
+    $away = [int]$watch.Elapsed.TotalSeconds
+    Clear-AcrossMerged -Ctx $Ctx
+    return $away
 }
 
 # The work of task V.3 in option B. A VM that was not copied before (it was off) moves as in option A. Else: a last look, the changes since its copy while

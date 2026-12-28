@@ -572,8 +572,8 @@ warning at the top of this page and the guide chapter on step 5 before you choos
 
 ## Chapter 2: build the new Azure Local cluster
 
-> **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 67
-> of its 77 tasks do their work. Two more (18.3 and 18.4) are built and left out until a run on real servers has
+> **Where it is.** Chapter 2 came in release 2.5.0, the first release that holds it. In this build 68
+> of its 78 tasks do their work. Two more (18.3 and 18.4) are built and left out until a run on real servers has
 > shown them, and eight are a dry run: the table below names them. This section is brought up
 > to date with every change to chapter 2. Last change: 25 December 2026.
 
@@ -607,7 +607,7 @@ workloads was step 18 and adding a server was step 16; the marks of the first pa
 
 A task is **real** (it does its work) or a **dry run** (it shows what it will do and asks its
 question, and changes nothing). The first page marks a step that still has dry tasks with `~`. In
-this build 67 of the 77 tasks are real:
+this build 68 of the 78 tasks are real:
 
 | Step | What it does | In this build |
 | --- | --- | --- |

@@ -13,7 +13,7 @@ For the day itself there is one page with a list to tick off: `MOVE-VMS.md` in t
   16.1  installs the commands of Windows that this server lacks      asked
   16.2  you choose the old cluster, the new one, there a node and a volume; both are read
   16.3  writes the page HyperV-Node.cluster-move.html: which VM can move, and what is held against it
-  16.4  you mark the VMs
+  16.4  option A, by copy: you mark the VMs. Each is off while it is copied
           |
           |-- no VM moved on this way before --------------------> every task of each VM is asked
           |
@@ -25,6 +25,11 @@ For the day itself there is one page with a list to tick off: `MOVE-VMS.md` in t
   V.1 check --> V.2 out of the care of the old cluster --> V.3 shut down, copy, compare, register, start
             --> V.4 under the care of the new cluster --> V.5 verify
             --> V.6 start it (a VM that was off) --> V.7 the old disk files
+
+  16.5  option B, while they run: answer n at 16.4, then y here. You mark the VMs
+
+  V.1 check --> V.2 out of the care of the old cluster --> V.2b copied while it runs     (for all marked VMs)
+  V.3 cut over: shut down, the last changes, register, start --> V.4 --> V.5 --> V.7     (each VM, when you say y)
 
   When V.3 fails before the VM is registered at its new place:
 
@@ -54,7 +59,31 @@ From V.2 to V.4 no cluster cares for the VM: it is not started again when its no
 
 **A VM gets an hour to shut down**, and six hours in a run with one yes: a server can install its updates on the way down. A start that fails is ordered again every minute: five times while you are at the window, and for up to three days in a run with one yes. Before each order the wizard looks whether the VM runs on another server already, for two of one VM must never run.
 
+### Option B: a VM is copied while it runs
+
+In option A a VM is off for as long as its copy takes: 127 GB took 47 minutes in our lab. In option B it runs while it is copied, and is off only for its last changes.
+
+1. Answer `n` at task 16.4 (option A) and `y` at task 16.5 (option B), and mark the VMs.
+2. One question covers the first part for all marked VMs. Each leaves the care of its old cluster (V.2) and is then copied while it runs (V.2b): a checkpoint makes its disks stand still, they are copied and compared, and then its changes, round by round, until little is left. This can run over night.
+3. After that you are asked for each VM when it is cut over (V.3). The question can wait: the VM runs on. With `y` its newest changes are copied, it is shut down, its last changes are copied and put into the disks on both sides, it is registered on the new cluster, taken off the old server, and started. Your yes covers its new cluster role too (V.4).
+4. Then come V.5 (verify) and V.7 (the question about the old disk files), as in option A.
+
+| What to know | |
+|--------------|---|
+| Room | the old volume needs 20 GB free, and the memory of the VM on top: its changes are written there meanwhile |
+| Checkpoints | until it is cut over, the VM stands on checkpoints named `HyperV-Node copy 1`, `2` and so on. Nobody deletes or applies them, and no backup makes one of its own. With a checkpoint of somebody else the cut-over stops before the VM goes off |
+| A short fault of the network | the file is copied again by itself, ten times at most |
+| A cut-over that fails | the VM is started again where it was, the copy is taken away, and the checkpoints are deleted. You are asked whether it goes back under the care of its old cluster |
+| A `n` at the cut-over | you are asked once more whether the copy is thrown away. Enter keeps it, and the question comes again |
+| The window was closed | the VM runs on, on these checkpoints. Choose the step again: task 16.5 offers to delete them. Then delete the half copy that the scan names, and begin again |
+| A VM that is off | it is copied as it is, as in option A |
+
+Why not the replication of Hyper-V: on a node of a cluster it takes only a VM that has a cluster role, and it needs a broker role with a name and an address of its own in both clusters.
+
 ### One yes for the whole list
+
+This is for option A.
+
 
 After a first VM has moved with every question, the step offers one yes for all marked VMs. That first VM must have had 1 GB or more, must have run, must have moved from the same cluster to the same cluster, and must have come back with its network and its cluster role.
 

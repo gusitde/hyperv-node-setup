@@ -1522,7 +1522,7 @@ INFO  Step 5 offers the repairs of a broken copy.</code></pre>
 <pre><code>  16.1  installs the commands of Windows that this server lacks      asked
   16.2  you choose the old cluster, the new one, there a node and a volume; both are read
   16.3  writes the page HyperV-Node.cluster-move.html: which VM can move, and what is held against it
-  16.4  you mark the VMs
+  16.4  option A, by copy: you mark the VMs. Each is off while it is copied
           |
           |-- no VM moved on this way before --------------------&gt; every task of each VM is asked
           |
@@ -1534,6 +1534,11 @@ INFO  Step 5 offers the repairs of a broken copy.</code></pre>
   V.1 check --&gt; V.2 out of the care of the old cluster --&gt; V.3 shut down, copy, compare, register, start
             --&gt; V.4 under the care of the new cluster --&gt; V.5 verify
             --&gt; V.6 start it (a VM that was off) --&gt; V.7 the old disk files
+
+  16.5  option B, while they run: answer n at 16.4, then y here. You mark the VMs
+
+  V.1 check --&gt; V.2 out of the care of the old cluster --&gt; V.2b copied while it runs     (for all marked VMs)
+  V.3 cut over: shut down, the last changes, register, start --&gt; V.4 --&gt; V.5 --&gt; V.7     (each VM, when you say y)
 
   When V.3 fails before the VM is registered at its new place:
 
@@ -1556,7 +1561,28 @@ INFO  Step 5 offers the repairs of a broken copy.</code></pre>
 <p><strong>How long a VM is off.</strong> From its shut-down until it is started at the new place. At 1 Gbps between the servers that is about 35 minutes for each 100 GB, for the copy and for reading it back. The list of the step reckons with the speed that the last moves on the same way had.</p>
 <p><strong>A network card with a dynamic hardware address (MAC)</strong> gets another address at the new place, and with DHCP the VM often gets another IP address. V.1 says so. V.5 prints the command that gives the card its old address: it needs the VM off. The line at the end says nothing of it.</p>
 <p><strong>A VM gets an hour to shut down</strong>, and six hours in a run with one yes: a server can install its updates on the way down. A start that fails is ordered again every minute: five times while you are at the window, and for up to three days in a run with one yes. Before each order the wizard looks whether the VM runs on another server already, for two of one VM must never run.</p>
+<h3 id="option-b-a-vm-is-copied-while-it-runs">Option B: a VM is copied while it runs</h3>
+<p>In option A a VM is off for as long as its copy takes: 127 GB took 47 minutes in our lab. In option B it runs while it is copied, and is off only for its last changes.</p>
+<ol>
+<li>Answer <code>n</code> at task 16.4 (option A) and <code>y</code> at task 16.5 (option B), and mark the VMs.</li>
+<li>One question covers the first part for all marked VMs. Each leaves the care of its old cluster (V.2) and is then copied while it runs (V.2b): a checkpoint makes its disks stand still, they are copied and compared, and then its changes, round by round, until little is left. This can run over night.</li>
+<li>After that you are asked for each VM when it is cut over (V.3). The question can wait: the VM runs on. With <code>y</code> its newest changes are copied, it is shut down, its last changes are copied and put into the disks on both sides, it is registered on the new cluster, taken off the old server, and started. Your yes covers its new cluster role too (V.4).</li>
+<li>Then come V.5 (verify) and V.7 (the question about the old disk files), as in option A.</li>
+</ol>
+<div class="table-wrap"><table class="cols-2">
+<thead><tr><th>What to know</th><th></th></tr></thead>
+<tbody>
+<tr><td>Room</td><td>the old volume needs 20 GB free, and the memory of the VM on top: its changes are written there meanwhile</td></tr>
+<tr><td>Checkpoints</td><td>until it is cut over, the VM stands on checkpoints named <code>HyperV-Node copy 1</code>, <code>2</code> and so on. Nobody deletes or applies them, and no backup makes one of its own. With a checkpoint of somebody else the cut-over stops before the VM goes off</td></tr>
+<tr><td>A short fault of the network</td><td>the file is copied again by itself, ten times at most</td></tr>
+<tr><td>A cut-over that fails</td><td>the VM is started again where it was, the copy is taken away, and the checkpoints are deleted. You are asked whether it goes back under the care of its old cluster</td></tr>
+<tr><td>A <code>n</code> at the cut-over</td><td>you are asked once more whether the copy is thrown away. Enter keeps it, and the question comes again</td></tr>
+<tr><td>The window was closed</td><td>the VM runs on, on these checkpoints. Choose the step again: task 16.5 offers to delete them. Then delete the half copy that the scan names, and begin again</td></tr>
+<tr><td>A VM that is off</td><td>it is copied as it is, as in option A</td></tr>
+</tbody></table></div>
+<p>Why not the replication of Hyper-V: on a node of a cluster it takes only a VM that has a cluster role, and it needs a broker role with a name and an address of its own in both clusters.</p>
 <h3 id="one-yes-for-the-whole-list">One yes for the whole list</h3>
+<p>This is for option A.</p>
 <p>After a first VM has moved with every question, the step offers one yes for all marked VMs. That first VM must have had 1 GB or more, must have run, must have moved from the same cluster to the same cluster, and must have come back with its network and its cluster role.</p>
 <p>A table shows from about when each VM is off, and for how long. Then the wizard asks:</p>
 <pre><code>Move these 12 VM(s) to AZN-01 of AZL-NEW one after the other, with no further question?</code></pre>
@@ -1683,7 +1709,7 @@ if ($LASTEXITCODE -eq 0) {
 <tr><td><code>HyperV-Node.drivers-&lt;server&gt;.html</code></td><td>Step 14, task 14.8</td><td>The drivers report of a server that was just installed: every device that Windows cannot run, by name, with what Windows says of it; the driver of every network adapter and of the Intel chipset (who gave it, its version, its date); the lines V-5 and V-7; and the address of the maker's page for Azure Local. This version installs no driver: the page says what to fetch. It reads ready only when the drivers were read and are right. A later run of the task writes it anew.</td></tr>
 <tr><td><code>HyperV-Node.catchup.html</code></td><td>Helper C of the first page, task CU.6</td><td>What the catch-up found, as one page: what is done, what is left, and each of its lines. Written anew by every run.</td></tr>
 <tr><td><code>HyperV-Node.&lt;name&gt;.before-catchup-&lt;time&gt;.json</code></td><td>Helper C of the first page, task CU.5, after your yes</td><td>The parameters of the new cluster, the marks of the steps and the notes of steps 11 and 17 as they were before the catch-up wrote into them.</td></tr>
-<tr><td><code>HyperV-Node.cluster-moves.json</code></td><td>Step 16, task 16.4, from the first move on</td><td>The record of the moves between two clusters, one entry for each VM: the VM and its id, the two clusters with their nodes and folders, its state before, the role it had in the old cluster with what that role carried, its disk files, the old files that were kept, how long the copy took and the VM was off, and how it ended, in words. The entry is written before anything is done to the VM. The next run reads by it what a move that was cut off left, and no other place holds what the old role carried: keep the file with the script. It holds no password.</td></tr>
+<tr><td><code>HyperV-Node.cluster-moves.json</code></td><td>Step 16, tasks 16.4 and 16.5, from the first move on</td><td>The record of the moves between two clusters, one entry for each VM: the VM and its id, the two clusters with their nodes and folders, its state before, the role it had in the old cluster with what that role carried, its disk files, the old files that were kept, how long the copy took and the VM was off, and how it ended, in words. The entry is written before anything is done to the VM. The next run reads by it what a move that was cut off left, and no other place holds what the old role carried: keep the file with the script. It holds no password.</td></tr>
 <tr><td><code>HyperV-Node.cluster-move.html</code></td><td>Step 16, task 16.3</td><td>What task 16.2 read, as one page: the two clusters and the chosen place with the lines X-1 to X-9, and every VM of the cluster that the VMs leave. Written anew by every run of the task.</td></tr>
 <tr><td><code>HyperV-Node.takedown.json</code></td><td>Step 17, tasks 17.2 and 17.3</td><td>The notes of step 17: the files on the volumes of the old cluster that no VM names, each with your answer; what you said about the backup; and what the old cluster leaves in Azure, in Active Directory and in DNS, each with its exact name. It holds no password.</td></tr>
 <tr><td><code>HyperV-Node.takedown.html</code></td><td>Step 17, tasks 17.3 and 17.9</td><td>The same list as one page, with what is gone and what is still there.</td></tr>
@@ -2044,6 +2070,6 @@ Disable-VMMigration</code></pre>
 <p>Send back for L65: the portal state after each task, the commands and what they printed.</p>
 <p>When a line shows that the guide or the wizard is wrong, write it down, and change the guide and the wizard after the run. When a line shows that Microsoft's page and the real machine disagree, write down both.</p>
 </main>
-<footer>Built from the chapters in source/guide on 25 December 2026. A local file: nothing in it is loaded from the internet.</footer>
+<footer>Built from the chapters in source/guide on 28 December 2026. A local file: nothing in it is loaded from the internet.</footer>
 </body>
 </html>

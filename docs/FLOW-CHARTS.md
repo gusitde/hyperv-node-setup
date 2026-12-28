@@ -63,7 +63,9 @@ flowchart TD
         direction LR
         T1["<b>16.1</b> Install the<br>commands of Windows<br>that are missing here"]:::change --> T2["<b>16.2</b> Scan both: you choose<br>the old cluster, the new one,<br>there a node and a volume"]:::read --> T3["<b>16.3</b> The report: which<br>VM can move, and what is<br>held against it"]:::read
     end
-    SCAN --> M{"<b>16.4</b> Which VMs<br>do you mark?"}
+    SCAN --> M{"<b>16.4</b> Option A, by copy:<br>which VMs do you mark?"}
+    M -->|"n"| B["<b>16.5</b> Option B:<br>copied while they run,<br>then cut over one by one"]:::move
+    B --> Z
     M -->|"none"| N["Nothing is moved"]:::mine
     M -->|"one or more"| G{"Did a VM move well<br>on this way before?"}
     G -->|"no"| E["<b>With every question</b><br>each task of each VM is asked"]:::move
