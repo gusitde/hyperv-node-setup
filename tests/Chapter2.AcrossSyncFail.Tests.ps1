@@ -109,8 +109,9 @@ Describe 'Step 16, option B: what goes wrong leaves the VM as it was' {
         Mock Get-ClusterVolumes {
             $free = 500
             if ("$Cluster" -eq 'AZL-OLD') { $free = 10 }
-            @(@{ Name = 'v'; Disk = 'UserStorage_1'; Path = 'C:\ClusterStorage\UserStorage_1'; State = 'Online'; FreeGB = $free; SizeGB = 1000; Infra =
-    # $false })
+            $volume = @{ Name = 'v'; Disk = 'UserStorage_1'; Path = 'C:\ClusterStorage\UserStorage_1'; State = 'Online'; SizeGB = 1000; Infra = $false }
+            $volume.FreeGB = $free
+            @($volume)
         }
         $null = Invoke-SyncRun -Answers 'y'
         @($global:HVAcross.Calls) | Should -BeNullOrEmpty
