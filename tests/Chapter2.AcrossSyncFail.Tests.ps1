@@ -213,4 +213,14 @@ Describe 'Step 16, option B: what goes wrong leaves the VM as it was' {
         $row = Get-HVSyncRow -Id $script:One -Cluster 'AZL-NEW'
         Get-HVSyncBlocks -Fqdn 'azn-01.corp.example' -Path "$($row.files[0].Path)" | Should -BeExactly $global:HVSync.AtStop[$script:One]
     }
+
+    # Given Hyper-V deletes the copied changes itself once they are in the disk, as real servers do, or leaves them there; When the VM is cut over; Then it goes
+    # on in both cases, and no file with changes is left; So that a file that is gone already never ends a cut-over (seen in the first real run); As measured by
+    # the result and the files.
+    It 'S-SYNC-19: copied changes that Hyper-V has deleted itself end no cut-over (tidy: <Tidy>)' -ForEach @(@{ Tidy = $true }, @{ Tidy = $false }) {
+        $global:HVSync.Tidy = $Tidy
+        $run = Invoke-SyncRun -Answers 'y', 'y', ''
+        (Get-SyncRow $run '16.5').Result | Should -Be 'OK' -Because (Get-SyncText)
+        @(Get-SyncFiles 'AZL-NEW' | Where-Object { $_ -like '*.avhdx' }) | Should -BeNullOrEmpty
+    }
 }

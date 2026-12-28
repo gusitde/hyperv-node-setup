@@ -48,7 +48,7 @@ function Set-AcrossChain {
     if (-not (Test-VHD @At -Path $Files[-1])) { throw "Hyper-V cannot use the copied disk $($Files[-1])" }
 }
 
-# Puts the copied changes into the copied disks, on the node that takes the VM. The files with the changes are no disks any more after that, and are deleted.
+# Puts the copied changes into the copied disks, on the node that takes the VM. The files with the changes are no disks any more after that.
 function Merge-AcrossCopies {
     param($Ctx)
     $at = @{ ComputerName = (Get-MoveCopyFqdn -Plan $Ctx.Plan -Side 'to'); ErrorAction = 'Stop' }
@@ -59,9 +59,18 @@ function Merge-AcrossCopies {
         Merge-VHD @at -Path $files[-1] -DestinationPath $files[0] -Confirm:$false
         $below = "$((Get-VHD @at -Path $files[0]).ParentPath)"
         if ($below) { throw "$($files[0]) still stands on another disk ($below)" }
-        foreach ($file in @($disk.Pieces | Select-Object -Skip 1 | Where-Object { [System.IO.File]::Exists($_.To) })) {
-            Remove-Item -LiteralPath $file.To -Force -ErrorAction Stop
-        }
+        Clear-AcrossMerged -Ctx $Ctx -Files @($disk.Pieces | Select-Object -Skip 1)
+    }
+}
+
+# Deletes the files whose changes are in a copied disk now. Hyper-V deletes them itself as a rule, a moment after its command has ended (seen on real
+# servers: a file that was there a moment before was gone when it was to be deleted). A file that stays is named, and stops nothing: no disk needs it.
+function Clear-AcrossMerged {
+    param($Ctx, [object[]]$Files)
+    foreach ($file in $Files) {
+        Remove-Item -LiteralPath $file.To -Force -ErrorAction SilentlyContinue
+        $gone = @(Wait-ForValue -Read { [string](Test-MoveOpenGone -Open $file.To) } -Done { param($a) "$($a[0])" -eq 'True' } -Seconds 6 -PollSeconds 2)[0]
+        if ("$gone" -ne 'True') { Write-Line 'WARN' "$($file.To) could not be deleted. It is not used any more: delete it by hand." }
     }
 }
 

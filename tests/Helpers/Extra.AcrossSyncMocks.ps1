@@ -72,14 +72,20 @@ function global:Install-HVSyncDisks {
         [void]$global:HVAcross.Calls.Add("merge on $(Get-HVAcrossNodeName "$ComputerName")")
         if ($global:HVSync.Fails -eq 'merge') { throw 'The merge failed.' }
         $blocks = Get-HVSyncBlocks -Fqdn "$ComputerName" -Path "$Path"
+        $chain = @()
+        for ($at = "$Path"; $at -and $at -ne "$DestinationPath"; $at = (Get-HVSyncParent -Fqdn "$ComputerName" -Path $at)) { $chain += $at }
         [System.IO.File]::WriteAllText((Get-HVSyncOpen -Fqdn "$ComputerName" -Path "$DestinationPath"), (($blocks -replace ' ', "`n") + "`n"))
+        if ($global:HVSync.Tidy) { foreach ($one in $chain) { [System.IO.File]::Delete((Get-HVSyncOpen -Fqdn "$ComputerName" -Path $one)) } }
     }
 }
 
 # A file or an empty folder of the world is deleted for real: the tests stand in for Remove-Item elsewhere.
 function global:Install-HVSyncDelete {
     Mock Remove-Item -ParameterFilter { "$LiteralPath".StartsWith("$($global:HVSync.Root)") } {
-        if ([System.IO.Directory]::Exists("$LiteralPath")) { [System.IO.Directory]::Delete("$LiteralPath") } else { [System.IO.File]::Delete("$LiteralPath") }
+        if ([System.IO.Directory]::Exists("$LiteralPath")) { [System.IO.Directory]::Delete("$LiteralPath"); return }
+        # as the real command: a file that is not there is an error
+        if (-not [System.IO.File]::Exists("$LiteralPath")) { Write-Error "Could not find file '$LiteralPath'."; return }
+        [System.IO.File]::Delete("$LiteralPath")
     }
 }
 
