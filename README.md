@@ -693,7 +693,7 @@ a server in the field, and each is a line that the wizard reads before it acts:
 **What changed, newest first**
 
 - **28 December 2026 (2.9.0): step 16 can copy a VM while it runs.** Option B (task 16.5) keeps a VM on during its copy; it is off only for its
-  last changes. Four moves on real servers, off for 36 to 62 seconds each. See "What is new" below.
+  last changes. Six moves on real servers, off for 36 to 62 seconds each. See "What is new" below.
 
 - **25 December 2026, night: the pages.** Flow charts ("Which way is yours?" above, and [docs/FLOW-CHARTS.md](docs/FLOW-CHARTS.md)), a chapter of the
   guide on step 16, and the stages of chapter 2 in the [deployment guide](DEPLOYMENT-GUIDE.md). The code is the one of 2.8.1. The guide and
