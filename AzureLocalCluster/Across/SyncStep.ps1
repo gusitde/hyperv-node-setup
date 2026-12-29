@@ -5,7 +5,7 @@
 # What is said under the question that covers the first tasks of the marked VMs.
 $script:AcrossSyncWords = @('A VM leaves the care of its old cluster first: from then on it is not started again by itself when its node fails, until it is',
     'under the care of the new one. Then it is copied, while it runs. One after the other, with no further question.',
-    'After that you are asked for each VM when it is cut over. It goes off only then, for some minutes.')
+    'After that you are asked for each VM when it is cut over. It goes off only then: for a minute or two, and longer when it writes a lot.')
 
 # Task 16.5, from its texts in the data file.
 function New-ChapterTwoRealStep16x5 {
@@ -83,16 +83,47 @@ function Start-AcrossSyncVm {
     Close-AcrossSyncVm -Run $Run -Ctx $ctx -Rows @($flow.Rows)
 }
 
+# How a VM stands at its old place while its cut-over waits, in words. One that went off after all (its shut-down took too long) is not started again by
+# itself: that is a line of its own.
+function Get-AcrossStandsText {
+    param($Ctx)
+    $on = "$($Ctx.Name) on $($Ctx.Node.Name)"
+    try { $state = "$((Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)").State)" }
+    catch { return "Whether $($Ctx.Name) runs could not be read just now: look at $on in Hyper-V Manager." }
+    if ($state -eq 'Running') { return "$($Ctx.Name) runs on meanwhile." }
+    if (-not $state) { $state = 'not there' }
+    Write-Line 'WARN' "$($Ctx.Name) is $state on $($Ctx.Node.Name), and nobody starts it again by itself."
+    return "Start $on first: until then it stays $state."
+}
+
 # The tasks from the cut-over on. When it did not come to the shut-down (a no, or a fault before it), the copy of hours is still there: it is thrown away only
-# after a yes. Anything else leaves the VM running and copied, and the cut-over is asked again.
+# after a yes. Anything else leaves the VM as it is and copied, and the cut-over is asked again. The rows of every try count for the end.
 function Invoke-AcrossCutFlow {
     param($Run, $Ctx)
     $scan = $Run.Scan
+    $rows = @()
     while ($true) {
         $flow = Invoke-FlowSteps -Title "Cut $($Ctx.Name) over to $($scan.Node.Name) of $($scan.To.Name)" -Steps @(Get-AcrossLastSteps -Ctx $Ctx) -Ctx $Ctx
-        if (-not (Test-AcrossCopyThere -Ctx $Ctx) -or -not (Test-CanAsk)) { return $flow }
-        $why = @("With n, or Enter, $($Ctx.Name) runs on, its copy stays, and you are asked again whether it is cut over: the question can wait.")
-        if (Read-YesNo -Question "Leave $($Ctx.Name) on $($scan.From.Name), and take its copy on $($scan.Node.Name) away?" -Why $why) { return $flow }
+        if (-not (Test-AcrossCopyThere -Ctx $Ctx)) { return @($flow.Rows) }
+        $rows += @($flow.Rows)
+        if (-not (Test-CanAsk)) { return $rows }
+        $why = @("With n, or Enter, its copy stays, and you are asked again whether it is cut over. $(Get-AcrossStandsText -Ctx $Ctx)")
+        if (Read-YesNo -Question "Leave $($Ctx.Name) on $($scan.From.Name), and take its copy on $($scan.Node.Name) away?" -Why $why) { return $rows }
+    }
+}
+
+# Waits for a person before the first cut-over: the copies can end in the night, and a question alone looks at nothing. Until a key is pressed the room of the
+# old volumes is looked at once a minute. Left out where no key can be read.
+function Wait-AcrossPerson {
+    param($Scan)
+    if (@(Get-AcrossStanding -Scan $Scan).Count -eq 0 -or -not (Test-CanAsk) -or -not (Test-CanReadKey)) { return }
+    Clear-PendingInput
+    Write-Section 'THE COPIES ARE MADE'
+    Write-Line 'INFO' 'Press a key in this window when you want to cut the VMs over. Until then they run on, and the room of their old volumes is looked at.'
+    for ($seconds = 1; @(Get-AcrossStanding -Scan $Scan).Count -gt 0; $seconds++) {
+        if (Read-PendingKeys) { return }
+        if ($seconds % 60 -eq 0) { Watch-AcrossRooms -Scan $Scan }
+        Start-Sleep -Seconds 1
     }
 }
 
@@ -107,10 +138,11 @@ function Invoke-AcrossSyncStep {
     if ($rows.Count -gt 0) { $run.Chosen = Select-AcrossSwitches -Scan $scan -Rows $rows }
     $ready = @()
     for ($i = 0; $i -lt $rows.Count; $i++) { $ready += @(Start-AcrossSyncVm -Run $run -Row $rows[$i] -Place "VM $($i + 1) OF $($rows.Count)") }
+    Wait-AcrossPerson -Scan $scan
     foreach ($one in @($ready | Where-Object { $_ })) {
         Write-Section "CUT OVER: $($one.Ctx.Name)"
-        $flow = Invoke-AcrossCutFlow -Run $run -Ctx $one.Ctx
-        Close-AcrossSyncVm -Run $run -Ctx $one.Ctx -Rows (@($one.Rows) + @($flow.Rows))
+        $last = @(Invoke-AcrossCutFlow -Run $run -Ctx $one.Ctx)
+        Close-AcrossSyncVm -Run $run -Ctx $one.Ctx -Rows (@($one.Rows) + $last)
     }
     if ($run.Results.Count -gt 0) { Write-AcrossEndTable -Run $run }
 }

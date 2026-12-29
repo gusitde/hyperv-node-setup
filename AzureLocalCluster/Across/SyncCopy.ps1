@@ -15,6 +15,7 @@ function New-AcrossSyncPoint {
     $Ctx.Sync.Points = @($Ctx.Sync.Points) + $name
     Checkpoint-VM -VM (Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)") -SnapshotName $name -Confirm:$false -ErrorAction Stop
     $after = @(Get-AcrossSyncChains -Ctx $Ctx)
+    $Ctx.Sync.Changes = @($after | ForEach-Object { $_.Files | Select-Object -Skip 1 })
     foreach ($disk in $before) {
         $now = @($after | Where-Object { $_.Base -eq $disk.Base })[0]
         if (-not (Test-AcrossMore -Now $now.Files -Want $disk.Files)) { throw "the checkpoint '$name' did not make $($disk.Files[-1]) stand still" }
@@ -43,12 +44,22 @@ function New-AcrossSyncFile {
         To = [System.IO.Path]::Combine([System.IO.Path]::GetDirectoryName($first.To), $leaf) }
 }
 
-# One try to copy a file and to compare the copy. A half copy of an earlier try is deleted first. $Look: the room of the old volume is looked at before it, and
-# once a minute while the file is copied.
+# Looks at the room of the old volumes, and at that of the new one for this file. One without room ends the copy with an error, and nothing is tried again.
+function Assert-AcrossFileRoom {
+    param($Ctx, $File)
+    Assert-AcrossRooms -Scan $Ctx.Scan -Now $Ctx
+    $stop = Get-AcrossNewStop -Ctx $Ctx -Bytes (Get-MoveFileLength -Path $File.From)
+    if (-not $stop) { return }
+    $Ctx.Sync.Full = $stop
+    throw $stop
+}
+
+# One try to copy a file and to compare the copy. A half copy of an earlier try is deleted first. $Look: the room is looked at before it, and that of the
+# old volumes once a minute while the file is copied.
 function Invoke-AcrossSyncTry {
     param($Ctx, $File, [bool]$Look)
-    if ($Look) { Assert-AcrossSyncRoom -Ctx $Ctx; $script:MoveReadLook = { Watch-AcrossSyncRoom -Ctx $Ctx } }
     if ($File.Made) { Remove-Item -LiteralPath $File.To -Force -ErrorAction SilentlyContinue }
+    if ($Look) { Assert-AcrossFileRoom -Ctx $Ctx -File $File; $script:MoveReadLook = { Watch-AcrossRooms -Scan $Ctx.Scan -Now $Ctx } }
     try { return (Copy-MoveFiles -List @($File) -Cfg $Ctx.Cfg) } finally { $script:MoveReadLook = $null }
 }
 
@@ -69,7 +80,7 @@ function Copy-AcrossSyncFile {
 function Copy-AcrossSyncFiles {
     param($Ctx, [object[]]$Still, [switch]$Quick)
     $sync = $Ctx.Sync
-    $how = @{ Tries = $script:AcrossSync.Tries; Wait = $script:AcrossSync.Wait; Look = [bool]$sync.Watched }
+    $how = @{ Tries = $script:AcrossSync.Tries; Wait = $script:AcrossSync.Wait; Look = $true }
     if ($Quick) { $how = @{ Tries = 3; Wait = 5; Look = $false } }
     $sync.Last = [int64]0
     foreach ($one in @($Still | Where-Object { $_ })) {
@@ -106,13 +117,13 @@ function Invoke-AcrossSync {
     $stop = Get-AcrossGoStop -Ctx $Ctx
     if ($stop) { throw "$stop. Nothing was copied." }
     $Ctx.Sync = @{ List = $list; Disks = @($list | ForEach-Object { @{ Base = "$($_.Source)"; Pieces = @() } }); Files = @(); Points = @(); Last = [int64]0
-        Sum = @{ Bytes = [int64]0; Copy = [double]0; Back = [double]0 }; Gone = $false; Full = $false; Watched = $true }
+        Sum = @{ Bytes = [int64]0; Copy = [double]0; Back = [double]0 }; Gone = $false; Full = ''; Changes = @(); Shown = [double]0 }
+    $Ctx.Scan.Standing = @($Ctx.Scan.Standing) + @($Ctx)
     Write-Line 'INFO' "$($Ctx.Name) runs on while it is copied. Until it is cut over, nobody may make, apply or delete a checkpoint of it."
     Write-Line 'INFO' ("If this window closes, $($Ctx.Name) runs on on $($Ctx.Node.Name), on checkpoints named '$($script:AcrossSync.Name)': the next " +
         'run of task 16.5 offers to take them away.')
     Write-Line 'INFO' 'Do not click into this window: Windows holds the copy while text is marked in it. Esc lets it go on.'
     Invoke-AcrossSyncRounds -Ctx $Ctx -Max $script:AcrossSync.Rounds
-    $Ctx.Sync.Watched = $false
 }
 
 # Reads task V.2b back: the VM runs on its node, and below the file that it writes to stand only files that were copied.

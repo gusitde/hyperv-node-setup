@@ -50,10 +50,10 @@ Describe 'Step 16, option B: many VMs, large ones and busy ones' {
     # is not tried again, the checkpoints and the copy are gone, and the VM runs; So that no other VM on that volume stops for want of room; As measured by
     # the calls and the text.
     It 'S-SYNC-21: the copy ends before the old volume is full' {
-        $global:HVSync.Room = @(500, 500, 500, 200)
+        Mock Get-AcrossPointStop { $global:HVSync.Wrote['APP-VM-01'] = [double]600GB; return '' }
         $run = Invoke-SyncRun -Answers 'y', 'y'
         Get-SyncResult $run | Should -Be 'FAIL'
-        $said = 'has only 200 GB free, and 300 GB were used there since the copy began: the copy ends here, before the VMs on that volume stop'
+        $said = 'has only 500 GB free, and the copied VMs have 600 GB of changes there: the copy ends here, before the VMs on that volume stop'
         Get-SyncText | Should -Match $said
         Get-SyncText | Should -Not -Match 'It is begun again in'
         Get-SyncCount 'stop APP-VM-01' | Should -Be 0
@@ -76,13 +76,17 @@ Describe 'Step 16, option B: many VMs, large ones and busy ones' {
         $script:MoveReadLook = $null
     }
 
-    # Given a database that wrote 12 GB in the last round; When its cut-over is answered with y; Then the wizard says how long that takes and asks again;
-    # with n the VM runs on with its copy, and after r and y it is cut over; So that "off for some minutes" stays true, or a person has said yes to more; As
-    # measured by the question and the calls.
-    It 'S-SYNC-23: a VM that writes too much to be away shortly is asked about before it goes off' {
-        $script:AcrossSync.Large = 10
-        try { $run = Invoke-SyncRun -Answers 'y', 'y', 'n', 'r', 'y', '' } finally { $script:AcrossSync.Large = 4GB }
-        @(($global:HVConsole -join ' ') -split 'APP-VM-01 writes a lot now, and would be off for longer\. Cut it over all the same\?').Count | Should -Be 3
+    # Given a database that wrote 110 GB while it was copied, and little in its last round; When its cut-over is asked; Then the question names the time
+    # that all of it needs on both sides; and when that has grown a lot by the time of the answer, it is asked again: with n the VM runs on with its copy,
+    # and after r and y it is cut over; So that nobody turns a database off for an hour with a yes to some minutes; As measured by the questions and the
+    # calls.
+    It 'S-SYNC-23: the question names how long the VM is off, and it is asked again when that has grown' {
+        $global:HVSync.Wrote['APP-VM-01'] = [double]1GB
+        Mock Get-AcrossPointStop { $global:HVSync.Wrote['APP-VM-01'] = [double]110GB; return '' } -ParameterFilter { $Ctx.Sync.Shown -gt 0 }
+        $run = Invoke-SyncRun -Answers 'y', 'y', 'n', 'r', 'y', 'y', ''
+        $said = $global:HVConsole -join ' '
+        $said | Should -Match 'Cut APP-VM-01 over to AZN-01 of AZL-NEW now\? It goes off for about 2 min\.'
+        $said | Should -Match 'APP-VM-01 would be off for about 77 min\. Cut it over all the same\?'
         Get-SyncText | Should -Match 'APP-VM-01 is not cut over now, by your answer\. It runs on, and its copy stays'
         Get-SyncResult $run | Should -Be 'OK' -Because (Get-SyncText)
         Get-SyncCount 'copy the disk of APP-VM-01 while Running' | Should -Be 1
@@ -152,21 +156,24 @@ Describe 'Step 16, option B: many VMs, large ones and busy ones' {
         Get-SyncText | Should -Not -Match 'its copy is not there any more'
     }
 
-    # Given a cluster that does not answer for a moment while a file of hours is copied, and later has no room left; When the volume is looked at; Then the
-    # first is only said, the copy goes on, and the second ends it; So that a short fault of the network never throws hours of copying away; As measured by
-    # what the copy does.
-    It 'S-SYNC-29: a look at the old volume that fails ends no copy, and one that finds no room does' {
-        $script:AcrossLook = @{ Calls = 0; Ctx = @{ Sync = @{ Full = $false } }; File = @{ Made = $false; To = 'x' } }
-        Mock Assert-AcrossSyncRoom {
+    # Given a cluster that does not answer for a moment while a file of hours is copied, and later has no room left; When the volumes are looked at; Then
+    # the first is only said, the copy goes on, and the second ends it; So that a short fault of the network never throws hours of copying away; As measured
+    # by what the copy does.
+    It 'S-SYNC-29: a look at the old volumes that fails ends no copy, and one that finds no room does' {
+        $ctx = @{ Id = 'x'; Name = 'X'; Sync = @{ Full = '' }; Scan = @{ RoomUnread = $false } }
+        $script:AcrossLook = @{ Calls = 0; Ctx = $ctx; File = @{ Made = $false; To = 'x' } }
+        Mock Get-AcrossGiveUp {
             $script:AcrossLook.Calls++
             if ($script:AcrossLook.Calls -eq 2) { throw 'The RPC server is unavailable.' }
-            if ($script:AcrossLook.Calls -ge 4) { $Ctx.Sync.Full = $true; throw 'no room' }
+            if ($script:AcrossLook.Calls -ge 4) { return @{ Ctx = $script:AcrossLook.Ctx; Why = 'no room' } }
         }
+        Mock Get-MoveFileLength { [int64]1 }
+        Mock Get-AcrossNewStop { '' }
         Mock Copy-MoveFiles { & $script:MoveReadLook; return @{ Bytes = 5 } }
         $at = @{ Ctx = $script:AcrossLook.Ctx; File = $script:AcrossLook.File; Look = $true }
         (Invoke-AcrossSyncTry @at).Bytes | Should -Be 5
-        Get-SyncText | Should -Match 'could not be read just now \(The RPC server is unavailable\)\. The copy goes on\.'
-        { Invoke-AcrossSyncTry @at } | Should -Throw 'no room'
+        Get-SyncText | Should -Match 'could not be read just now \(The RPC server is unavailable\)\. It is read again\.'
+        { Invoke-AcrossSyncTry @at } | Should -Throw 'no room: the copy ends here*'
         $script:MoveReadLook | Should -BeNullOrEmpty
     }
 }

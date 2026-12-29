@@ -59,12 +59,58 @@ function Set-AcrossCutText {
         $Step.Ask = "Move $($Ctx.Name) to $($Ctx.Scan.Node.Name) of $($Ctx.Scan.To.Name) now?"
         return (Set-AcrossGoText -Ctx $Ctx -Step $Step)
     }
+    if ($Ctx.Sync.Gone) { return "its copy was given up: $($Ctx.Sync.Full)" }
+    Set-AcrossCutTime -Ctx $Ctx -Step $Step
     $Ctx.Plan.Hard = (Test-MoveCopyHard -Plan $Ctx.Plan)
     if (-not $Ctx.Plan.Hard) { return '' }
     $Step.Typed = $true
-    $Step.Ask = "TURN $($Ctx.Name) OFF and cut it over now?"
+    $Step.Ask = "TURN $($Ctx.Name) OFF and cut it over now? $(("$($Step.Ask)" -split '\? ')[-1])"
     $Step.Risk = @($script:MoveCopyHardWords) + @($Step.Risk)
     return ''
+}
+
+# For about how many seconds the VM is off when it is cut over now: its last changes are copied, as many as in its last round, and all changes since its first
+# checkpoint are put into the disks on both sides. A minute on top for its shut-down and its start. $Short: no further checkpoint can be made, so all that is
+# not copied yet is copied while it is off.
+function Get-AcrossAway {
+    param($Ctx, [string]$Short)
+    $sum = $Ctx.Sync.Sum
+    $rate = [math]::Max([double]1, [double]$sum.Bytes / [math]::Max([double]1, [double]$sum.Copy + [double]$sum.Back))
+    $all = Get-AcrossChangesNow -Ctx $Ctx
+    $last = [double]$Ctx.Sync.Last
+    if ($Short) {
+        $done = @($Ctx.Sync.Disks | ForEach-Object { $_.Pieces | Select-Object -Skip 1 } | ForEach-Object { [double]$_.Bytes })
+        $last = [math]::Max([double]0, $all - [double](($done | Measure-Object -Sum).Sum))
+    }
+    return (60 + $last / $rate + 2 * $all / $script:AcrossSync.MergeRate)
+}
+
+# Asks once more when the VM would be off for much longer than its question said: it wrote a lot meanwhile, or nobody could say it then. Returns $true to go on;
+# what was written while the question waited is copied first then.
+function Confirm-AcrossLonger {
+    param($Ctx, [string]$Short)
+    $away = Get-AcrossAway -Ctx $Ctx -Short $Short
+    if ($away -le [math]::Max([double]$script:AcrossSync.Long, 1.5 * [double]$Ctx.Sync.Shown)) { return $true }
+    $size = Format-MoveFileSize (Get-AcrossChangesNow -Ctx $Ctx)
+    $why = @("Since its first checkpoint it has written $size, and all of that is put into its disks on both sides while it is off.",
+        'With n, or Enter, it runs on and its copy stays: try again when it writes less.')
+    if (-not (Read-YesNo -Question "$($Ctx.Name) would be off for about $(Format-LongTime $away). Cut it over all the same?" -Why $why)) { return $false }
+    if (-not $Short) { Invoke-AcrossSyncRounds -Ctx $Ctx -Max 1 }
+    return $true
+}
+
+# How long the VM would be off when it was cut over now, for the question of task V.3, and what it wrote since its first checkpoint: that lies on its old
+# volume, and grows for as long as the question waits. When it cannot be read, the texts stay without a time, and the cut-over asks once more
+# (Confirm-AcrossLonger).
+function Set-AcrossCutTime {
+    param($Ctx, $Step)
+    $Ctx.Sync.Shown = [double]0
+    try { $size = Format-MoveFileSize (Get-AcrossChangesNow -Ctx $Ctx); $Ctx.Sync.Shown = Get-AcrossAway -Ctx $Ctx } catch { return }
+    $long = "for about $(Format-LongTime $Ctx.Sync.Shown)"
+    $Step.Ask = "$($Step.Ask)" -replace 'for some minutes', $long
+    $Step.Risk = @($Step.Risk | ForEach-Object { "$_" -replace 'for some minutes', $long })
+    $Step.Why = @($Step.Why) + @("Since its first checkpoint it has written $size. That lies on its old volume until it is cut over, and grows: do not wait",
+        'for days.')
 }
 
 # The tasks of the first flow: the VM is checked, taken out of the care of its cluster, and copied while it runs. The one question before the first VM

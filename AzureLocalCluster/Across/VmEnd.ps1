@@ -117,6 +117,7 @@ function Close-AcrossMoved {
 # $Open: why its entry in the record stays open (Get-AcrossOpenEnd), or ''.
 function Close-AcrossStayed {
     param($Run, $Ctx, [string]$Word, [string]$Open = '')
+    if (-not $Word -and $Ctx.Sync -and $Ctx.Sync.Full) { $Word = "its copy was given up: $($Ctx.Sync.Full)" }
     $text = 'not moved'
     if ($Word) { $text = "not moved: $Word" }
     $kind = 'no'
@@ -124,7 +125,9 @@ function Close-AcrossStayed {
     $care = Restore-AcrossCare -Ctx $Ctx
     if ($care -like '*WITHOUT*' -and $Ctx.RoleRemoved) { $kind = 'failed' }
     if ($Ctx.OneYes) { $care += Start-AcrossCutOff -Ctx $Ctx }
-    $text += $care + (Get-AcrossOffEnd -Ctx $Ctx) + (Get-MoveOthersText -Others $Ctx.Where.Unasked) + $Open
+    $off = Get-AcrossSyncOffEnd -Ctx $Ctx
+    if ($off) { $kind = 'failed' }
+    $text += $care + $off + (Get-AcrossOffEnd -Ctx $Ctx) + (Get-MoveOthersText -Others $Ctx.Where.Unasked) + $Open
     if ($Ctx.Entry -and -not $Open) { $null = Close-AcrossEntry -Entry $Ctx.Entry -Result $text }
     Add-AcrossResult -Run $Run -Name $Ctx.Name -On "$($Ctx.Node.Name)" -Kind $kind -Text $text -Why @($Ctx.Reasons)
 }

@@ -4,6 +4,7 @@
 # What reads: a VM with what option B asks of it, its disks and its checkpoints.
 function global:Install-HVSyncReads {
     Mock Get-MoveVM {
+        if ($global:HVSync.Merged -and $global:HVSync.Silent -gt 0) { $global:HVSync.Silent--; throw 'The RPC server is unavailable.' }
         $vm = Get-HVAcrossVm -Id $Id -Fqdn $Fqdn
         if (-not $vm) { return $null }
         $vm | Add-Member -NotePropertyName CheckpointType -NotePropertyValue $global:HVSync.Type
@@ -35,8 +36,15 @@ function global:Install-HVSyncPlaces {
     Mock Get-ClusterVolumes {
         $volume = @{ Name = 'v'; Disk = 'UserStorage_1'; Path = 'C:\ClusterStorage\UserStorage_1'; State = 'Online'; SizeGB = 1000; Infra = $false }
         $volume.FreeGB = 500
-        if ((Get-HVAcrossKey -Cluster "$Cluster") -eq 'AZL-OLD') { $volume.FreeGB = Get-HVSyncNext -Key 'Room' }
-        @($volume)
+        if ((Get-HVAcrossKey -Cluster "$Cluster") -ne 'AZL-OLD') { return @($volume) }
+        $volume.FreeGB = Get-HVSyncNext -Key 'Room'
+        $volume
+        @{ Name = 'w'; Disk = 'UserStorage_2'; Path = 'C:\ClusterStorage\UserStorage_2'; State = 'Online'; SizeGB = 1000; Infra = $false; FreeGB = 500 }
+    }
+    $global:HVSyncChanges = ${function:Get-AcrossChangesNow}
+    Mock Get-AcrossChangesNow {
+        if ($global:HVSync.Wrote[$Ctx.Name]) { return [double]$global:HVSync.Wrote[$Ctx.Name] }
+        & $global:HVSyncChanges -Ctx $Ctx -Places $Places
     }
     Mock Get-NodeFreeMemoryGB { @{ GB = (Get-HVSyncNext -Key 'Memory'); Why = '' } }
     Mock Get-MoveKeptFile {
@@ -66,6 +74,7 @@ function global:Install-HVSyncCopy {
         # the tests stand in for New-Item
         $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName("$($File.To)"))
         $hash = & $global:HVSyncReal -File $File -What $What -PollSeconds $PollSeconds
+        if ($global:HVSync.Touch -and $kind -like 'changes*while Off') { Set-HVSyncTouch -Path "$($File.From)" }
         Write-HVSyncGuest -Id "$($row.id)"
         return $hash
     }
@@ -92,6 +101,7 @@ function global:Install-HVSyncDisks {
     Mock Merge-VHD {
         [void]$global:HVAcross.Calls.Add("merge on $(Get-HVAcrossNodeName "$ComputerName")")
         if ($global:HVSync.Fails -eq 'merge') { throw 'The merge failed.' }
+        $global:HVSync.Merged = $true
         $blocks = Get-HVSyncBlocks -Fqdn "$ComputerName" -Path "$Path"
         $chain = @()
         for ($at = "$Path"; $at -and $at -ne "$DestinationPath"; $at = (Get-HVSyncParent -Fqdn "$ComputerName" -Path $at)) { $chain += $at }

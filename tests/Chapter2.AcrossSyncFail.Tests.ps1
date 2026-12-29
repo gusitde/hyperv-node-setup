@@ -109,7 +109,8 @@ Describe 'Step 16, option B: what goes wrong leaves the VM as it was' {
         $global:HVSync.Room = @(10)
         $null = Invoke-SyncRun -Answers 'y'
         @($global:HVAcross.Calls) | Should -BeNullOrEmpty
-        Get-SyncText | Should -Match 'its changes are written to its old volume, and C:\\ClusterStorage\\UserStorage_1 has only 10 GB free: 25 GB are needed'
+        $said = 'its changes are written to its old volume, and C:\\ClusterStorage\\UserStorage_1 of AZL-OLD has only 10 GB free: 25 GB are needed'
+        Get-SyncText | Should -Match $said
     }
 
     # Given a run that was cut off left its checkpoints on APP-VM-01; When option B is chosen again; Then they are named and deleted after a yes, and stay

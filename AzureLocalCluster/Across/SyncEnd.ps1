@@ -14,6 +14,26 @@ function Clear-AcrossSyncPoints {
     }
 }
 
+# Waits, after its checkpoints were deleted for want of room, until the changes of a VM are back in its disks: the next look at the volume counts only then.
+# The VM runs meanwhile.
+function Wait-AcrossBack {
+    param($Ctx)
+    $minutes = Get-AcrossMergeMinutes -Ctx $Ctx
+    $wait = @{ Read = { @(Get-AcrossSyncChains -Ctx $Ctx | Where-Object { @($_.Files).Count -gt 1 }).Count }; Done = { param($a) "$($a[0])" -eq '0' }
+        Seconds = 60 * $minutes; PollSeconds = 10 }
+    try { $left = "$(@(Wait-ForValue @wait -Patient)[0])" } catch { $left = '?' }
+    if ($left -ne '0') { Write-Line 'WARN' "Hyper-V has not put all changes of $($Ctx.Name) back into its disks after $minutes minutes." }
+}
+
+# The end of the line of a VM that stayed, when it ran before and does not run now, or ''.
+function Get-AcrossSyncOffEnd {
+    param($Ctx)
+    if (-not $Ctx.WhileOn -or "$($Ctx.StateBefore)" -ne 'Running') { return '' }
+    try { $state = "$((Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)").State)" } catch { return '; whether it runs could not be read' }
+    if ($state -eq 'Running') { return '' }
+    return "; it ran before, and is $state now: start it there"
+}
+
 # Takes the copy of a VM away that was not cut over. Files stay when a VM stands on them by now, or can (Get-MoveCopyTakenText). Nothing is done once
 # the VM was about to be registered on the other node: the cut-over itself has cleaned up then, or the copy is the VM.
 function Clear-AcrossSync {
@@ -22,6 +42,7 @@ function Clear-AcrossSync {
     $Ctx.Sync.Gone = $true
     $points = Clear-AcrossSyncPoints -Ctx $Ctx
     if ($points) { Write-Line 'INFO' $points }
+    if ($Ctx.Sync.Full) { Wait-AcrossBack -Ctx $Ctx }
     $taken = Get-MoveCopyTakenText -Plan $Ctx.Plan
     if ($taken) { Write-Line 'WARN' $taken; return }
     $left = @(Remove-MoveCopies -List @($Ctx.Sync.Files))

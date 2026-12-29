@@ -9,7 +9,9 @@
 function Get-AcrossChanged {
     param($Ctx, $Vm)
     if (-not $Ctx.Sync) { return (Get-MoveCopyChanged -Plan $Ctx.Plan -Vm $Vm) }
-    if ("$($Vm.State)" -ne 'Running') { return "$($Ctx.Name) ran while it was copied, and is $($Vm.State) now" }
+    if ("$($Vm.State)" -ne 'Running') {
+        return "$($Ctx.Name) ran while it was copied, and is $($Vm.State) now: start it on $($Ctx.Node.Name), then try again"
+    }
     $else = @(Get-AcrossElsePoints -Ctx $Ctx -Vm $Vm)
     if ($else.Count -gt 0) { return "$($Ctx.Name) has a checkpoint that is not the wizard's ($($else -join ', ')): delete it first" }
     $other = Get-AcrossSyncOther -Ctx $Ctx -Chains @(Get-AcrossSyncChains -Ctx $Ctx)
@@ -25,15 +27,24 @@ function Wait-AcrossFileFree {
     $null = Wait-ForValue -Read $look -Done { param($a) "$($a[0])" -eq 'free' } -Seconds ([int]$Ctx.Cfg.SettleSeconds) -PollSeconds 1
 }
 
-# The last changes of a VM that is off now: the files that it wrote to until then. After this everything that its old disks hold is in the copy.
+# The last changes of a VM that is off now: the files that it wrote to until then. After this everything that its old disks hold is in the copy. A server
+# that is silent for a moment is asked again, for the copy of hours would be thrown away after an error. The time of a file is taken before its read: a
+# start and a stop in the middle of it change that time, and Assert-AcrossStill reads such a file once more.
 function Copy-AcrossLastChanges {
     param($Ctx)
-    $chains = @(Get-AcrossSyncChains -Ctx $Ctx)
+    $chains = @(Get-MoveSourceAnswer -Plan $Ctx.Plan -Ask { Get-AcrossSyncChains -Ctx $Ctx })
     $other = Get-AcrossSyncOther -Ctx $Ctx -Chains $chains
-    if (-not $other) { $other = Get-AcrossPieceOther -Ctx $Ctx -UpTo $script:AcrossSync.Again }
+    if (-not $other) { $other = Get-MoveSourceAnswer -Plan $Ctx.Plan -Ask { Get-AcrossPieceOther -Ctx $Ctx -UpTo $script:AcrossSync.Again } }
     if ($other) { throw $other }
-    foreach ($disk in $chains) { Wait-AcrossFileFree -Ctx $Ctx -Open (ConvertTo-MoveCopyPath -Fqdn "$($Ctx.Plan.From)" -Path $disk.Files[-1]) }
-    $null = Copy-AcrossSyncFiles -Ctx $Ctx -Still @($chains | ForEach-Object { Get-AcrossUncopied -Ctx $Ctx -Chain $_ }) -Quick
+    $times = @{}
+    $still = @($chains | ForEach-Object { Get-AcrossUncopied -Ctx $Ctx -Chain $_ })
+    foreach ($one in $still) {
+        $open = ConvertTo-MoveCopyPath -Fqdn "$($Ctx.Plan.From)" -Path $one.Path
+        Wait-AcrossFileFree -Ctx $Ctx -Open $open
+        $times[$one.Path] = Get-MoveFileTime -Path $open
+    }
+    $null = Copy-AcrossSyncFiles -Ctx $Ctx -Still $still -Quick
+    foreach ($file in @($Ctx.Sync.Files | Where-Object { $times.ContainsKey("$($_.Source)") })) { $file.Written = $times["$($file.Source)"] }
 }
 
 # Makes copied files a chain on the node that takes the VM ($Files: the first disk, then its changes, as paths there). Each file with changes says itself
@@ -88,13 +99,22 @@ function Remove-AcrossSyncPoints {
     return $true
 }
 
-# Throws when somebody started the VM at its old place after its last changes were copied: what it writes then is in no copy.
+# Why the VM is not as it was when its last changes were copied, or '': somebody started it at its old place, and what it writes then is in no copy.
+function Get-AcrossNotStill {
+    param($Ctx)
+    $vm = Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)"
+    if (-not $vm) { return "$($Ctx.Name) is not on $($Ctx.Node.Name) any more" }
+    if ("$($vm.State)" -ne 'Off') { return "$($Ctx.Name) was started on $($Ctx.Node.Name) during its cut-over (it is $($vm.State) now)" }
+    $else = @(Get-AcrossElsePoints -Ctx $Ctx -Vm $vm)
+    if ($else.Count -gt 0) { return "$($Ctx.Name) has a checkpoint that is not the wizard's ($($else -join ', '))" }
+    return (Get-AcrossPieceOther -Ctx $Ctx -UpTo $script:AcrossSync.Again)
+}
+
+# Throws when that is so. A server that is silent for a moment is asked again.
 function Assert-AcrossStill {
     param($Ctx)
-    $state = "$((Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)").State)"
-    if ($state -ne 'Off') { throw "$($Ctx.Name) was started on $($Ctx.Node.Name) during its cut-over (it is $state now)" }
-    $other = Get-AcrossPieceOther -Ctx $Ctx -UpTo $script:AcrossSync.Again
-    if ($other) { throw $other }
+    $why = Get-MoveSourceAnswer -Plan $Ctx.Plan -Ask { Get-AcrossNotStill -Ctx $Ctx }
+    if ($why) { throw $why }
 }
 
 # For how many minutes Hyper-V may put the changes into the old disks: some, and what their size takes on slow disks. The VM is off for that time.
@@ -132,17 +152,26 @@ function Wait-AcrossFlat {
     throw "Hyper-V has not put the changes into the old disks of $($Ctx.Name) after $minutes minutes"
 }
 
+# Puts the changes into the old disks, and waits for the end of it. An order whose answer was lost is given again: it is none when it was carried out.
+function Invoke-AcrossOldMerge {
+    param($Ctx)
+    $null = Get-MoveSourceAnswer -Plan $Ctx.Plan -Ask { Remove-AcrossSyncPoints -Ctx $Ctx }
+    Wait-AcrossFlat -Ctx $Ctx
+}
+
 # What is registered on the other node: the configuration as it is now, copied and compared here, and the disks, which are there already. The old disks
 # are noted with their size of now, for Hyper-V has just put the changes into them: when somebody starts the VM at its old place after this, its move
 # ends with nothing moved (Get-MoveCopyStale).
 function Get-AcrossCutList {
     param($Ctx)
-    $vm = Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)"
-    $config = @(Get-MoveCopyList -Plan $Ctx.Plan -ConfigFolder "$($vm.ConfigurationLocation)" | Where-Object { $_.Kind -eq 'configuration' })
-    $Ctx.Sync.Files = @($Ctx.Sync.Files) + $config
     $disks = @($Ctx.Sync.Disks | ForEach-Object { $_.Pieces[0] })
-    foreach ($disk in $disks) { $disk.Merged = $true; $disk.Bytes = Get-MoveFileLength -Path $disk.From }
-    $null = Copy-MoveFiles -List $config -Cfg $Ctx.Cfg
+    $config = @(Get-MoveSourceAnswer -Plan $Ctx.Plan -Ask {
+            $vm = Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)"
+            foreach ($disk in $disks) { $disk.Merged = $true; $disk.Bytes = Get-MoveFileLength -Path $disk.From }
+            Get-MoveCopyList -Plan $Ctx.Plan -ConfigFolder "$($vm.ConfigurationLocation)" | Where-Object { $_.Kind -eq 'configuration' }
+        })
+    $Ctx.Sync.Files = @($Ctx.Sync.Files) + $config
+    foreach ($file in $config) { $null = Copy-AcrossSyncFile -Ctx $Ctx -File $file -Tries 3 -Wait 5 -Look $false }
     $stale = Get-MoveCopyStale -Plan $Ctx.Plan -Cfg $Ctx.Cfg -List $disks
     if ($stale) { throw $stale }
     return @($config) + @($disks)
@@ -170,7 +199,7 @@ function Invoke-AcrossCutSteps {
         Copy-AcrossLastChanges -Ctx $Ctx
         Merge-AcrossCopies -Ctx $Ctx
         Assert-AcrossStill -Ctx $Ctx
-        if (Remove-AcrossSyncPoints -Ctx $Ctx) { Wait-AcrossFlat -Ctx $Ctx }
+        Invoke-AcrossOldMerge -Ctx $Ctx
         $list = @(Get-AcrossCutList -Ctx $Ctx)
         $Run.Stage = 'importing'
         # from here on the copy can be the VM: only the undo below may take it away
@@ -204,7 +233,7 @@ function Get-AcrossMemoryStop {
 # Throws when something stands against the cut-over. Asked at its begin, and again right before the shut-down. Nothing was moved then, and the copy stays.
 function Assert-AcrossCut {
     param($Ctx)
-    $stop = @(@(Get-AcrossGoStop -Ctx $Ctx) + @(Get-AcrossMemoryStop -Ctx $Ctx) | Where-Object { $_ })
+    $stop = @(@(Get-AcrossGoStop -Ctx $Ctx) + @(Get-AcrossMemoryStop -Ctx $Ctx) + @(Get-AcrossMergeStop -Ctx $Ctx) | Where-Object { $_ })
     if ($stop.Count -gt 0) { throw "$($stop -join '; '). Nothing was moved: $($Ctx.Name) stays where it is, and its copy stays too." }
 }
 
@@ -216,22 +245,6 @@ function Copy-AcrossNewest {
     if ($short) { Write-Line 'WARN' "${short}: its newest changes are copied only once it is off."; return $short }
     Invoke-AcrossSyncRounds -Ctx $Ctx -Max $script:AcrossSync.Rounds
     return ''
-}
-
-# Asks before a cut-over in which the VM would be off for long: it writes more in one round than is copied in a moment (a busy database), or nobody knows how
-# much there is to copy ($Short: why). Returns $true to go on; what was written while the question waited is copied first then.
-function Confirm-AcrossLong {
-    param($Ctx, [string]$Short)
-    $last = [int64]$Ctx.Sync.Last
-    if (-not $Short -and $last -le $script:AcrossSync.Large) { return $true }
-    $sum = $Ctx.Sync.Sum
-    $rate = [math]::Max([double]1, [double]$sum.Bytes / [math]::Max([double]1, [double]$sum.Copy + [double]$sum.Back))
-    $time = Format-LongTime ($last / $rate)
-    $why = @("In the last round it had written $(Format-MoveFileSize $last). That much takes about $time to copy while it is off, and some time",
-        'more to be put into its disks. With n, or Enter, it runs on and its copy stays: try again when it writes less.')
-    if (-not (Read-YesNo -Question "$($Ctx.Name) writes a lot now, and would be off for longer. Cut it over all the same?" -Why $why)) { return $false }
-    if (-not $Short) { Invoke-AcrossSyncRounds -Ctx $Ctx -Max 1 }
-    return $true
 }
 
 # Whether the copy of a VM is still there to be cut over: it was not taken away, and it is not the VM yet.
@@ -248,7 +261,7 @@ function Invoke-AcrossCut {
     if (-not (Test-AcrossCopyThere -Ctx $Ctx)) { throw 'its copy is not there any more: choose this step once more, and the VM is copied anew' }
     Assert-AcrossCut -Ctx $Ctx
     $short = Copy-AcrossNewest -Ctx $Ctx
-    $go = Confirm-AcrossLong -Ctx $Ctx -Short $short
+    $go = Confirm-AcrossLonger -Ctx $Ctx -Short $short
     if (-not $go) { throw "$($Ctx.Name) is not cut over now, by your answer. It runs on, and its copy stays." }
     Assert-AcrossCut -Ctx $Ctx
     $run = @{ Stage = 'stopping'; Ended = $false; Error = ''; Undo = ''; Off = 'shut down' }
