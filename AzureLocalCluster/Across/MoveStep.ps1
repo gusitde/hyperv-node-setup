@@ -15,7 +15,7 @@ $script:AcrossShutWords = @('A VM moves from one Azure Local system to the other
 function New-ChapterTwoRealStep16x4 {
     param($Data)
     $step = @{ Id = "$($Data.Id)"; Name = "$($Data.Name)"; Marks = @($Data.Marks); What = @($Data.What); Why = @($Data.Why); Risk = @($Data.Risk)
-        Command = "$($Data.Command)"; Changes = 'both clusters'; Ask = "$($Data.Ask)"; Data = @{ Reads = "$($Data.Reads)"; Run = $null } }
+        Command = "$($Data.Command)"; Changes = 'both clusters'; Ask = "$($Data.Ask)"; OnNo = 'skip'; Data = @{ Reads = "$($Data.Reads)"; Run = $null } }
     $step.Ready = { param($c, $s) Get-AcrossMoveLeftOut -Ctx $c }
     $step.Action = { param($c, $s) Invoke-AcrossMoveStep -Ctx $c -Step $s }
     $step.Check = { param($c, $s) Test-AcrossMoveStep -Step $s }

@@ -92,7 +92,7 @@ function Invoke-AcrossCheck {
     $Ctx.Plan = $plan
     $plan.Twins = @(Get-MoveNameTwins -Places $Ctx.Cfg.Places -Id "$($Ctx.Id)" -Name "$($Ctx.Name)")
     Set-MoveCopyAsked -Plan $plan -State $Ctx.StateBefore
-    $Ctx.Reasons = @($Ctx.Reasons) + @(Get-AcrossOneYesReasons -Ctx $Ctx -Plan $plan)
+    $Ctx.Reasons = @($Ctx.Reasons) + @(Get-AcrossOneYesReasons -Ctx $Ctx -Plan $plan) + @(Get-AcrossSyncReasons -Ctx $Ctx -Vm $vm)
     Set-AcrossCarried -Ctx $Ctx
     Write-AcrossPlan -Ctx $Ctx
     if ($Ctx.Reasons.Count -eq 0) { Read-AcrossNetBefore -Ctx $Ctx }
@@ -159,7 +159,7 @@ function Get-AcrossGoStop {
     }
     $vm = Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)"
     if ([bool]$vm.IsClustered) { $why += "$($Ctx.Name) has a cluster role again" }
-    $why += @(Get-MoveCopyChanged -Plan $Ctx.Plan -Vm $vm | Where-Object { $_ })
+    $why += @(Get-AcrossChanged -Ctx $Ctx -Vm $vm | Where-Object { $_ })
     return ($why -join '; ')
 }
 

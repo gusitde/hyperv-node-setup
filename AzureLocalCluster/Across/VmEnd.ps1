@@ -107,6 +107,7 @@ function Close-AcrossMoved {
     if ($kept.Count -gt 0) { $text += "; its old disk files stay on ${at}: $($kept -join '; ')" }
     $text += Get-MoveOthersText -Others $Ctx.Where.Unasked
     if ($Ctx.Entry) { $null = Close-AcrossEntry -Entry $Ctx.Entry -Result $text -Seconds $Ctx.Seconds -Kept $kept -Sum $Ctx.Sum }
+    $Run.Scan.Moved = @($Run.Scan.Moved) + @("$($Ctx.Id)")
     Add-AcrossResult -Run $Run -Name $Ctx.Name -On "$($Ctx.Scan.Node.Name)" -Kind $kind -Text $text -Seconds $Ctx.Seconds
 }
 
@@ -116,6 +117,7 @@ function Close-AcrossMoved {
 # $Open: why its entry in the record stays open (Get-AcrossOpenEnd), or ''.
 function Close-AcrossStayed {
     param($Run, $Ctx, [string]$Word, [string]$Open = '')
+    if (-not $Word -and $Ctx.Sync -and $Ctx.Sync.Full) { $Word = "its copy was given up: $($Ctx.Sync.Full)" }
     $text = 'not moved'
     if ($Word) { $text = "not moved: $Word" }
     $kind = 'no'
@@ -123,7 +125,9 @@ function Close-AcrossStayed {
     $care = Restore-AcrossCare -Ctx $Ctx
     if ($care -like '*WITHOUT*' -and $Ctx.RoleRemoved) { $kind = 'failed' }
     if ($Ctx.OneYes) { $care += Start-AcrossCutOff -Ctx $Ctx }
-    $text += $care + (Get-AcrossOffEnd -Ctx $Ctx) + (Get-MoveOthersText -Others $Ctx.Where.Unasked) + $Open
+    $off = Get-AcrossSyncOffEnd -Ctx $Ctx
+    if ($off) { $kind = 'failed' }
+    $text += $care + $off + (Get-AcrossOffEnd -Ctx $Ctx) + (Get-MoveOthersText -Others $Ctx.Where.Unasked) + $Open
     if ($Ctx.Entry -and -not $Open) { $null = Close-AcrossEntry -Entry $Ctx.Entry -Result $text }
     Add-AcrossResult -Run $Run -Name $Ctx.Name -On "$($Ctx.Node.Name)" -Kind $kind -Text $text -Why @($Ctx.Reasons)
 }
@@ -154,6 +158,7 @@ function Complete-AcrossVm {
     if ($clear -and -not $open -and "$($places[0])" -eq "$($Ctx.Scan.Node.Name)") { Close-AcrossMoved -Run $Run -Ctx $Ctx -Word $word; return }
     if ($clear -and "$($places[0])" -eq "$($Ctx.Node.Name)") { Close-AcrossStayed -Run $Run -Ctx $Ctx -Word $word -Open $open; return }
     if ($Ctx.Entry -and -not $open) { $open = '; its entry in the record stays open' }
+    if ($Ctx.WhileOn -and $Ctx.RoleRemoved) { $open += "; its cluster role in $($Ctx.Scan.From.Name) was removed by task V.2" }
     $said = "$($Ctx.Name) is $(Get-MoveWhereText -Where $where)$(Get-AcrossMuteEnd -Where $where)$open"
     Write-Line 'WARN' "$said. Look for it before anything else is done with it."
     $kind = 'no'

@@ -35,7 +35,7 @@ Describe 'Chapter 2 as a dry run' {
                 @($step.Why).Count | Should -BeGreaterThan 0 -Because "$($step.Id) Why"
             }
         }
-        @($entries | ForEach-Object { @($_.Tasks).Count } | Measure-Object -Sum).Sum | Should -Be 77
+        @($entries | ForEach-Object { @($_.Tasks).Count } | Measure-Object -Sum).Sum | Should -Be 78
     }
 
     It 'S-C2DRY-2: a task with a typed word other than yes names what is typed, and a task without a question has no word' {
@@ -109,12 +109,12 @@ Describe 'Chapter 2 as a dry run' {
         foreach ($data in @(Get-ChapterTwoEntries | ForEach-Object { $_.Tasks })) { (New-ChapterTwoStep -Data $data).Action | Should -BeNullOrEmpty }
         $ids = @(Get-ChapterTwoEntries | ForEach-Object { $_.Tasks } | ForEach-Object { "$($_.Id)" })
         $real = @($ids | Where-Object { Test-Path -LiteralPath "function:New-ChapterTwoRealStep$($_ -replace '\.', 'x')" })
-        $whole = [ordered]@{ '7' = 8; '8' = 8; '9' = 4; '10' = 5; '11' = 6; '12' = 3; '13' = 7; '14' = 9; '15' = 6; '16' = 4 }
+        $whole = [ordered]@{ '7' = 8; '8' = 8; '9' = 4; '10' = 5; '11' = 6; '12' = 3; '13' = 7; '14' = 9; '15' = 6; '16' = 5 }
         $want = @(foreach ($step in $whole.Keys) { foreach ($n in 1..$whole[$step]) { "$step.$n" } })
         $want += @('18.1', '18.2', '18.3', '18.4', '18.7') + @($global:HVRealMore)
         $real | Should -Be @($want | Sort-Object { [version]$_ })
         $verbs = 'Remove|Set|Add|Clear|Stop|Suspend|Resume|Register|Unregister|Disable|Enable|Grant|Rename|Install|Restart|Invoke|Move|Copy|New'
-        $verbs += '|Mount|Dismount|Reset|Update'
+        $verbs += '|Mount|Dismount|Reset|Update|Checkpoint|Merge'
         # The wizard's own functions with such a verb: Clear-PendingInput drops keys that were typed ahead of a question.
         $ours = @('Clear-PendingInput', 'Add-ServerReportPart', 'Invoke-ServerReportStep', 'Add-FirewallListRows', 'Add-SwitchReportParts',
             'New-SwitchSettingRow', 'New-SwitchCheckRow', 'Add-ResultPart', 'Invoke-ResultStep', 'Invoke-GiveAboutStep', 'Invoke-ServersStep',

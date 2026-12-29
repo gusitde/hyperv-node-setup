@@ -104,6 +104,14 @@ function Get-AcrossKeptNames {
     return @($paths | Where-Object { Test-AcrossPathIn -Path "$_" -Places @($Folder) } | ForEach-Object { ("$_" -split '\\')[-1] })
 }
 
+# Whether a file holds changes of one of these disks, as a checkpoint makes it: <the disk>_<an id>.avhdx. Option B copies such files.
+function Test-AcrossChanges {
+    param([string]$File, [string[]]$Disks)
+    if ("$File" -notmatch '\A(.+)_[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\.avhdx?\z') { return $false }
+    $of = $Matches[1]
+    return (@($Disks | Where-Object { [System.IO.Path]::GetFileNameWithoutExtension("$_") -eq $of }).Count -gt 0)
+}
+
 # The files of a folder that no VM uses, by what the records say of them: @{ Kept; Copy; Other }. Kept: an old disk file that an
 # earlier move of the VM left there ($Kept: their names). Copy: a file that the copy of the VM brings there: its disks by their
 # names ($Disks), its configuration by its id. Other: nobody knows it: it is never to be deleted with the others.
@@ -112,7 +120,7 @@ function Split-AcrossFolder {
     $out = @{ Kept = @(); Copy = @(); Other = @() }
     foreach ($file in @($Files | Where-Object { $_ })) {
         $of = 'Other'
-        if ($Disks -contains $file -or $file -like "$Id.*") { $of = 'Copy' }
+        if ($Disks -contains $file -or $file -like "$Id.*" -or (Test-AcrossChanges -File $file -Disks $Disks)) { $of = 'Copy' }
         if ($Kept -contains $file) { $of = 'Kept' }
         $out[$of] += $file
     }

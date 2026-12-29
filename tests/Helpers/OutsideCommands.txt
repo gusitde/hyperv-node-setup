@@ -7,6 +7,7 @@ Add-VMDvdDrive
 Add-VMMigrationNetwork
 Add-VMNetworkAdapter
 azcmagent
+Checkpoint-VM
 Clear-Disk
 Compare-VM
 Confirm-SecureBootUEFI
@@ -158,6 +159,7 @@ Invoke-CimMethod
 Invoke-Command
 Join-Path
 Measure-Object
+Merge-VHD
 Mount-DiskImage
 Mount-VHD
 Mount-WindowsImage
@@ -220,6 +222,7 @@ Set-NetAdapterAdvancedProperty
 Set-NetIPInterface
 Set-Partition
 Set-StoragePool
+Set-VHD
 Set-VM
 Set-VMDvdDrive
 Set-VMFirmware
@@ -243,6 +246,7 @@ Suspend-ClusterNode
 Test-Connection
 Test-NetConnection
 Test-Path
+Test-VHD
 Unblock-File
 Unregister-ScheduledTask
 Update-AzConfig

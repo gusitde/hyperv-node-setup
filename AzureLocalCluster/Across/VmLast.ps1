@@ -208,7 +208,9 @@ function Remove-AcrossOldFiles {
     try {
         foreach ($file in $there) { Remove-Item -LiteralPath $file.Open -Force -ErrorAction Stop; $done += "$($file.Path)" }
         $folders = @($now | ForEach-Object { [System.IO.Path]::GetDirectoryName("$($_.Open)") })
-        if ("$($Ctx.FromFolder)") { $folders += ConvertTo-MoveCopyPath -Fqdn "$($Ctx.Node.Fqdn)" -Path (Join-Path "$($Ctx.FromFolder)" 'Virtual Machines') }
+        foreach ($own in @('Virtual Machines', 'Snapshots' | Where-Object { "$($Ctx.FromFolder)" })) {
+            $folders += ConvertTo-MoveCopyPath -Fqdn "$($Ctx.Node.Fqdn)" -Path (Join-Path "$($Ctx.FromFolder)" $own)
+        }
         $Ctx.Folders = @(Remove-AcrossEmptyFolders -Name $Ctx.Name -Folders $folders)
     }
     finally { $Ctx.KeptLeft = @($there | Where-Object { $done -notcontains "$($_.Path)" } | ForEach-Object { "$($_.Path)" }) }
