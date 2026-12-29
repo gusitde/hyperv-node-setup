@@ -45,8 +45,9 @@ flowchart LR
 
 1. Answer `n` at the question for option A and `y` at the one for option B, and mark the VMs.
 2. One `y` covers the first part for all of them: each leaves the care of its old cluster and is copied while it runs. That can
-   take the night. Until its cut-over no cluster starts it again when its server fails, and its backup stays paused.
-3. When all copies are made, press a key. For each VM the wizard then asks "Cut ... over ...? It goes off for about ...". Answer within
+   take the night. Until its cut-over no cluster starts it again when its server fails. For that time its backup stays paused,
+   no job deletes checkpoints, and no server of the old cluster is restarted.
+3. When all copies are made, press Enter. For each VM the wizard then asks "Cut ... over ...? It goes off for about ...". Answer within
    hours, not days: what the VM writes meanwhile lies on its old volume. With `y` it goes off, and runs on the new cluster after that.
    A VM that wrote little is off for about two minutes, a busy one for longer. When something fails, it is started again where it was.
 4. "Delete the old disk files ...?": **Enter** keeps them. They are the way back.
