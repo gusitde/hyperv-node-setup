@@ -171,7 +171,7 @@ cluster (Azure Local 22H2 or later) and on this server. The wizard runs on this 
   clusters**. It needs no right of a domain administrator. **It is not in the group Protected Users:** Windows ends the
   sign-in of such an account at other servers after four hours, in the middle of a copy too, and the VM stays off then.
   The wizard says so, and asks, before it copies a VM with such an account.
-- This server is a node of neither cluster. Step 5 refuses such a server, step 16 does not, and a move goes wrong then.
+- This server is a node of neither cluster. Steps 5 and 16 refuse such a server.
 - This server reaches every node of both clusters. Letter C and the scan of step 16 name a node that they could not
   read, and why. The server that was taken out for the new cluster often still stands in the list of the old one, as
   down. When both clusters name the same service tag for it, line X-3 of the scan says which server it is by now, and
