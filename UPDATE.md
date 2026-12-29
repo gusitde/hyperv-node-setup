@@ -184,7 +184,7 @@ cluster (Azure Local 22H2 or later) and on this server. The wizard runs on this 
   through a node that the old cluster shows as up, never by the name of a server alone.
 - There is a backup of every VM that you can restore.
 - **Look some days before, for some VMs need work first.** For the VMs of the old cluster choose 16, and answer n to
-  "Mark the VMs that move to the other cluster, and move them?". Up to there it changes neither cluster; on this server
+  both questions that offer to move VMs (option A, then option B). Up to there it changes neither cluster; on this server
   it asks whether it may install the cluster commands of Windows, when they are missing. The page
   `HyperV-Node.cluster-move.html` says for every VM what is held against its move. For the VMs on this server choose 5,
   then "Move VMs from this server to the cluster", read the list, and leave it without a mark (Cancel, or Esc in a
