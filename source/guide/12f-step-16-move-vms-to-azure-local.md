@@ -5,7 +5,7 @@ Step 16 moves the VMs of an old Azure Local cluster (22H2 or later) straight to 
 
 For the day itself there is one page with a list to tick off: `MOVE-VMS.md` in the repository of the wizard, https://github.com/gusitde/hyperv-node-setup. This chapter says what each task does.
 
-**What it needs.** This server is a node of neither cluster: step 16 does not refuse one, and a move goes wrong then. It reaches every node of both clusters. Your account is an administrator of this server and of every one of those nodes, and it is not in the group Protected Users: Windows ends the sign-in of such an account at other servers after four hours, in the middle of a copy too. You sit at the console or use Remote Desktop, and no policy ends your session when it is idle or disconnected. The server does not have to be a Hyper-V host.
+**What it needs.** This server is a node of neither cluster: the scan stops on one. It reaches every node of both clusters. Your account is an administrator of this server and of every one of those nodes, and it is not in the group Protected Users: Windows ends the sign-in of such an account at other servers after four hours, in the middle of a copy too. You sit at the console or use Remote Desktop, and no policy ends your session when it is idle or disconnected. The server does not have to be a Hyper-V host.
 
 ### A run of step 16 on one page
 

@@ -1,6 +1,6 @@
 # The wizard in flow charts
 
-Four charts, from the whole way down to what happens to one VM. They show version 2.8.1.
+Four charts, from the whole way down to what happens to one VM. They show version 2.9.0.
 
 1. [The whole way: eighteen steps](#1-the-whole-way-eighteen-steps)
 2. [A run of step 16](#2-a-run-of-step-16)

@@ -1,12 +1,12 @@
 # Move the VMs to the new cluster: step 16 alone, on one page
 
-For the administrator who moves the VMs of an old Azure Local cluster (22H2 or later) to a new one, with version 2.8.1 of
+For the administrator who moves the VMs of an old Azure Local cluster (22H2 or later) to a new one, with version 2.9.0 of
 the wizard. No other step has to run before step 16, and none after it. It reads both clusters itself, shows the VMs
-that it finds, and moves the ones that you mark, one after the other. A VM is off while it is copied, and only then.
+that it finds, and moves the ones that you mark, one after the other. In option A a VM is off while it is copied. In option B it is
+copied while it runs, and is off for about a minute: see "Option B" below.
 
 The reasons, and everything that can come up, are in [UPDATE.md](UPDATE.md), "From the old cluster to a new one that is there already". What
-each task does is in [the guide's chapter on step 16](source/guide/12f-step-16-move-vms-to-azure-local.md) (written after 2.8.1: the
-`GUIDE.html` in that zip does not have it yet), and as charts in [docs/FLOW-CHARTS.md](docs/FLOW-CHARTS.md).
+each task does is in [the guide's chapter on step 16](source/guide/12f-step-16-move-vms-to-azure-local.md), and as charts in [docs/FLOW-CHARTS.md](docs/FLOW-CHARTS.md).
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{'fontFamily':'Segoe UI, Helvetica, Arial, sans-serif','fontSize':'14px','lineColor':'#64748b','primaryTextColor':'#0f172a','edgeLabelBackground':'#f8fafc'}}}%%
@@ -27,7 +27,7 @@ flowchart LR
 
 - [ ] You are signed in with an account that is an administrator of this server and of every node of both clusters. It is
       not in the group Protected Users.
-- [ ] This server is a node of neither cluster. Step 16 does not stop you there, and a move goes wrong then.
+- [ ] This server is a node of neither cluster. The scan of step 16 stops on one.
 - [ ] You sit at the console or use Remote Desktop. No policy signs you out when you are idle or disconnected, the usual
       case at night, and no automatic restart for updates comes to this server or to a node in these days.
 - [ ] The names of all VMs of the old cluster are written down, one name in each line, in a text file
@@ -38,10 +38,24 @@ flowchart LR
 - [ ] You know which VMs have a network card with a dynamic hardware address (MAC). It gets another address at the new place, and
       with DHCP often another IP address. The check of the VM (V.1) says so; the line at the end does not.
 - [ ] Everybody who could start a VM on the old cluster knows: not while it is copied, and never after it was moved.
-- [ ] The wizard is there in version 2.8.1, and it is open in one window only. New on this server: see "On a server" in the
+- [ ] The wizard is there in version 2.9.0, and it is open in one window only. New on this server: see "On a server" in the
       [README](README.md#on-a-server). There already in an older version: letter U, see [UPDATE.md](UPDATE.md).
 
+## Option B: the VM runs while it is copied
+
+1. Answer `n` at the question for option A and `y` at the one for option B, and mark the VMs.
+2. One `y` covers the first part for all of them: each leaves the care of its old cluster and is copied while it runs. That can
+   take the night. Until its cut-over no cluster starts it again when its server fails, and its backup stays paused.
+3. For each VM the wizard then asks "Cut ... over ...?" The question can wait. With `y` the VM is off for about a minute, and runs on the
+   new cluster after that. When something fails, it is started again where it was.
+4. "Delete the old disk files ...?": **Enter** keeps them. They are the way back.
+
+The old volume needs 20 GB free, and the memory of the VM on top. Measured on real servers at 1 Gbps: 27 GB copied and compared in 10
+minutes, off for 40 seconds. Not measured yet: a VM of several TB, and a busy database.
+
 ## How much fits into a night
+
+This is for option A, where a VM is off for its whole copy.
 
 At 1 Gbps between the servers, 100 GB are about 35 minutes. Each VM is off for its own size only.
 
@@ -69,7 +83,7 @@ With 10 Gbps on all three servers it is faster, but not ten times: every file is
 | The wizard asks | You answer |
 |---|---|
 | "Install the cluster commands ...?", only when Windows lacks them here | `y` |
-| "Mark the VMs that move to the other cluster, and move them?" | `y`, then mark the VM |
+| "Option A, each VM is off while it is copied: ...?" | `y`, then mark the VM. For option B `n`: its question comes next |
 | "Move these ... with no further question?", only once a first VM has moved well | **Enter** as long as you want every question |
 | "Shut running VMs down for their move?" | `y` |
 | "... was NOT made in Azure: move it?" | `yes`, when you know that it was not |

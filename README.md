@@ -24,7 +24,7 @@ browser from the unzipped folder. When you only move VMs from one Azure Local cl
   <br><sub>The first page, from a stored run on the stand-in server. All names are made up.</sub>
 </p>
 
-**At a glance** (`V 2.8.1`): eighteen steps in two chapters, chosen by number on one first page,
+**At a glance** (`V 2.9.0`): eighteen steps in two chapters, chosen by number on one first page,
 every change a task of its own with its command, a sizing report on one page that needs no internet, four pages to read
 before the first run, thirteen stored end-to-end runs, 65 numbered lab checks (L1 to L65) and more
 than 7,600 automated tests that need no server.
@@ -281,14 +281,14 @@ cluster, or takes one that stands already, and moves every VM to it. Its chapter
 chapter 2 keeps, and which of its tasks are real, are in
 [Chapter 2: build the new Azure Local cluster](#chapter-2-build-the-new-azure-local-cluster) below.
 
-1. Download `HyperV-Node-Setup-2.8.1.zip` from the
+1. Download `HyperV-Node-Setup-2.9.0.zip` from the
    [releases page](https://github.com/gusitde/hyperv-node-setup/releases). Each release holds
    `HyperV-Node-Setup-<version>.zip`, with its SHA-256 in the release notes. A version that has not
    yet run on a real server is marked as a pre-release there.
 2. Compare the SHA-256 before you unzip. If it is not the same, do not use the file.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.8.1.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.9.0.zip -Algorithm SHA256
    ```
 
 3. If Windows shows **Unblock** in the properties of the zip, check it before you unzip. Unzip it and
@@ -318,7 +318,7 @@ notes of the steps, the scan, the reports and the records next to the script. Th
 them, so the steps you have done stay done. It changes nothing on the server but the folder of the
 wizard.
 
-For the update from 2.8.0, 2.7.0, 2.6.1, 2.6.0, 2.5.2, 2.5.1 or 2.5.0 to 2.8.1 there is a page of its own, with what the screen shows at each
+For the update from 2.8.1, 2.8.0, 2.7.0, 2.6.1, 2.6.0, 2.5.2, 2.5.1 or 2.5.0 to 2.9.0 there is a page of its own, with what the screen shows at each
 task, how to go back, what to do when it stops, and how to go on when your new cluster was built without the wizard:
 [UPDATE.md](UPDATE.md).
 
@@ -371,7 +371,7 @@ of them by SHA-256, and read every other file before and after to show that it w
 last lines say so. For example, on a server where the wizard had saved 97 files:
 
 ```
-  OK    C:\Program Files\HyperV-Node-Setup holds version 2.8.1 now: 477 file(s) of the wizard, each the same as in this folder (SHA-256).
+  OK    C:\Program Files\HyperV-Node-Setup holds version 2.9.0 now: 483 file(s) of the wizard, each the same as in this folder (SHA-256).
   OK    97 other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.migration.html, HyperV-Node.moves.json, ..., and 84 log and support file(s).
 ```
 
@@ -691,6 +691,9 @@ a server in the field, and each is a line that the wizard reads before it acts:
   answered with the name of the node or the service tag of the server, typed.
 
 **What changed, newest first**
+
+- **28 December 2026 (2.9.0): step 16 can copy a VM while it runs.** Option B (task 16.5) keeps a VM on during its copy; it is off only for its
+  last changes. Four moves on real servers, off for 36 to 62 seconds each. See "What is new" below.
 
 - **25 December 2026, night: the pages.** Flow charts ("Which way is yours?" above, and [docs/FLOW-CHARTS.md](docs/FLOW-CHARTS.md)), a chapter of the
   guide on step 16, and the stages of chapter 2 in the [deployment guide](DEPLOYMENT-GUIDE.md). The code is the one of 2.8.1. The guide and
@@ -1374,6 +1377,17 @@ with the release.
   byte, so the SHA-256 in the release notes can be made again from the repository at the tag.
 
 ## What is new
+
+**2.9.0: a VM is copied while it runs, and is off for about a minute**
+
+- **Option B of step 16: a VM is copied while it runs.** Up to now a VM was off for as long as its copy took: 47 minutes for
+  127 GB in our lab. In option B (task 16.5) it runs on while its disks are copied, and is off only for its last changes. Four
+  moves of Windows VMs with 23 and 27 GB on real servers: off for 36 to 62 seconds. You mark the VMs, they are copied one after the
+  other without a question, and then you say for each when it is cut over.
+- **When something fails in a cut-over, the VM is started again where it was,** and the copy is taken away. That happened once in
+  the lab, and the VM was back after 33 seconds.
+- **Option A, the move by copy, is as it was** (task 16.4). Answer `n` there, and option B is asked next.
+- **Step 16 refuses to run on a node of one of the two clusters.** A move from there went wrong at its end.
 
 **2.8.1: one yes for a whole list of VMs, and a first page that says done only for what was done**
 
