@@ -8,8 +8,8 @@ function New-AcrossSyncPoint {
     $before = @(Get-AcrossSyncChains -Ctx $Ctx)
     $other = Get-AcrossSyncOther -Ctx $Ctx -Chains $before
     if ($other) { throw $other }
-    $room = Get-AcrossSyncVolume -Ctx $Ctx
-    if ($room -and [double]$room.FreeGB -lt $script:AcrossSync.RoomGB / 2) { throw "$($room.Path) has only $(Format-GB $room.FreeGB) free for its changes" }
+    $short = Get-AcrossPointStop -Ctx $Ctx
+    if ($short) { throw $short }
     $name = "$($script:AcrossSync.Name) $(@($Ctx.Sync.Points).Count + 1)"
     # noted before the order: it can be carried out although its answer is lost
     $Ctx.Sync.Points = @($Ctx.Sync.Points) + $name
@@ -29,9 +29,12 @@ function Get-AcrossUncopied {
     foreach ($path in @($Chain.Files | Where-Object { $done -notcontains $_ })) { @{ Base = $Chain.Base; Path = $path } }
 }
 
-# A file that stands still as the copy takes it: the first file of a disk as the move lists it, a file with changes beside it.
+# A file that stands still as the copy takes it: the first file of a disk as the move lists it, a file with changes beside it. One whose copy failed before
+# keeps its entry, so that its half copy is found.
 function New-AcrossSyncFile {
     param($Ctx, $Still)
+    $known = @($Ctx.Sync.Files | Where-Object { $_ -and "$($_.Source)" -eq $Still.Path })[0]
+    if ($known) { return $known }
     $first = @($Ctx.Sync.List | Where-Object { "$($_.Source)" -eq $Still.Base })[0]
     if (-not $first) { throw "the disk $($Still.Base) of $($Ctx.Name) is not one that was checked" }
     if ($Still.Path -eq $Still.Base) { $first.Beside = $true; return $first }
@@ -40,16 +43,24 @@ function New-AcrossSyncFile {
         To = [System.IO.Path]::Combine([System.IO.Path]::GetDirectoryName($first.To), $leaf) }
 }
 
-# Copies one file and compares the copy, and tries that again when it fails: a network can be gone for a moment in a copy of hours. A half copy is deleted
-# before the next try. Returns what the copy came to (Copy-MoveFiles).
+# One try to copy a file and to compare the copy. A half copy of an earlier try is deleted first. $Look: the room of the old volume is looked at before it, and
+# once a minute while the file is copied.
+function Invoke-AcrossSyncTry {
+    param($Ctx, $File, [bool]$Look)
+    if ($Look) { Assert-AcrossSyncRoom -Ctx $Ctx; $script:MoveReadLook = { Watch-AcrossSyncRoom -Ctx $Ctx } }
+    if ($File.Made) { Remove-Item -LiteralPath $File.To -Force -ErrorAction SilentlyContinue }
+    try { return (Copy-MoveFiles -List @($File) -Cfg $Ctx.Cfg) } finally { $script:MoveReadLook = $null }
+}
+
+# Copies one file, and tries that again when it fails: a network can be gone for a moment in a copy of hours. A volume without room is no such fault.
+# Returns what the copy came to (Copy-MoveFiles).
 function Copy-AcrossSyncFile {
-    param($Ctx, $File, [int]$Tries, [int]$Wait)
+    param($Ctx, $File, [int]$Tries, [int]$Wait, [bool]$Look)
     for ($try = 1; $true; $try++) {
-        try { return (Copy-MoveFiles -List @($File) -Cfg $Ctx.Cfg) }
-        catch { if ($try -ge $Tries) { throw }; $why = (Get-MoveErrorLine $_).TrimEnd('.') }
+        try { return (Invoke-AcrossSyncTry -Ctx $Ctx -File $File -Look $Look) }
+        catch { if ($try -ge $Tries -or $Ctx.Sync.Full) { throw }; $why = (Get-MoveErrorLine $_).TrimEnd('.') }
         Write-Line 'WARN' "The copy of $($File.Leaf) was broken off ($why). It is begun again in $Wait seconds, try $($try + 1) of $Tries."
         Start-Sleep -Seconds $Wait
-        if ($File.Made) { Remove-Item -LiteralPath $File.To -Force -ErrorAction SilentlyContinue }
     }
 }
 
@@ -58,13 +69,13 @@ function Copy-AcrossSyncFile {
 function Copy-AcrossSyncFiles {
     param($Ctx, [object[]]$Still, [switch]$Quick)
     $sync = $Ctx.Sync
-    $how = @{ Tries = $script:AcrossSync.Tries; Wait = $script:AcrossSync.Wait }
-    if ($Quick) { $how = @{ Tries = 3; Wait = 5 } }
+    $how = @{ Tries = $script:AcrossSync.Tries; Wait = $script:AcrossSync.Wait; Look = [bool]$sync.Watched }
+    if ($Quick) { $how = @{ Tries = 3; Wait = 5; Look = $false } }
     $sync.Last = [int64]0
     foreach ($one in @($Still | Where-Object { $_ })) {
         $file = New-AcrossSyncFile -Ctx $Ctx -Still $one
         # noted before the copy: a half one is found too when the copy is taken away
-        $sync.Files = @($sync.Files) + @($file)
+        if (@($sync.Files | Where-Object { [object]::ReferenceEquals($_, $file) }).Count -eq 0) { $sync.Files = @($sync.Files) + @($file) }
         $sum = Copy-AcrossSyncFile -Ctx $Ctx -File $file @how
         $disk = @($sync.Disks | Where-Object { $_.Base -eq $one.Base })[0]
         $disk.Pieces = @($disk.Pieces) + @($file)
@@ -95,12 +106,13 @@ function Invoke-AcrossSync {
     $stop = Get-AcrossGoStop -Ctx $Ctx
     if ($stop) { throw "$stop. Nothing was copied." }
     $Ctx.Sync = @{ List = $list; Disks = @($list | ForEach-Object { @{ Base = "$($_.Source)"; Pieces = @() } }); Files = @(); Points = @(); Last = [int64]0
-        Sum = @{ Bytes = [int64]0; Copy = [double]0; Back = [double]0 }; Gone = $false }
+        Sum = @{ Bytes = [int64]0; Copy = [double]0; Back = [double]0 }; Gone = $false; Full = $false; Watched = $true }
     Write-Line 'INFO' "$($Ctx.Name) runs on while it is copied. Until it is cut over, nobody may make, apply or delete a checkpoint of it."
     Write-Line 'INFO' ("If this window closes, $($Ctx.Name) runs on on $($Ctx.Node.Name), on checkpoints named '$($script:AcrossSync.Name)': the next " +
         'run of task 16.5 offers to take them away.')
     Write-Line 'INFO' 'Do not click into this window: Windows holds the copy while text is marked in it. Esc lets it go on.'
     Invoke-AcrossSyncRounds -Ctx $Ctx -Max $script:AcrossSync.Rounds
+    $Ctx.Sync.Watched = $false
 }
 
 # Reads task V.2b back: the VM runs on its node, and below the file that it writes to stand only files that were copied.

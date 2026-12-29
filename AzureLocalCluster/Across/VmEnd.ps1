@@ -155,6 +155,7 @@ function Complete-AcrossVm {
     if ($clear -and -not $open -and "$($places[0])" -eq "$($Ctx.Scan.Node.Name)") { Close-AcrossMoved -Run $Run -Ctx $Ctx -Word $word; return }
     if ($clear -and "$($places[0])" -eq "$($Ctx.Node.Name)") { Close-AcrossStayed -Run $Run -Ctx $Ctx -Word $word -Open $open; return }
     if ($Ctx.Entry -and -not $open) { $open = '; its entry in the record stays open' }
+    if ($Ctx.WhileOn -and $Ctx.RoleRemoved) { $open += "; its cluster role in $($Ctx.Scan.From.Name) was removed by task V.2" }
     $said = "$($Ctx.Name) is $(Get-MoveWhereText -Where $where)$(Get-AcrossMuteEnd -Where $where)$open"
     Write-Line 'WARN' "$said. Look for it before anything else is done with it."
     $kind = 'no'

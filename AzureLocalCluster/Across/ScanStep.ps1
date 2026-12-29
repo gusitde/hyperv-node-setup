@@ -108,7 +108,7 @@ function Read-AcrossSides {
     }
     Assert-AcrossNoNode -From $from -To $to
     return @{ From = $from; To = $to; Rows = @(); Problems = @{}; Cloud = 'yes'; Node = $null; Volume = $null; Volumes = @(); Target = $null; Side = $null
-        Controllers = @(); Left = @(); Doubt = ''; Hidden = @(); HiddenWhy = ''; Moved = @()
+        Controllers = @(); Left = @(); Doubt = ''; Hidden = @(); HiddenWhy = ''; Moved = @(); RoomFirst = @{}
         List = @{ Can = @(); Cannot = @(); Warn = @() }; ReadAt = (Get-Date) }
 }
 

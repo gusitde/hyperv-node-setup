@@ -88,7 +88,7 @@ Describe 'Step 16, option B: what goes wrong leaves the VM as it was' {
             if (@($global:HVSync.Points[$id] | Where-Object { $_.Name -eq 'Backup' }).Count -eq 0) { New-HVSyncPoint -Id $id -Name 'Backup' }
             return $false
         } -ParameterFilter { @($global:HVSync.Points["$($Plan.Row.id)"] | Where-Object { $_ }).Count -gt 0 }
-        $null = Invoke-SyncRun -Answers 'y', 'y', '', 'y'
+        $null = Invoke-SyncRun -Answers 'y', 'y', '', 'y', 'y'
         @($global:HVAcross.Calls | Where-Object { $_ -like 'stop*' -or $_ -like 'checkpoints deleted*' }) | Should -BeNullOrEmpty
         @($global:HVSync.Points[$script:One] | ForEach-Object { $_.Name }) | Should -Contain 'Backup'
         Get-SyncText | Should -Match "APP-VM-01 has a checkpoint that is not the wizard's \('Backup'\): delete it first\. Nothing was moved"
@@ -106,16 +106,10 @@ Describe 'Step 16, option B: what goes wrong leaves the VM as it was' {
         Get-SyncText | Should -Match 'Stops the move: its checkpoints are turned off.*Set-VM -CheckpointType Production'
         $global:HVSync.Type = 'Production'
         $global:HVAcross.Asked = 0
-        Mock Get-ClusterVolumes {
-            $free = 500
-            if ("$Cluster" -eq 'AZL-OLD') { $free = 10 }
-            $volume = @{ Name = 'v'; Disk = 'UserStorage_1'; Path = 'C:\ClusterStorage\UserStorage_1'; State = 'Online'; SizeGB = 1000; Infra = $false }
-            $volume.FreeGB = $free
-            @($volume)
-        }
+        $global:HVSync.Room = @(10)
         $null = Invoke-SyncRun -Answers 'y'
         @($global:HVAcross.Calls) | Should -BeNullOrEmpty
-        Get-SyncText | Should -Match 'its changes are written to its old volume, and C:\\ClusterStorage\\UserStorage_1 has only 10 GB free: 24 GB are needed'
+        Get-SyncText | Should -Match 'its changes are written to its old volume, and C:\\ClusterStorage\\UserStorage_1 has only 10 GB free: 25 GB are needed'
     }
 
     # Given a run that was cut off left its checkpoints on APP-VM-01; When option B is chosen again; Then they are named and deleted after a yes, and stay
@@ -149,7 +143,7 @@ Describe 'Step 16, option B: what goes wrong leaves the VM as it was' {
     # checkpoints are gone; So that a VM that hangs in its shut-down is not left half moved; As measured by the calls and the files.
     It 'S-SYNC-14: a VM that does not go off is not cut over' {
         $global:HVSync.Fails = 'stop'
-        $null = Invoke-SyncRun -Answers 'y', 'y', '', 'y'
+        $null = Invoke-SyncRun -Answers 'y', 'y', '', 'y', 'y'
         @($global:HVAcross.Calls | Where-Object { $_ -like 'register*' -or $_ -like 'merge*' }) | Should -BeNullOrEmpty
         Assert-SyncBack -Because (Get-SyncText)
         Get-SyncText | Should -Match 'APP-VM-01 is not off after 60 minutes'
@@ -169,7 +163,7 @@ Describe 'Step 16, option B: what goes wrong leaves the VM as it was' {
             [System.IO.File]::SetLastWriteTimeUtc($open, [DateTime]::UtcNow.AddMinutes(5))
             return $false
         } -ParameterFilter { @($global:HVSync.Points["$($Plan.Row.id)"] | Where-Object { $_ }).Count -gt 0 }
-        $null = Invoke-SyncRun -Answers 'y', 'y', '', ''
+        $null = Invoke-SyncRun -Answers 'y', 'y', '', 'y', 'y'
         @($global:HVAcross.Calls | Where-Object { $_ -eq 'stop APP-VM-01' }).Count | Should -Be $Went -Because (Get-SyncText)
         $said = 'APP-VM-01\.vhdx was changed after it was copied\. Nothing was moved'
         if ($Case -eq 'other') { Get-SyncText | Should -Match $said } else { Get-SyncText | Should -Not -Match $said }

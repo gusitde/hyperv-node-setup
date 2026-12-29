@@ -67,7 +67,13 @@ function Get-MoveReadProgress {
     return @{ Status = $said; Percent = [math]::Min(100, $percent) }
 }
 
-# Renews the progress bar of a read when it is time for it. $Bar: What it says, Every how many seconds, the Watch, and when it was Shown.
+# What a run looks at once a minute while a file is read, as a script block that throws when the read must end, or $null. Option B of step 16 looks at the
+# room of the volume on which the VM goes on writing. The read stands still meanwhile: a slow look is taken less often, so that it costs a twentieth of the
+# time at most.
+$script:MoveReadLook = $null
+
+# Renews the progress bar of a read when it is time for it. $Bar: What it says, Every how many seconds, the Watch, when it was Shown, and when the next Look
+# is due.
 function Write-MoveReadBar {
     param($Bar, $Stream, [int64]$Done)
     $at = $Bar.Watch.Elapsed.TotalSeconds
@@ -75,6 +81,10 @@ function Write-MoveReadBar {
     $Bar.Shown = $at
     $now = Get-MoveReadProgress -Done $Done -Total $Stream.Length -Seconds $at
     Write-Progress -Activity $Bar.What -Status $now.Status -PercentComplete $now.Percent
+    if (-not $script:MoveReadLook -or $at -lt $Bar.Look) { return }
+    & $script:MoveReadLook
+    $end = $Bar.Watch.Elapsed.TotalSeconds
+    $Bar.Look = $end + [math]::Max(60, 20 * ($end - $at))
 }
 
 # Runs one call of an open file ($Call): the start of a block (BeginRead, BeginWrite) or the wait for it (EndRead, EndWrite), and gives
@@ -113,7 +123,7 @@ function Read-MoveFileStream {
         $full = New-Object byte[] $script:CopyBlock
         $free = New-Object byte[] $script:CopyBlock
         $done = [int64]0
-        $bar = @{ What = $What; Every = [math]::Max(1, $PollSeconds); Watch = [System.Diagnostics.Stopwatch]::StartNew(); Shown = [double]0 }
+        $bar = @{ What = $What; Every = [math]::Max(1, $PollSeconds); Watch = [System.Diagnostics.Stopwatch]::StartNew(); Shown = [double]0; Look = 60 }
         $ahead = Invoke-MoveStream -Said $no -Call { $in.BeginRead($full, 0, $full.Length, $null, $null) }
         while (($n = Invoke-MoveStream -Said $no -Call { $in.EndRead($ahead) }) -gt 0) {
             $ahead = Invoke-MoveStream -Said $no -Call { $in.BeginRead($free, 0, $free.Length, $null, $null) }

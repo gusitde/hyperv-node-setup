@@ -10,14 +10,16 @@
 #   Files    every file that was copied, or was about to be: whoever takes the copy away again finds them here
 #   Points   the names of the checkpoints that the wizard ordered
 #   Sum      what the copies came to: @{ Bytes; Copy; Back }; Last: the bytes of the last round
-#   Gone     the copy was taken away again
+#   Gone     the copy was taken away again, or is the VM now
+#   Full     the old volume had no room any more: nothing is tried again; Watched: its room is looked at while a file is copied (task V.2b)
 
-# Name: the checkpoints of the wizard bear it, with a number. Small: changes of this size are copied while the VM is off. Rounds: how often the changes
-# are copied at most while it runs. RoomGB: what the old volume must have free for them, beside the memory of the VM. MergeMinutes: how long Hyper-V may
-# take to put the changes into a disk. Again: the largest file that is read once more while the VM is off. Tries and Wait: how often the copy of a file is
-# tried while the VM runs, and the seconds between two tries.
-$script:AcrossSync = @{ Name = 'HyperV-Node copy'; Small = 256MB; Rounds = 5; RoomGB = 20; MergeMinutes = 360; PollSeconds = 2; Again = 4GB
-    Tries = 10; Wait = 60 }
+# Name: the checkpoints of the wizard bear it, with a number. Small: changes of this size are copied while the VM is off. Large: with more than this in the
+# last round the VM would be off for long, and that is asked. Rounds: how often the changes are copied at most while it runs. RoomGB: what the old volume
+# must have free for them, beside the memory of the VM and a twentieth of its size. MergeMinutes: how long Hyper-V may take to put changes into the old
+# disks, beside the time that MergeRate (bytes a second) gives for their size. Again: the largest file that is read once more while the VM is off. Tries and
+# Wait: how often the copy of a file is tried while the VM runs, and the seconds between two tries.
+$script:AcrossSync = @{ Name = 'HyperV-Node copy'; Small = 256MB; Large = 4GB; Rounds = 5; RoomGB = 20; MergeMinutes = 15; MergeRate = 50MB
+    PollSeconds = 2; Again = 4GB; Tries = 10; Wait = 60 }
 
 # The path of a file of the VM as the VM itself had it ($Ctx.Paths, by the names of the files): the file above it can name it in another way.
 function Get-AcrossKnownPath {
@@ -81,12 +83,17 @@ function Get-AcrossPieceOther {
     return ''
 }
 
-# The volume of the old cluster that holds disks of the VM and has the least room: @{ Path; FreeGB }, or $null when none is known. An error goes to the caller.
+# The volume of the old cluster that holds disks of the VM and has the least room: @{ Path; FreeGB }, or $null when none is known. A thin volume has no more
+# room than the storage pool under it. An error goes to the caller.
 function Get-AcrossSyncVolume {
     param($Ctx)
     $files = @($Ctx.Row.files | Where-Object { $_ } | ForEach-Object { "$($_.Path)" })
     $all = @(Get-ClusterVolumes -Cluster "$($Ctx.Scan.From.Address)" | Where-Object { "$($_.Path)" -and $null -ne $_.FreeGB })
     $mine = @($all | Where-Object { $path = "$($_.Path)"; @($files | Where-Object { Test-AcrossPathIn -Path $_ -Places @($path) }).Count -gt 0 })
+    foreach ($volume in $mine) {
+        $pool = Get-NodePoolRoom -Fqdn "$($Ctx.Node.Fqdn)" -Volume $volume -Nodes @($Ctx.Scan.From.Nodes).Count
+        if ($pool.Known -and $null -ne $pool.FreeGB) { $volume.FreeGB = [math]::Min([double]$volume.FreeGB, [double]$pool.FreeGB) }
+    }
     return @($mine | Sort-Object { [double]$_.FreeGB })[0]
 }
 
@@ -101,7 +108,43 @@ function Get-AcrossSyncReasons {
     }
     $why = "while it is copied, its changes are written to its old volume"
     try { $room = Get-AcrossSyncVolume -Ctx $Ctx } catch { "$why, and whose room could not be read ($((Get-MoveErrorLine $_).TrimEnd('.')))"; return }
-    $need = [double]$script:AcrossSync.RoomGB + [double]$Ctx.Row.memNeedGB
+    $need = [math]::Ceiling([double]$script:AcrossSync.RoomGB + [double]$Ctx.Row.memNeedGB + [double]$Ctx.Row.usedGB / 20)
     if (-not $room) { "$why, and no volume of $($Ctx.Scan.From.Name) was found that holds its disks"; return }
     if ([double]$room.FreeGB -lt $need) { "$why, and $($room.Path) has only $(Format-GB $room.FreeGB) free: $(Format-GB $need) are needed" }
+}
+
+# Why no further checkpoint of the VM is made now, as a sentence without its full stop, or '': its old volume must have room for changes, and for the
+# memory of the VM, which Hyper-V keeps in a checkpoint when Windows in the VM does not help with it.
+function Get-AcrossPointStop {
+    param($Ctx)
+    $room = Get-AcrossSyncVolume -Ctx $Ctx
+    $need = [math]::Ceiling($script:AcrossSync.RoomGB / 2 + [double]$Ctx.Row.memNeedGB)
+    if (-not $room -or [double]$room.FreeGB -ge $need) { return '' }
+    return "$($room.Path) has only $(Format-GB $room.FreeGB) free, and $(Format-GB $need) are needed for another checkpoint of $($Ctx.Name)"
+}
+
+# Ends a copy before the old volume is full: Hyper-V would stop every VM there that needs room. What was used on it since the first copy of this run began
+# can be needed once more, when the changes are put into the disks, so that much must be free still, and some GB on top. Looked at before each file and once a
+# minute while one is copied (MoveReadLook).
+function Assert-AcrossSyncRoom {
+    param($Ctx)
+    $room = Get-AcrossSyncVolume -Ctx $Ctx
+    if (-not $room) { return }
+    $first = $Ctx.Scan.RoomFirst
+    if (-not $first.ContainsKey("$($room.Path)")) { $first["$($room.Path)"] = [double]$room.FreeGB }
+    $used = [math]::Max(0, $first["$($room.Path)"] - [double]$room.FreeGB)
+    if ([double]$room.FreeGB -ge $used + $script:AcrossSync.RoomGB / 2) { return }
+    $Ctx.Sync.Full = $true
+    throw ("$($room.Path) on $($Ctx.Scan.From.Name) has only $(Format-GB $room.FreeGB) free, and $(Format-GB $used) were used there since the copy " +
+        'began: the copy ends here, before the VMs on that volume stop')
+}
+
+# The look at the room while a file is copied. One that fails says nothing about the room, and ends no copy of hours: only a volume without room does.
+function Watch-AcrossSyncRoom {
+    param($Ctx)
+    try { Assert-AcrossSyncRoom -Ctx $Ctx }
+    catch {
+        if ($Ctx.Sync.Full) { throw }
+        Write-Line 'WARN' "The room of the old volume could not be read just now ($((Get-MoveErrorLine $_).TrimEnd('.'))). The copy goes on."
+    }
 }

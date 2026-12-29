@@ -88,15 +88,48 @@ function Remove-AcrossSyncPoints {
     return $true
 }
 
-# Waits until the old disks stand alone again, as before the first checkpoint: Hyper-V puts the changes into them by itself.
+# Throws when somebody started the VM at its old place after its last changes were copied: what it writes then is in no copy.
+function Assert-AcrossStill {
+    param($Ctx)
+    $state = "$((Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)").State)"
+    if ($state -ne 'Off') { throw "$($Ctx.Name) was started on $($Ctx.Node.Name) during its cut-over (it is $state now)" }
+    $other = Get-AcrossPieceOther -Ctx $Ctx -UpTo $script:AcrossSync.Again
+    if ($other) { throw $other }
+}
+
+# For how many minutes Hyper-V may put the changes into the old disks: some, and what their size takes on slow disks. The VM is off for that time.
+function Get-AcrossMergeMinutes {
+    param($Ctx)
+    $changes = @($Ctx.Sync.Disks | ForEach-Object { $_.Pieces | Select-Object -Skip 1 } | ForEach-Object { [double]$_.Bytes })
+    $bytes = [double](($changes | Measure-Object -Sum).Sum)
+    return [int]($script:AcrossSync.MergeMinutes + [math]::Ceiling($bytes / $script:AcrossSync.MergeRate / 60))
+}
+
+# One look at the old disks while Hyper-V works on them: 'alone' when they stand alone again, 'started' when somebody started the VM meanwhile, else
+# 'not yet', with a line once a minute. $Seen: the Watch, and the Minute of the last line.
+function Get-AcrossFlatNow {
+    param($Ctx, [hashtable]$Seen)
+    $vm = Get-MoveVM -Id $Ctx.Id -Fqdn "$($Ctx.Node.Fqdn)"
+    if ($vm -and "$($vm.State)" -ne 'Off') { return 'started' }
+    if (@(Get-AcrossSyncChains -Ctx $Ctx | Where-Object { @($_.Files).Count -gt 1 }).Count -eq 0) { return 'alone' }
+    $minute = [int][math]::Floor($Seen.Watch.Elapsed.TotalMinutes)
+    if ($minute -gt $Seen.Minute) { $Seen.Minute = $minute; Write-Line 'INFO' "Hyper-V is still at it after $minute minute(s) ($($vm.Status))." }
+    return 'not yet'
+}
+
+# Waits until the old disks stand alone again, as before the first checkpoint: Hyper-V puts the changes into them by itself. The VM is off meanwhile, so
+# this ends with an error when it takes too long: the VM is started again where it was then, and Hyper-V goes on beside it.
 function Wait-AcrossFlat {
     param($Ctx)
-    Write-Line 'INFO' "Hyper-V puts the changes into the old disks on $($Ctx.Node.Name) ..."
-    $look = { if (@(Get-AcrossSyncChains -Ctx $Ctx | Where-Object { @($_.Files).Count -gt 1 }).Count -eq 0) { 'alone' } else { 'not yet' } }
-    $wait = @{ Read = $look; Done = { param($a) "$($a[0])" -eq 'alone' }; Seconds = 60 * $script:AcrossSync.MergeMinutes
+    $minutes = Get-AcrossMergeMinutes -Ctx $Ctx
+    Write-Line 'INFO' "Hyper-V puts the changes into the old disks on $($Ctx.Node.Name) ($minutes minutes at most) ..."
+    $seen = @{ Watch = [System.Diagnostics.Stopwatch]::StartNew(); Minute = 0 }
+    $wait = @{ Read = { Get-AcrossFlatNow -Ctx $Ctx -Seen $seen }; Done = { param($a) 'alone', 'started' -contains "$($a[0])" }; Seconds = 60 * $minutes
         PollSeconds = $script:AcrossSync.PollSeconds }
-    if ("$(@(Wait-ForValue @wait -Patient)[0])" -eq 'alone') { return }
-    throw "Hyper-V has not put the changes into the old disks of $($Ctx.Name) after $($script:AcrossSync.MergeMinutes) minutes"
+    $end = "$(@(Wait-ForValue @wait -Patient)[0])"
+    if ($end -eq 'alone') { return }
+    if ($end -eq 'started') { throw "$($Ctx.Name) was started on $($Ctx.Node.Name) during its cut-over" }
+    throw "Hyper-V has not put the changes into the old disks of $($Ctx.Name) after $minutes minutes"
 }
 
 # What is registered on the other node: the configuration as it is now, copied and compared here, and the disks, which are there already. The old disks
@@ -136,6 +169,7 @@ function Invoke-AcrossCutSteps {
     try {
         Copy-AcrossLastChanges -Ctx $Ctx
         Merge-AcrossCopies -Ctx $Ctx
+        Assert-AcrossStill -Ctx $Ctx
         if (Remove-AcrossSyncPoints -Ctx $Ctx) { Wait-AcrossFlat -Ctx $Ctx }
         $list = @(Get-AcrossCutList -Ctx $Ctx)
         $Run.Stage = 'importing'
@@ -155,17 +189,68 @@ function Invoke-AcrossCutSteps {
     return $away
 }
 
+# Why the VM does not fit on the node that takes it now, as a sentence without its full stop, or ''. It was checked before the other VMs of this run were
+# started there: once it is off its old node, one that cannot start would stay off.
+function Get-AcrossMemoryStop {
+    param($Ctx)
+    $node = "$($Ctx.Scan.Node.Name)"
+    $free = Get-NodeFreeMemoryGB -Fqdn "$($Ctx.Scan.Node.Fqdn)"
+    if ($null -eq $free.GB) { return "the free memory of $node could not be read ($("$($free.Why)".TrimEnd('.')))" }
+    $need = [math]::Round([double]$Ctx.Row.memNeedGB + 2, 1)
+    if ([double]$free.GB -ge $need) { return '' }
+    return "$node has only $(Format-GB $free.GB) of memory free now, and $($Ctx.Name) needs $(Format-GB $need) to run there: free some, then try again"
+}
+
+# Throws when something stands against the cut-over. Asked at its begin, and again right before the shut-down. Nothing was moved then, and the copy stays.
+function Assert-AcrossCut {
+    param($Ctx)
+    $stop = @(@(Get-AcrossGoStop -Ctx $Ctx) + @(Get-AcrossMemoryStop -Ctx $Ctx) | Where-Object { $_ })
+    if ($stop.Count -gt 0) { throw "$($stop -join '; '). Nothing was moved: $($Ctx.Name) stays where it is, and its copy stays too." }
+}
+
+# Copies the changes since the copy while the VM still runs. Without room for another checkpoint that is left out, for the end of the cut-over is what
+# frees the room. Returns why it was left out, or ''.
+function Copy-AcrossNewest {
+    param($Ctx)
+    $short = Get-AcrossPointStop -Ctx $Ctx
+    if ($short) { Write-Line 'WARN' "${short}: its newest changes are copied only once it is off."; return $short }
+    Invoke-AcrossSyncRounds -Ctx $Ctx -Max $script:AcrossSync.Rounds
+    return ''
+}
+
+# Asks before a cut-over in which the VM would be off for long: it writes more in one round than is copied in a moment (a busy database), or nobody knows how
+# much there is to copy ($Short: why). Returns $true to go on; what was written while the question waited is copied first then.
+function Confirm-AcrossLong {
+    param($Ctx, [string]$Short)
+    $last = [int64]$Ctx.Sync.Last
+    if (-not $Short -and $last -le $script:AcrossSync.Large) { return $true }
+    $sum = $Ctx.Sync.Sum
+    $rate = [math]::Max([double]1, [double]$sum.Bytes / [math]::Max([double]1, [double]$sum.Copy + [double]$sum.Back))
+    $time = Format-LongTime ($last / $rate)
+    $why = @("In the last round it had written $(Format-MoveFileSize $last). That much takes about $time to copy while it is off, and some time",
+        'more to be put into its disks. With n, or Enter, it runs on and its copy stays: try again when it writes less.')
+    if (-not (Read-YesNo -Question "$($Ctx.Name) writes a lot now, and would be off for longer. Cut it over all the same?" -Why $why)) { return $false }
+    if (-not $Short) { Invoke-AcrossSyncRounds -Ctx $Ctx -Max 1 }
+    return $true
+}
+
+# Whether the copy of a VM is still there to be cut over: it was not taken away, and it is not the VM yet.
+function Test-AcrossCopyThere {
+    param($Ctx)
+    return [bool]($Ctx.Sync -and -not $Ctx.Sync.Gone)
+}
+
 # The work of task V.3 in option B. A VM that was not copied before (it was off) moves as in option A. Else: a last look, the changes since its copy while
 # it still runs, a look again (that can have taken a while), and then the cut-over. What fails up to there can be tried again: the copy stays.
 function Invoke-AcrossCut {
     param($Ctx)
     if (-not $Ctx.Sync) { Invoke-AcrossGo -Ctx $Ctx; return }
-    if ($Ctx.Sync.Gone) { throw 'its copy was taken away again: choose this step once more, and the VM is copied anew' }
-    $stop = Get-AcrossGoStop -Ctx $Ctx
-    if ($stop) { throw "$stop. Nothing was moved." }
-    Invoke-AcrossSyncRounds -Ctx $Ctx -Max $script:AcrossSync.Rounds
-    $stop = Get-AcrossGoStop -Ctx $Ctx
-    if ($stop) { throw "$stop. Nothing was moved." }
+    if (-not (Test-AcrossCopyThere -Ctx $Ctx)) { throw 'its copy is not there any more: choose this step once more, and the VM is copied anew' }
+    Assert-AcrossCut -Ctx $Ctx
+    $short = Copy-AcrossNewest -Ctx $Ctx
+    $go = Confirm-AcrossLong -Ctx $Ctx -Short $short
+    if (-not $go) { throw "$($Ctx.Name) is not cut over now, by your answer. It runs on, and its copy stays." }
+    Assert-AcrossCut -Ctx $Ctx
     $run = @{ Stage = 'stopping'; Ended = $false; Error = ''; Undo = ''; Off = 'shut down' }
     $Ctx.Started = $true
     try { $Ctx.Seconds = [int]@(Invoke-AcrossCutSteps -Ctx $Ctx -Run $run)[-1]; $run.Ended = $true }

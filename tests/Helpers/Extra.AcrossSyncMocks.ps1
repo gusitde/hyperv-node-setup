@@ -1,9 +1,8 @@
 # The stand-ins of option B of step 16 (Extra.AcrossSync.ps1 holds their world): the commands of Hyper-V for checkpoints and disks, and the ends of a
 # cut-over, which stop a VM, register it and take it off. The copy itself is the wizard's own, on real files. ASCII only.
 
-# What reads: a VM with what option B asks of it, its disks, its checkpoints, and the files behind the paths of the nodes.
+# What reads: a VM with what option B asks of it, its disks and its checkpoints.
 function global:Install-HVSyncReads {
-    Mock ConvertTo-NodeSharePath { Get-HVSyncOpen -Fqdn $Fqdn -Path $Path }
     Mock Get-MoveVM {
         $vm = Get-HVAcrossVm -Id $Id -Fqdn $Fqdn
         if (-not $vm) { return $null }
@@ -14,7 +13,12 @@ function global:Install-HVSyncReads {
     }
     Mock Get-MoveDiskFiles {
         $id = "$($Vm.VMId)"
-        if ($global:HVSync.Slow -gt 0 -and $global:HVSync.Before[$id]) { $global:HVSync.Slow--; return $global:HVSync.Before[$id] }
+        if ($global:HVSync.Slow -gt 0 -and $global:HVSync.Before[$id]) {
+            $global:HVSync.Slow--
+            $row = Get-HVSyncRow -Id $id
+            if ($global:HVSync.Starts -and $row) { $row.state = 'Running'; $row.running = $true }
+            return $global:HVSync.Before[$id]
+        }
         return @(@($global:HVAcross.Rows | Where-Object { "$($_.id)" -eq $id -and "$($_.computer)" -eq "$($Vm.Node)" })[0].files)
     }
     Mock Get-VMSnapshot { @($global:HVSync.Points["$($VM.VMId)"] | Where-Object { $_ }) }
@@ -23,6 +27,18 @@ function global:Install-HVSyncReads {
         $rows | ForEach-Object { [pscustomobject]@{ Name = "$($_.name)"; VMId = [guid]$_.id; State = "$($_.state)"; Id = [guid]$_.id } }
     }
     Mock Get-MovePlannedVM { $null }
+}
+
+# What reads the places: the room of the volumes and the memory of the nodes (Room and Memory of the world), and the files behind the paths of the nodes.
+function global:Install-HVSyncPlaces {
+    Mock ConvertTo-NodeSharePath { Get-HVSyncOpen -Fqdn $Fqdn -Path $Path }
+    Mock Get-ClusterVolumes {
+        $volume = @{ Name = 'v'; Disk = 'UserStorage_1'; Path = 'C:\ClusterStorage\UserStorage_1'; State = 'Online'; SizeGB = 1000; Infra = $false }
+        $volume.FreeGB = 500
+        if ((Get-HVAcrossKey -Cluster "$Cluster") -eq 'AZL-OLD') { $volume.FreeGB = Get-HVSyncNext -Key 'Room' }
+        @($volume)
+    }
+    Mock Get-NodeFreeMemoryGB { @{ GB = (Get-HVSyncNext -Key 'Memory'); Why = '' } }
     Mock Get-MoveKeptFile {
         $open = Get-HVSyncOpen -Fqdn $Fqdn -Path $Path
         $state = 'gone'
@@ -40,6 +56,11 @@ function global:Install-HVSyncCopy {
         [void]$global:HVAcross.Calls.Add("copy the $kind")
         if ("$($global:HVSync.Fails)" -eq $kind -and $global:HVSync.FailsLeft -ne 0) {
             $global:HVSync.FailsLeft--
+            # a copy that is broken off leaves a half file behind, and one that is there is never written over
+            if ([System.IO.File]::Exists("$($File.To)")) { throw 'The file already exists.' }
+            $null = [System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName("$($File.To)"))
+            [System.IO.File]::WriteAllText("$($File.To)", 'half')
+            $File.Made = $true
             throw 'The specified network name is no longer available.'
         }
         # the tests stand in for New-Item
@@ -150,5 +171,5 @@ function global:Install-HVSyncMocks {
     }
     # nobody waits in a test: the seconds are counted
     Mock Start-Sleep { $global:HVSync.Slept += [int]$Seconds }
-    Install-HVSyncReads; Install-HVSyncCopy; Install-HVSyncDisks; Install-HVSyncDelete; Install-HVSyncEnds
+    Install-HVSyncReads; Install-HVSyncPlaces; Install-HVSyncCopy; Install-HVSyncDisks; Install-HVSyncDelete; Install-HVSyncEnds
 }

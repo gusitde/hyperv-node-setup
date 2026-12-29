@@ -44,7 +44,8 @@ function New-AcrossCutStep {
         Risk = @("$($Ctx.Name) is off for some minutes. When something fails before it is registered on $to, it is started again where it was, and",
             'the copy is taken away.') }
     $step.Ready = { param($c, $s) Set-AcrossCutText -Ctx $c -Step $s }
-    $step.Action = { param($c, $s) Invoke-AcrossCut -Ctx $c }
+    # tried again only while the copy is there: after the shut-down it is the VM, or was taken away
+    $step.Action = { param($c, $s) try { Invoke-AcrossCut -Ctx $c } finally { $s.Again = (Test-AcrossCopyThere -Ctx $c) } }
     $step.Check = { param($c, $s) Test-AcrossGo -Ctx $c }
     return (New-FlowStep @step)
 }

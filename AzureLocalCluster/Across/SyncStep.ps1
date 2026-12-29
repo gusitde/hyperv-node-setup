@@ -83,15 +83,14 @@ function Start-AcrossSyncVm {
     Close-AcrossSyncVm -Run $Run -Ctx $ctx -Rows @($flow.Rows)
 }
 
-# The tasks from the cut-over on. A no to the cut-over is asked once more, for the copy of hours would be thrown away: anything but a yes there leaves the VM
-# running and copied, and the cut-over is asked again.
+# The tasks from the cut-over on. When it did not come to the shut-down (a no, or a fault before it), the copy of hours is still there: it is thrown away only
+# after a yes. Anything else leaves the VM running and copied, and the cut-over is asked again.
 function Invoke-AcrossCutFlow {
     param($Run, $Ctx)
     $scan = $Run.Scan
     while ($true) {
         $flow = Invoke-FlowSteps -Title "Cut $($Ctx.Name) over to $($scan.Node.Name) of $($scan.To.Name)" -Steps @(Get-AcrossLastSteps -Ctx $Ctx) -Ctx $Ctx
-        $cut = @($flow.Rows | Where-Object { "$($_.Id)" -eq 'V.3' })[0]
-        if (-not $Ctx.Sync -or -not $cut.Answered -or -not (Test-CanAsk)) { return $flow }
+        if (-not (Test-AcrossCopyThere -Ctx $Ctx) -or -not (Test-CanAsk)) { return $flow }
         $why = @("With n, or Enter, $($Ctx.Name) runs on, its copy stays, and you are asked again whether it is cut over: the question can wait.")
         if (Read-YesNo -Question "Leave $($Ctx.Name) on $($scan.From.Name), and take its copy on $($scan.Node.Name) away?" -Why $why) { return $flow }
     }

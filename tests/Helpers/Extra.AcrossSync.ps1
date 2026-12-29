@@ -5,7 +5,7 @@
 # went off. $global:HVSync holds the world. Fictional names only. ASCII only.
 
 $global:HVAcrossOwn = @($global:HVAcrossOwn) + @('New-AcrossSyncPoint', 'New-AcrossSyncFile', 'Copy-AcrossSyncFile', 'Copy-AcrossSyncFiles',
-    'Invoke-AcrossSyncRounds',
+    'Invoke-AcrossSyncTry', 'Copy-AcrossNewest', 'Invoke-AcrossSyncRounds',
     'Invoke-AcrossSync', 'Copy-AcrossLastChanges', 'Set-AcrossChain', 'Remove-AcrossSyncPoints', 'Invoke-AcrossCutSteps', 'Invoke-AcrossCut',
     'Clear-AcrossSyncPoints', 'Clear-AcrossSync', 'New-AcrossSyncVmStep', 'New-AcrossCutStep', 'Set-AcrossCutText', 'Invoke-AcrossCutFlow',
     'Invoke-AcrossSyncStep', 'Merge-AcrossCopies', 'Clear-AcrossMerged', 'Copy-MoveFiles', 'Stop-MoveCopyVM', 'Remove-MoveCopies')
@@ -80,10 +80,12 @@ function global:Write-HVSyncGuest {
 
 # The world: every disk file and configuration of the VMs of Set-HVAcross, on the old cluster. Fails: the leaf of a file whose copy fails, or a word for
 # a later step, and FailsLeft: how often (-1: every time); Astray: the copied changes do not find the disk beside them; Slow: how many looks Hyper-V
-# takes to put the changes into a disk; Tidy: Hyper-V deletes the copied changes itself after a merge, as real servers do.
+# takes to put the changes into a disk; Tidy: Hyper-V deletes the copied changes itself after a merge, as real servers do;
+# Room and Memory: the GB free on the old volume and on the new node, one figure after the other, the last one for good; Starts: somebody starts the VM at
+# its old place while Hyper-V works on its old disks; Bulk: the bytes that a VM says to have written in a round.
 function global:Set-HVSync {
     $global:HVSync = @{ Root = (Join-Path (Get-HVFolder) 'nodes'); Turn = 0; Points = @{}; Type = 'Production'; Fails = ''; FailsLeft = -1
-        Astray = $false; Slow = 0; Tidy = $true; Before = @{}; AtStop = @{}; Put = @{}; Slept = 0 }
+        Astray = $false; Slow = 0; Tidy = $true; Room = @(500); Memory = @(64); Starts = $false; Bulk = 0; Before = @{}; AtStop = @{}; Put = @{}; Slept = 0 }
     foreach ($row in @($global:HVAcross.Rows)) {
         $fqdn = "$($row.computer).corp.example"
         foreach ($file in @($row.files)) { Add-HVSyncLines -Fqdn $fqdn -Path "$($file.Path)" -Lines @(0..22 | ForEach-Object { "b$_=0" }) }
@@ -123,4 +125,12 @@ function global:Remove-HVSyncPoints {
             @{ Path = $base; Parents = @() }
         })
     $global:HVSync.Points["$($row.id)"] = @()
+}
+
+# The next figure of a list of the world: each but the last one is taken once.
+function global:Get-HVSyncNext {
+    param([string]$Key)
+    $list = @($global:HVSync[$Key])
+    if ($list.Count -gt 1) { $global:HVSync[$Key] = @($list | Select-Object -Skip 1) }
+    return $list[0]
 }
