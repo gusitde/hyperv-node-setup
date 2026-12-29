@@ -182,6 +182,33 @@ Describe 'Step 16 on a server that is no Hyper-V host' {
     }
 }
 
+Describe 'Step 16 on a server that is a node of one of the two clusters' {
+    BeforeEach { Reset-HVYesWorld; $script:Me = $env:COMPUTERNAME }
+    AfterEach { $env:COMPUTERNAME = $script:Me }
+
+    # Given this server is a node of the cluster that takes the VMs, or of the one that they leave; When step 16 is chosen; Then its scan ends with the name
+    # of that cluster and with where to start the wizard, and no VM is offered; and Given a server that only bears the name of a node of the old cluster and
+    # has no cluster service, for it was installed anew; Then the scan goes on; So that no VM ends without its cluster role because it was moved through
+    # its own new node; As measured by the row of the task and by the lines.
+    It 'S-ACROSS-146: it does not run on a node of either cluster, and says where to start it' {
+        foreach ($case in @(@('AZN-01', 'node', 'AZL-NEW', 'AZL-NEW'), @('AZL-N2', 'silent', '', 'AZL-OLD'), @('OTHER', 'node', 'AZL-OLD', 'AZL-OLD'),
+                @('AZL-N2', 'none', '', ''), @('OTHER', 'node', 'SQL-CLUSTER', ''))) {
+            Reset-HVYesWorld
+            $env:COMPUTERNAME = $case[0]
+            $global:HVYesHere = @{ State = $case[1]; Name = $case[2]; Why = '' }
+            Mock Get-LocalClusterState { $global:HVYesHere }
+            $global:HVAcross.Mark = @()
+            $run = Invoke-HVAcrossRun -Answers 'y'
+            $row = @($run.Rows | Where-Object { $_.Id -eq '16.2' })[0]
+            if (-not $case[3]) { "$($row.Result)" | Should -Not -Be 'FAIL' -Because (Get-HVAcrossText); continue }
+            "$($row.Result)" | Should -Be 'FAIL'
+            Get-HVAcrossText | Should -Match "this server is a node of $($case[3]), and a move goes through a server that is a node of neither cluster"
+            Get-HVAcrossAsked | Should -Not -Match 'Mark the VMs that move'
+        }
+        Remove-Variable -Name 'HVYesHere' -Scope Global -ErrorAction SilentlyContinue
+    }
+}
+
 Describe 'Where a VM is looked for, on a server that is no Hyper-V host' {
     # Given a server without the service of Hyper-V; When a VM is looked for on it and on the nodes; Then this server is not named as one that could
     # not be asked, for no VM can be on it; and Given the service is there and does not answer; Then it is named; So that no VM is held back for

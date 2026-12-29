@@ -1,14 +1,12 @@
-# Update the wizard to 2.8.1 (from 2.8.0, 2.7.0, 2.6.1, 2.6.0, 2.5.2, 2.5.1 or 2.5.0)
+# Update the wizard to 2.9.0 (from 2.8.1, 2.8.0, 2.7.0, 2.6.1, 2.6.0, 2.5.2, 2.5.1 or 2.5.0)
 
-This page is for you when the wizard (Setup-HyperVNode) already runs on a server in version 2.8.0, 2.7.0,
-2.6.1, 2.6.0, 2.5.2, 2.5.1 or 2.5.0 and you want version 2.8.1 there. It takes about five minutes, most of it the
+This page is for you when the wizard (Setup-HyperVNode) already runs on a server in version 2.8.1, 2.8.0, 2.7.0,
+2.6.1, 2.6.0, 2.5.2, 2.5.1 or 2.5.0 and you want version 2.9.0 there. It takes about five minutes, most of it the
 download. The update itself runs for about one minute.
 
-**Why 2.8.1.** One typed yes can move a whole list of VMs from the old cluster to the new one (step 16), and a VM
-that ran does not stay off because one thing went wrong once. And it has all of 2.8.0: it goes on from a new cluster
-that was built without the wizard, in the portal of Azure for example (letter C on the first page), it copies VMs
-faster and says how long each one will be off, and it repairs a fault of task 11.4 and two of the moves that were in
-2.7.0. See "What is different for you in 2.8.1" below. When you come from an older version, read the parts about 2.7.0 and 2.6.1 too.
+**Why 2.9.0.** Step 16 can copy a VM while it runs: the VM is off for about a minute at its cut-over, and no longer for as long
+as its copy takes. Nothing else has changed since 2.8.1, but that step 16 refuses to run on a node of one of the two clusters.
+See "What is different for you in 2.9.0" below. When you come from an older version, read the parts about 2.8.1, 2.7.0 and 2.6.1 too.
 
 **Is your new cluster there already, and the VMs still have to move?** Update first, then go to "From the old
 cluster to a new one that is there already" below.
@@ -36,14 +34,14 @@ lose what the wizard saved.
 
 ## Step by step
 
-1. **Download the zip to the server.** Take `HyperV-Node-Setup-2.8.1.zip` from the
-   [release 2.8.1](https://github.com/gusitde/hyperv-node-setup/releases/tag/v2.8.1).
+1. **Download the zip to the server.** Take `HyperV-Node-Setup-2.9.0.zip` from the
+   [release 2.9.0](https://github.com/gusitde/hyperv-node-setup/releases/tag/v2.9.0).
 
 2. **Compare its SHA-256.** It must be the value below. If it is not, do not use the file: download
    it again.
 
    ```powershell
-   Get-FileHash .\HyperV-Node-Setup-2.8.1.zip -Algorithm SHA256
+   Get-FileHash .\HyperV-Node-Setup-2.9.0.zip -Algorithm SHA256
    ```
 
    ```
@@ -66,10 +64,10 @@ lose what the wizard saved.
    folder, and the SHA-256 of the zip. Compare the SHA-256 with step 2 once more, then answer **y**:
 
    ```
-     INFO  The zip C:\Users\you\Downloads\HyperV-Node-Setup-2.8.1.zip holds version 2.8.1. This folder (C:\Program Files\HyperV-Node-Setup) holds version 2.7.0.
+     INFO  The zip C:\Users\you\Downloads\HyperV-Node-Setup-2.9.0.zip holds version 2.9.0. This folder (C:\Program Files\HyperV-Node-Setup) holds version 2.7.0.
      INFO  SHA-256 of the zip: 261575EC01DDB1E3CDDCB9E51BA5BD957BF192918DAA669C2D8AD59842BE07C6
 
-     Put version 2.8.1 into this folder?
+     Put version 2.9.0 into this folder?
      ...
      > [y/N]:
    ```
@@ -82,13 +80,13 @@ lose what the wizard saved.
    after:
 
    ```
-     OK    The folder as it was is copied to C:\Program Files\HyperV-Node-Setup.before-2.8.1-<date>-<time> (<n> file(s)).
-     OK    C:\Program Files\HyperV-Node-Setup holds version 2.8.1 now: 477 file(s) of the wizard, each the same as in this folder (SHA-256).
+     OK    The folder as it was is copied to C:\Program Files\HyperV-Node-Setup.before-2.9.0-<date>-<time> (<n> file(s)).
+     OK    C:\Program Files\HyperV-Node-Setup holds version 2.9.0 now: 483 file(s) of the wizard, each the same as in this folder (SHA-256).
      OK    <n> other file(s) are as they were (SHA-256 before and after): HyperV-Node.answers.json, HyperV-Node.phases.json, ...
      INFO  Those are what the wizard saved (answers, notes of the steps, scan, reports, records, logs) and what is yours.
      INFO  Start the wizard in C:\Program Files\HyperV-Node-Setup as before: the first page shows the steps you have done.
-     INFO  The folder as it was (version 2.7.0) stays in C:\Program Files\HyperV-Node-Setup.before-2.8.1-<date>-<time>: remove it once the new version has run.
-     OK    This folder holds version 2.8.1 now. This window still runs version 2.7.0.
+     INFO  The folder as it was (version 2.7.0) stays in C:\Program Files\HyperV-Node-Setup.before-2.9.0-<date>-<time>: remove it once the new version has run.
+     OK    This folder holds version 2.9.0 now. This window still runs version 2.7.0.
      INFO  The wizard ends now. Start it again: it runs the new version, and the first page shows the steps you have done.
      INFO  Exit code 11: this folder holds a new version of the wizard, or the files of an earlier install: start it again.
    ```
@@ -97,16 +95,16 @@ lose what the wizard saved.
 
 ## How you know that it worked
 
-- The three OK lines of step 7 are there: the copy, "holds version 2.8.1 now: 477 file(s)", and
+- The three OK lines of step 7 are there: the copy, "holds version 2.9.0 now: 483 file(s)", and
   "other file(s) are as they were".
-- The first lines of the wizard now show `V 2.8.1`.
+- The first lines of the wizard now show `V 2.9.0`.
 - The first page shows the same steps as done as before the update, with the same times.
 - The first page has a new helper: C, "Catch up".
 - The line of helper U says `done`, with the time of this update.
 - When you come from 2.5.2 or older: the first page now lists step 16, "Move VMs to Azure Local".
 
 When the new version has run and you are content, remove the copy
-`C:\Program Files\HyperV-Node-Setup.before-2.8.1-<date>-<time>`. Until then it is your folder exactly
+`C:\Program Files\HyperV-Node-Setup.before-2.9.0-<date>-<time>`. Until then it is your folder exactly
 as it was before the update.
 
 ## If something stops
@@ -115,23 +113,23 @@ as it was before the update.
 |---|---|---|
 | The first page has no helper U | The folder holds a version older than 2.4.3 | Use "If your version is older than 2.4.3" below |
 | The SHA-256 is not the one of step 2 | The file is not the release zip | Do not use it. Download it again from the release page |
-| The wizard refuses the zip and says why | It is not a zip of the wizard, or it is older than the folder | Choose `HyperV-Node-Setup-2.8.1.zip`. Nothing was changed |
+| The wizard refuses the zip and says why | It is not a zip of the wizard, or it is older than the folder | Choose `HyperV-Node-Setup-2.9.0.zip`. Nothing was changed |
 | "FAIL  The update did not end: ..." and "The folder was not changed." | A step failed before any file was replaced | Read the reason, put it right, type U again |
 | "FAIL  The update did not end: ..." and a line "To put the folder back as it was: ..." | A step failed after files were replaced | Run the two commands of that line, then start again at step 4 |
 
 ## Going back to the version you had
 
 The copy of step 7 is the folder as it was. To go back, close the wizard and run, as Administrator,
-with the name of your copy. Nothing is deleted: the folder with 2.8.1 is set aside under another
+with the name of your copy. Nothing is deleted: the folder with 2.9.0 is set aside under another
 name.
 
 ```powershell
-Rename-Item -LiteralPath 'C:\Program Files\HyperV-Node-Setup' -NewName 'HyperV-Node-Setup.with-2.8.1'
-Rename-Item -LiteralPath 'C:\Program Files\HyperV-Node-Setup.before-2.8.1-<date>-<time>' -NewName 'HyperV-Node-Setup'
+Rename-Item -LiteralPath 'C:\Program Files\HyperV-Node-Setup' -NewName 'HyperV-Node-Setup.with-2.9.0'
+Rename-Item -LiteralPath 'C:\Program Files\HyperV-Node-Setup.before-2.9.0-<date>-<time>' -NewName 'HyperV-Node-Setup'
 ```
 
 Start the wizard as before: it runs the version you had again. What the wizard saved after the update
-(new logs, a move that you made with 2.8.1) is in the folder `HyperV-Node-Setup.with-2.8.1`, not in
+(new logs, a move that you made with 2.9.0) is in the folder `HyperV-Node-Setup.with-2.9.0`, not in
 the folder you went back to. Remove that folder only when you are sure that you need nothing from it.
 
 ## If your version is older than 2.4.3
@@ -139,7 +137,7 @@ the folder you went back to. Remove that folder only when you are sure that you 
 Its first page has no helper U. The new zip brings its own update script, which does the same:
 
 1. Close the wizard.
-2. Unzip `HyperV-Node-Setup-2.8.1.zip` to a new, empty folder. Not into the folder you use.
+2. Unzip `HyperV-Node-Setup-2.9.0.zip` to a new, empty folder. Not into the folder you use.
 3. Open Windows PowerShell as Administrator in that new folder and run:
 
    ```powershell
@@ -148,7 +146,7 @@ Its first page has no helper U. The new zip brings its own update script, which 
    ```
 
 4. Answer **y** to its one question. Its last lines are the first three OK lines of step 7 (the
-   copy, "holds version 2.8.1 now: 477 file(s)", "other file(s) are as they were"), and it ends with
+   copy, "holds version 2.9.0 now: 483 file(s)", "other file(s) are as they were"), and it ends with
    exit code 0. The lines about the window and about exit code 11 come only from helper U. A no ends
    the script with exit code 2 and changes nothing.
 5. Start the wizard from the folder you use, as before.
@@ -156,7 +154,7 @@ Its first page has no helper U. The new zip brings its own update script, which 
 ## The other way: a new folder, and the old one stays as it is
 
 If you would rather keep the old folder untouched: unzip the new version to a new folder under
-`C:\Program Files` (for example `C:\Program Files\HyperV-Node-Setup-2.8.1`), start the wizard there,
+`C:\Program Files` (for example `C:\Program Files\HyperV-Node-Setup-2.9.0`), start the wizard there,
 type **I** on the first page, and choose the folder of the earlier install in the folder window.
 After your yes the wizard copies what was saved there into the new folder, compares each file by
 SHA-256, and ends with exit code 11. Start it again: the first page shows the steps you have done.
@@ -173,7 +171,7 @@ cluster (Azure Local 22H2 or later) and on this server. The wizard runs on this 
   clusters**. It needs no right of a domain administrator. **It is not in the group Protected Users:** Windows ends the
   sign-in of such an account at other servers after four hours, in the middle of a copy too, and the VM stays off then.
   The wizard says so, and asks, before it copies a VM with such an account.
-- This server is a node of neither cluster. Step 5 refuses such a server, step 16 does not, and a move goes wrong then.
+- This server is a node of neither cluster. Steps 5 and 16 refuse such a server.
 - This server reaches every node of both clusters. Letter C and the scan of step 16 name a node that they could not
   read, and why. The server that was taken out for the new cluster often still stands in the list of the old one, as
   down. When both clusters name the same service tag for it, line X-3 of the scan says which server it is by now, and
@@ -186,7 +184,7 @@ cluster (Azure Local 22H2 or later) and on this server. The wizard runs on this 
   through a node that the old cluster shows as up, never by the name of a server alone.
 - There is a backup of every VM that you can restore.
 - **Look some days before, for some VMs need work first.** For the VMs of the old cluster choose 16, and answer n to
-  "Mark the VMs that move to the other cluster, and move them?". Up to there it changes neither cluster; on this server
+  both questions that offer to move VMs (option A, then option B). Up to there it changes neither cluster; on this server
   it asks whether it may install the cluster commands of Windows, when they are missing. The page
   `HyperV-Node.cluster-move.html` says for every VM what is held against its move. For the VMs on this server choose 5,
   then "Move VMs from this server to the cluster", read the list, and leave it without a mark (Cancel, or Esc in a
@@ -298,6 +296,23 @@ copy, 102 to read back). On a faster network the disks and the checksum set the 
 **When something stops.** The wizard says what it did and what it did not do, and a VM whose copy failed is started
 again where it was. When the window is closed in the middle of a move, start the wizard again and choose the same step:
 it names the VM and the commands that put it right. Do not start that VM by hand on both sides.
+
+## What is different for you in 2.9.0
+
+- **Option B of step 16: a VM is copied while it runs.** Up to now a VM was off for as long as its copy took: 47 minutes for
+  127 GB in our lab. In option B (task 16.5) it runs on while its disks are copied, and is off only for its last changes. Six
+  moves of Windows VMs with 23 and 27 GB on real servers, two of them in one run: off for 36 to 62 seconds. A VM that writes
+  a lot while it is copied is off for longer, and the question says for about how long. You mark the VMs, they are copied one
+  after the other without a question, and then you say for each when it is cut over.
+- **When something fails in a cut-over, the VM is started again where it was,** and the copy is taken away. That happened once in
+  the lab, and the VM was back after 33 seconds.
+- **Option A, the move by copy, is as it was** (task 16.4). Answer `n` there, and option B is asked next.
+- **Step 16 refuses to run on a node of one of the two clusters.** A move from there went wrong at its end.
+
+What to know before you use option B: the old volume needs 20 GB free, and on top the memory of the VM and a twentieth of its
+size, for its changes are written there while it is copied. The copy ends by itself before that volume is full. Until its
+cut-over the VM stands on checkpoints of the wizard, and no cluster starts it again when its server fails. Pause its backup
+for that time. The chapter on step 16 in the guide says the rest.
 
 ## What is different for you in 2.8.1
 

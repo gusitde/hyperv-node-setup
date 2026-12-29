@@ -56,8 +56,10 @@ PowerEdge server with Windows Server 2022, later with Windows Server 2025, and a
   from them, in 2 hours and 42 minutes.
 - Stages 24 to 27 with trial builds of version 2.8.0, on 23 and 24 December 2026: four VMs went from one cluster to the other, to the loaner
   and back, and their files were the same afterwards. Task 17.1 (stage 29) stopped, as it must, at a cluster that is still in use.
-- Not run on real servers yet: version 2.8.1 itself, so the one yes for a whole list of VMs (stage 26); an old cluster of version 22H2; a new
-  cluster of one server; task 13.7; and step 18 (stage 30).
+- Step 16 again on 28 December 2026: with version 2.8.1 five VMs by copy, one of them with Windows and 127 GB (off for 47 minutes, under the
+  one yes); with version 2.9.0 six moves of VMs with Windows that were copied while they ran (option B), off for 36 to 62 seconds.
+- Not run on real servers yet: the one yes for more than one VM (stage 26); option B with a VM of several TB or a busy database; an old cluster
+  of version 22H2; a new cluster of one server; task 13.7; and step 18 (stage 30).
 
 ## How the wizard works with you
 

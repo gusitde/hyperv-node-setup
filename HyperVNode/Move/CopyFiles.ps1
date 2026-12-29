@@ -67,7 +67,13 @@ function Get-MoveReadProgress {
     return @{ Status = $said; Percent = [math]::Min(100, $percent) }
 }
 
-# Renews the progress bar of a read when it is time for it. $Bar: What it says, Every how many seconds, the Watch, and when it was Shown.
+# What a run looks at once a minute while a file is read, as a script block that throws when the read must end, or $null. Option B of step 16 looks at the
+# room of the volume on which the VM goes on writing. The read stands still meanwhile: a slow look is taken less often, so that it costs little, and
+# every ten minutes at least.
+$script:MoveReadLook = $null
+
+# Renews the progress bar of a read when it is time for it. $Bar: What it says, Every how many seconds, the Watch, when it was Shown, and when the next Look
+# is due.
 function Write-MoveReadBar {
     param($Bar, $Stream, [int64]$Done)
     $at = $Bar.Watch.Elapsed.TotalSeconds
@@ -75,6 +81,10 @@ function Write-MoveReadBar {
     $Bar.Shown = $at
     $now = Get-MoveReadProgress -Done $Done -Total $Stream.Length -Seconds $at
     Write-Progress -Activity $Bar.What -Status $now.Status -PercentComplete $now.Percent
+    if (-not $script:MoveReadLook -or $at -lt $Bar.Look) { return }
+    & $script:MoveReadLook
+    $end = $Bar.Watch.Elapsed.TotalSeconds
+    $Bar.Look = $end + [math]::Min(600, [math]::Max(60, 20 * ($end - $at)))
 }
 
 # Runs one call of an open file ($Call): the start of a block (BeginRead, BeginWrite) or the wait for it (EndRead, EndWrite), and gives
@@ -113,7 +123,7 @@ function Read-MoveFileStream {
         $full = New-Object byte[] $script:CopyBlock
         $free = New-Object byte[] $script:CopyBlock
         $done = [int64]0
-        $bar = @{ What = $What; Every = [math]::Max(1, $PollSeconds); Watch = [System.Diagnostics.Stopwatch]::StartNew(); Shown = [double]0 }
+        $bar = @{ What = $What; Every = [math]::Max(1, $PollSeconds); Watch = [System.Diagnostics.Stopwatch]::StartNew(); Shown = [double]0; Look = 60 }
         $ahead = Invoke-MoveStream -Said $no -Call { $in.BeginRead($full, 0, $full.Length, $null, $null) }
         while (($n = Invoke-MoveStream -Said $no -Call { $in.EndRead($ahead) }) -gt 0) {
             $ahead = Invoke-MoveStream -Said $no -Call { $in.BeginRead($free, 0, $free.Length, $null, $null) }
@@ -130,7 +140,8 @@ function Read-MoveFileStream {
 
 # Copies one file of the list ($File) and returns the SHA-256 of what was read from the source, as
 # hex; the count of the bytes that were read is noted in the file's entry (Bytes), the count of those that were written (Put), and when
-# the source was written last (Written: nobody could write to a disk while it was read). The file at the
+# the source was written last (Written: nobody could write to a disk while it was read; a file marked Beside is one that a VM which runs stands
+# on: Hyper-V holds it open, and the caller looks afterwards whether it stayed as it was). The file at the
 # destination must not be there: it is made new, never written over, and only a file that this run
 # made is marked so (Made), which is what an undo may remove. A block is counted into the checksum while it is written, and the
 # buffer is given back only when both are done. The new file has its full size from the start (a volume without room for it says so
@@ -152,7 +163,7 @@ function Copy-MoveFile {
         $null = Invoke-MoveStream -Said "$($File.To) could not be written" -Call { $out.EndWrite($put) }
         $File.Put += $n
     }
-    $read = @{ Path = $File.From; What = $What; PollSeconds = $PollSeconds; Each = $write; Shared = ($File.Kind -eq 'configuration') }
+    $read = @{ Path = $File.From; What = $What; PollSeconds = $PollSeconds; Each = $write; Shared = ($File.Kind -eq 'configuration' -or $File.Beside) }
     try {
         $size = Get-MoveFileLength -Path $File.From
         $null = Invoke-MoveStream -Said "$($File.To) could not be made with its size of $(Format-MoveFileSize $size)" -Call { $out.SetLength($size) }
