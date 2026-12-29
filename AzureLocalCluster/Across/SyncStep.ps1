@@ -64,10 +64,12 @@ function Confirm-AcrossSyncRows {
     foreach ($row in $go) { Add-AcrossResult -Run $Run -Name "$($row.name)" -On "$($row.computer)" -Kind 'no' -Text 'not moved: by your answer' }
 }
 
-# Ends the tasks of one VM: a copy that was not used is taken away, then its place decides (Complete-AcrossVmSurely).
+# Ends the tasks of one VM: a copy that was not used is taken away, checkpoints that could not be deleted before are tried once more, then its place decides
+# (Complete-AcrossVmSurely).
 function Close-AcrossSyncVm {
     param($Run, $Ctx, [object[]]$Rows)
     if (-not $Ctx.Moved) { Clear-AcrossSync -Ctx $Ctx }
+    if ($Ctx.Sync.Stuck) { $null = Clear-AcrossSyncPoints -Ctx $Ctx }
     Complete-AcrossVmSurely -Run $Run -Ctx $Ctx -Flow @{ Rows = @($Rows | Where-Object { $_ }) }
 }
 
