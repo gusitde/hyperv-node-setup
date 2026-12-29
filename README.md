@@ -1404,9 +1404,9 @@ with the release.
   step 16 a VM gets an hour to shut down, and six hours in such a run, for its updates.
 - **The network of a VM that answers no ping is looked at too (step 16).** Before and after the move the wizard tries whether it
   takes a connection on one of six ports. When it did neither before, its line says that its network is not proven.
-- **Step 16 works alone, on any server that is a node of neither cluster.** It needs no step before it. On a node of one of the
-  two clusters it does not stop you, and a move goes wrong there. When a server lacks the commands of Hyper-V, because it is no
-  Hyper-V host, task 16.1 installs them after your yes, as it does with those for clusters.
+- **Step 16 works alone, on any server that is a node of neither cluster.** It needs no step before it. On a node of one of
+  the two clusters 2.8.1 did not stop you, and a move went wrong there; 2.9.0 stops. When a server lacks the commands of
+  Hyper-V, because it is no Hyper-V host, task 16.1 installs them after your yes, as it does with those for clusters.
 - **Step 16** read `done` when its list was opened and left without a mark, and when VMs were there and none of them could
   move as it is. It reads `not complete` then.
 - **The helpers D, F and C** could read `done` for a RAID drive that nobody made, for a fix that failed before another one was
