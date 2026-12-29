@@ -44,14 +44,13 @@ function New-AcrossSyncFile {
         To = [System.IO.Path]::Combine([System.IO.Path]::GetDirectoryName($first.To), $leaf) }
 }
 
-# Looks at the room of the old volumes, and at that of the new one for this file. One without room ends the copy with an error, and nothing is tried again.
+# Looks at the room of the old volumes, and at that of the new one for this file. An old one without room ends the copy for good. A new one can count a half
+# copy that was just deleted: the next try asks again.
 function Assert-AcrossFileRoom {
     param($Ctx, $File)
     Assert-AcrossRooms -Scan $Ctx.Scan -Now $Ctx
     $stop = Get-AcrossNewStop -Ctx $Ctx -Bytes (Get-MoveFileLength -Path $File.From)
-    if (-not $stop) { return }
-    $Ctx.Sync.Full = $stop
-    throw $stop
+    if ($stop) { throw $stop }
 }
 
 # One try to copy a file and to compare the copy. A half copy of an earlier try is deleted first. $Look: the room is looked at before it, and that of the
@@ -117,7 +116,8 @@ function Invoke-AcrossSync {
     $stop = Get-AcrossGoStop -Ctx $Ctx
     if ($stop) { throw "$stop. Nothing was copied." }
     $Ctx.Sync = @{ List = $list; Disks = @($list | ForEach-Object { @{ Base = "$($_.Source)"; Pieces = @() } }); Files = @(); Points = @(); Last = [int64]0
-        Sum = @{ Bytes = [int64]0; Copy = [double]0; Back = [double]0 }; Gone = $false; Full = ''; Changes = @(); Shown = [double]0 }
+        Sum = @{ Bytes = [int64]0; Copy = [double]0; Back = [double]0 }; Gone = $false; Full = ''; Changes = @(); Shown = [double]0
+        Stuck = $false; Known = [double]0; Unread = $false }
     $Ctx.Scan.Standing = @($Ctx.Scan.Standing) + @($Ctx)
     Write-Line 'INFO' "$($Ctx.Name) runs on while it is copied. Until it is cut over, nobody may make, apply or delete a checkpoint of it."
     Write-Line 'INFO' ("If this window closes, $($Ctx.Name) runs on on $($Ctx.Node.Name), on checkpoints named '$($script:AcrossSync.Name)': the next " +

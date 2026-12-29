@@ -13,6 +13,8 @@
 #   Sum      what the copies came to: @{ Bytes; Copy; Back }; Last: the bytes of the last round
 #   Gone     the copy was taken away again, or is the VM now
 #   Full     why its copy was given up for want of room at its old place: nothing is tried again then; Shown: the seconds off that its question named
+#   Stuck    its checkpoints could not be deleted: it still writes to its changes, so its volume is looked at on; Known: the bytes of its changes when they
+#            were read last, and Unread: that this failed since
 
 # Name: the checkpoints of the wizard bear it, with a number. Small: changes of this size are copied while the VM is off. Long: a VM that would be off for
 # more seconds than these, and for much longer than its question said, is asked about once more. Rounds: how often the changes are copied at most while it
@@ -72,22 +74,26 @@ function Get-AcrossSyncOther {
 }
 
 # Why a file that was copied is not the file of then any more, as a sentence without its full stop, or ''. When only its time is another one, it is read
-# again and compared, unless it is larger than $UpTo: that would take too long while the VM is off.
+# again and compared, unless it is larger than $UpTo: that would take too long while the VM is off. A file of the last changes is read again whatever its
+# size: a share can give an old time for some seconds.
 function Get-AcrossPieceOther {
     param($Ctx, [int64]$UpTo = [int64]::MaxValue)
+    $poll = [int]$Ctx.Cfg.PollSeconds
     foreach ($file in @($Ctx.Sync.Disks | ForEach-Object { $_.Pieces })) {
         $same = ((Get-MoveFileLength -Path $file.From) -eq [int64]$file.Bytes)
         if ($same -and (Get-MoveFileTime -Path $file.From) -eq $file.Written) { continue }
-        if ($same -and [int64]$file.Bytes -le $UpTo -and (Test-MoveDiskAsRead -File $file -PollSeconds ([int]$Ctx.Cfg.PollSeconds))) { continue }
+        $may = $file.Last -or [int64]$file.Bytes -le $UpTo
+        if ($same -and $may -and (Test-MoveDiskAsRead -File $file -PollSeconds $poll)) { continue }
         return "$($file.Source) was changed after it was copied"
     }
     return ''
 }
 
-# The VMs of this run that stand on checkpoints of the wizard, in the order in which their copies began.
+# The VMs of this run that stand on checkpoints of the wizard, in the order in which their copies began: those with a copy, and those whose checkpoints could
+# not be deleted.
 function Get-AcrossStanding {
     param($Scan)
-    return @($Scan.Standing | Where-Object { $_ -and $_.Sync -and -not $_.Sync.Gone })
+    return @($Scan.Standing | Where-Object { $_ -and $_.Sync -and (-not $_.Sync.Gone -or $_.Sync.Stuck) })
 }
 
 # The bytes that a VM has in files with changes now ($Places: in these folders alone). Hyper-V puts them into the old disks in the end, and these can grow
@@ -99,6 +105,23 @@ function Get-AcrossChangesNow {
         $sum += Get-MoveFileLength -Path (ConvertTo-MoveCopyPath -Fqdn "$($Ctx.Plan.From)" -Path $path)
     }
     return $sum
+}
+
+# The same in a look at many VMs: the files of one that cannot be read now (its node is down, say) count as they were last read, and it is named once. So no VM
+# keeps the others from being looked at. Its own cut-over reads them itself.
+function Get-AcrossChangesKnown {
+    param($Ctx, [string[]]$Places)
+    try {
+        $bytes = Get-AcrossChangesNow -Ctx $Ctx -Places $Places
+        $Ctx.Sync.Known = [math]::Max([double]$Ctx.Sync.Known, $bytes)
+        $Ctx.Sync.Unread = $false
+        return $bytes
+    }
+    catch { $why = (Get-MoveErrorLine $_).TrimEnd('.') }
+    $said = "The changes of $($Ctx.Name) could not be read just now ($why). They count as they were last read."
+    if (-not $Ctx.Sync.Unread) { Write-Line 'WARN' $said }
+    $Ctx.Sync.Unread = $true
+    return [double]$Ctx.Sync.Known
 }
 
 # Whether a VM has a disk on a volume.
@@ -134,7 +157,7 @@ function Get-AcrossRooms {
     foreach ($room in $rooms) {
         $places = @($room.Path)
         if ($room.Pool) { $places = @($rooms | Where-Object { $_.Pool } | ForEach-Object { $_.Path }) }
-        foreach ($vm in @($vms | Where-Object { $_.Sync })) { $room.Changes += (Get-AcrossChangesNow -Ctx $vm -Places $places) / 1GB }
+        foreach ($vm in @($vms | Where-Object { $_.Sync })) { $room.Changes += (Get-AcrossChangesKnown -Ctx $vm -Places $places) / 1GB }
     }
     return $rooms
 }
@@ -212,23 +235,30 @@ function Get-AcrossMergeStop {
     return "${new}: free some room, then try again"
 }
 
-# The VM that has to give up its copy because an old volume gets short of room, as @{ Ctx; Why }, or $null: the one there whose copy began last. Short: less
-# than Hyper-V can need to put the changes of all of them into the old disks, and some GB.
+# The VM that has to give up its copy because an old volume gets short of room, as @{ Ctx; Why }, or $null: the one there whose copy began last, and has one
+# still. Short: less than Hyper-V can need to put the changes of all of them into the old disks, and some GB.
 function Get-AcrossGiveUp {
     param($Scan)
     foreach ($room in @(Get-AcrossRooms -Scan $Scan -Of @(Get-AcrossStanding -Scan $Scan))) {
         if ($room.FreeGB -ge $room.Changes + $script:AcrossSync.RoomGB / 2) { continue }
         $why = "$(Get-AcrossRoomText -Cluster $Scan.From.Name -Room $room), and the copied VMs have $(Format-GB $room.Changes) of changes there"
-        return @{ Ctx = @($room.Of)[-1]; Why = $why }
+        $last = @($room.Of | Where-Object { -not $_.Sync.Gone })[-1]
+        if ($last) { return @{ Ctx = $last; Why = $why } }
     }
 }
 
 # Looks at the old volumes of every VM of this run that stands on checkpoints. Hyper-V would stop every VM on a volume that is full: before that a copy is given
-# up, the checkpoints of its VM go, and its changes are back in its disks before the next look. For the VM that is copied now ($Now) that is an error.
+# up, the checkpoints of its VM go, and its changes are back in its disks before the next look. For the VM that is copied now ($Now) that is an error. One
+# figure alone ends no copy of hours: a volume can show none for a moment, so a second look must say the same. Checkpoints that could not be deleted before are
+# tried again.
 function Assert-AcrossRooms {
     param($Scan, $Now)
     if ($Now) { $Now.Sync.Full = '' }
-    while ($short = Get-AcrossGiveUp -Scan $Scan) {
+    foreach ($vm in @(Get-AcrossStanding -Scan $Scan | Where-Object { $_.Sync.Stuck })) { $null = Clear-AcrossSyncPoints -Ctx $vm }
+    while (Get-AcrossGiveUp -Scan $Scan) {
+        Start-Sleep -Seconds 10
+        $short = Get-AcrossGiveUp -Scan $Scan
+        if (-not $short) { break }
         $short.Ctx.Sync.Full = $short.Why
         if ($Now -and $short.Ctx.Id -eq $Now.Id) { throw "$($short.Why): the copy ends here, before the VMs on that volume stop" }
         Write-Line 'WARN' "The copy of $($short.Ctx.Name) is given up: $($short.Why). $($short.Ctx.Name) runs on where it is."

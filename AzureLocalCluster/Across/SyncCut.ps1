@@ -41,10 +41,13 @@ function Copy-AcrossLastChanges {
     foreach ($one in $still) {
         $open = ConvertTo-MoveCopyPath -Fqdn "$($Ctx.Plan.From)" -Path $one.Path
         Wait-AcrossFileFree -Ctx $Ctx -Open $open
-        $times[$one.Path] = Get-MoveFileTime -Path $open
+        $times[$one.Path] = Get-MoveSourceAnswer -Plan $Ctx.Plan -Ask { Get-MoveFileTime -Path $open }
     }
     $null = Copy-AcrossSyncFiles -Ctx $Ctx -Still $still -Quick
-    foreach ($file in @($Ctx.Sync.Files | Where-Object { $times.ContainsKey("$($_.Source)") })) { $file.Written = $times["$($file.Source)"] }
+    foreach ($file in @($Ctx.Sync.Files | Where-Object { $times.ContainsKey("$($_.Source)") })) {
+        $file.Written = $times["$($file.Source)"]
+        $file.Last = $true
+    }
 }
 
 # Makes copied files a chain on the node that takes the VM ($Files: the first disk, then its changes, as paths there). Each file with changes says itself
@@ -259,6 +262,7 @@ function Invoke-AcrossCut {
     param($Ctx)
     if (-not $Ctx.Sync) { Invoke-AcrossGo -Ctx $Ctx; return }
     if (-not (Test-AcrossCopyThere -Ctx $Ctx)) { throw 'its copy is not there any more: choose this step once more, and the VM is copied anew' }
+    $Ctx.Sync.Full = ''
     Assert-AcrossCut -Ctx $Ctx
     $short = Copy-AcrossNewest -Ctx $Ctx
     $go = Confirm-AcrossLonger -Ctx $Ctx -Short $short

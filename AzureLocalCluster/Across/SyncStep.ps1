@@ -112,16 +112,17 @@ function Invoke-AcrossCutFlow {
     }
 }
 
-# Waits for a person before the first cut-over: the copies can end in the night, and a question alone looks at nothing. Until a key is pressed the room of the
-# old volumes is looked at once a minute. Left out where no key can be read.
+# Waits for a person before the first cut-over: the copies can end in the night, and a question alone looks at nothing. Until Enter, or a letter, is pressed the
+# room of the old volumes is looked at once a minute; Alt or another key that only changes the window is none. Left out where no key can be read.
 function Wait-AcrossPerson {
     param($Scan)
-    if (@(Get-AcrossStanding -Scan $Scan).Count -eq 0 -or -not (Test-CanAsk) -or -not (Test-CanReadKey)) { return }
+    $wait = { @($Scan.Standing | Where-Object { $_ -and -not $_.Sync.Gone }).Count -gt 0 }
+    if (-not (& $wait) -or -not (Test-CanAsk) -or -not (Test-CanReadKey)) { return }
     Clear-PendingInput
     Write-Section 'THE COPIES ARE MADE'
-    Write-Line 'INFO' 'Press a key in this window when you want to cut the VMs over. Until then they run on, and the room of their old volumes is looked at.'
-    for ($seconds = 1; @(Get-AcrossStanding -Scan $Scan).Count -gt 0; $seconds++) {
-        if (Read-PendingKeys) { return }
+    Write-Line 'INFO' 'Press Enter in this window when you want to cut the VMs over. Until then they run on, and the room of their old volumes is looked at.'
+    for ($seconds = 1; (& $wait); $seconds++) {
+        if ((Read-PendingKeys) -match '[\r\n \w]') { return }
         if ($seconds % 60 -eq 0) { Watch-AcrossRooms -Scan $Scan }
         Start-Sleep -Seconds 1
     }

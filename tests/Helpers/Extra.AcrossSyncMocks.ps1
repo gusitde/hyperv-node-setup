@@ -43,8 +43,10 @@ function global:Install-HVSyncPlaces {
     }
     $global:HVSyncChanges = ${function:Get-AcrossChangesNow}
     Mock Get-AcrossChangesNow {
-        if ($global:HVSync.Wrote[$Ctx.Name]) { return [double]$global:HVSync.Wrote[$Ctx.Name] }
-        & $global:HVSyncChanges -Ctx $Ctx -Places $Places
+        $said = $global:HVSync.Wrote[$Ctx.Name]
+        if (-not $said) { return (& $global:HVSyncChanges -Ctx $Ctx -Places $Places) }
+        if ($Places -and @($Places | Where-Object { Test-AcrossVmOn -Ctx $Ctx -Place $_ }).Count -eq 0) { return [double]0 }
+        return [double]$said
     }
     Mock Get-NodeFreeMemoryGB { @{ GB = (Get-HVSyncNext -Key 'Memory'); Why = '' } }
     Mock Get-MoveKeptFile {

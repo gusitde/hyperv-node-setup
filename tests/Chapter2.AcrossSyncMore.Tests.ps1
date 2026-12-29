@@ -73,6 +73,11 @@ Describe 'Step 16, option B: many VMs, large ones and busy ones' {
         $script:Looks | Should -Be 2
         $watch.Elapsed = [TimeSpan]::FromSeconds(200)
         { Write-MoveReadBar -Bar $bar -Stream $stream -Done 1GB } | Should -Throw 'no room'
+        # a look that took a quarter of an hour (it waited for a merge) does not keep the next one away for hours
+        $script:MoveReadLook = { $watch.Elapsed = [TimeSpan]::FromSeconds(1300) }
+        $watch.Elapsed = [TimeSpan]::FromSeconds(400)
+        Write-MoveReadBar -Bar $bar -Stream $stream -Done 1GB
+        $bar.Look | Should -Be 1900
         $script:MoveReadLook = $null
     }
 

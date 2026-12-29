@@ -68,8 +68,8 @@ function Get-MoveReadProgress {
 }
 
 # What a run looks at once a minute while a file is read, as a script block that throws when the read must end, or $null. Option B of step 16 looks at the
-# room of the volume on which the VM goes on writing. The read stands still meanwhile: a slow look is taken less often, so that it costs a twentieth of the
-# time at most.
+# room of the volume on which the VM goes on writing. The read stands still meanwhile: a slow look is taken less often, so that it costs little, and
+# every ten minutes at least.
 $script:MoveReadLook = $null
 
 # Renews the progress bar of a read when it is time for it. $Bar: What it says, Every how many seconds, the Watch, when it was Shown, and when the next Look
@@ -84,7 +84,7 @@ function Write-MoveReadBar {
     if (-not $script:MoveReadLook -or $at -lt $Bar.Look) { return }
     & $script:MoveReadLook
     $end = $Bar.Watch.Elapsed.TotalSeconds
-    $Bar.Look = $end + [math]::Max(60, 20 * ($end - $at))
+    $Bar.Look = $end + [math]::Min(600, [math]::Max(60, 20 * ($end - $at)))
 }
 
 # Runs one call of an open file ($Call): the start of a block (BeginRead, BeginWrite) or the wait for it (EndRead, EndWrite), and gives

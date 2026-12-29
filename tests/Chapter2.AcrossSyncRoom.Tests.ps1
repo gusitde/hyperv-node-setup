@@ -1,4 +1,4 @@
-# Step 16 of chapter 2 for real, option B, part 4 (S-SYNC-30 to S-SYNC-39): what the second independent reader found. The room of the old volumes for all
+# Step 16 of chapter 2 for real, option B, part 4 (S-SYNC-30 to S-SYNC-40): what the second independent reader found. The room of the old volumes for all
 # copied VMs together, until the last of them is cut over, and what a moment of silence, or a person at the old server, does in the middle of a cut-over.
 # The stand-ins: Helpers/Extra.AcrossSync.ps1 and Extra.AcrossSyncMocks.ps1. Fictional names only. ASCII only.
 
@@ -87,10 +87,11 @@ Describe 'Step 16, option B: the old volumes until the last cut-over' {
         Mock Read-PendingKeys {
             if ($global:HVSync.Slept -ge 3600) { $global:HVSync.Wrote['APP-VM-01'] = $global:HVSync.Later }
             if ($global:HVSync.Slept -ge 7200) { return 'x' }
-            return ''
+            # Alt, and the end of a key that changed the window: nobody has said anything
+            return "$([char]0)"
         }
         $null = Invoke-SyncRun -Answers 'y', 'y', 'y', ''
-        Get-SyncText | Should -Match 'Press a key in this window when you want to cut the VMs over'
+        Get-SyncText | Should -Match 'Press Enter in this window when you want to cut the VMs over'
         (($global:HVConsole -join ' ') -match 'Cut APP-VM-01 over to AZN-01 of AZL-NEW now') | Should -Be $Asked
         @($global:HVSync.Points[$script:One]).Count | Should -Be 0
         if ($Asked) { Assert-SyncWhole; return }
@@ -144,7 +145,8 @@ Describe 'Step 16, option B: the old volumes until the last cut-over' {
         Get-SyncResult $run | Should -Be 'FAIL' -Because (Get-SyncText)
         Get-SyncText | Should -Match "task $Stops failed: .*UserStorage_1 of AZL-NEW has only 5 GB free"
         Get-SyncCount 'stop APP-VM-01' | Should -Be 0
-        Get-SyncText | Should -Not -Match 'It is begun again in'
+        # the new volume can count a half copy that was just deleted: it is asked again
+        if ($Points -eq 2) { Get-SyncText | Should -Match 'It is begun again in 60 seconds, try 10 of 10' }
         (Get-HVSyncRow -Id $script:One).state | Should -Be 'Running'
     }
 
@@ -203,6 +205,18 @@ Describe 'Step 16, option B: the old volumes until the last cut-over' {
         Get-SyncText | Should -Match 'was changed after it was copied'
         Get-HVSyncRow -Id $script:One -Cluster 'AZL-NEW' | Should -BeNullOrEmpty
         (Get-HVSyncRow -Id $script:One).state | Should -Be 'Running'
+    }
+
+    # Given the last file of a VM is larger than what is read twice while a VM is off, and its server gives an old time for some seconds; When the wizard
+    # looks whether the VM stood still; Then that file is read once more all the same, and the VM moves; So that a slow answer does not throw a copy away;
+    # As measured by the blocks.
+    It 'S-SYNC-40: a last file is read once more whatever its size' {
+        $global:HVSync.Touch = 'time'
+        $script:AcrossSync.Again = 1
+        try { $run = Invoke-SyncRun -Answers 'y', 'y', '' } finally { $script:AcrossSync.Again = 4GB }
+        Get-SyncResult $run | Should -Be 'OK' -Because (Get-SyncText)
+        Get-SyncText | Should -Match 'it is read again and compared'
+        Assert-SyncWhole
     }
 
     # Given the order to delete the checkpoints is carried out, and its answer is lost; When it is given again; Then there is nothing left to delete, the
