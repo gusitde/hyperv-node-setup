@@ -46,13 +46,14 @@ flowchart LR
 1. Answer `n` at the question for option A and `y` at the one for option B, and mark the VMs.
 2. One `y` covers the first part for all of them: each leaves the care of its old cluster and is copied while it runs. That can
    take the night. Until its cut-over no cluster starts it again when its server fails, and its backup stays paused.
-3. For each VM the wizard then asks "Cut ... over ...?" The question can wait. With `y` the VM is off for about a minute, and runs on the
-   new cluster after that. When something fails, it is started again where it was.
+3. When all copies are made, press a key. For each VM the wizard then asks "Cut ... over ...? It goes off for about ...". Answer within
+   hours, not days: what the VM writes meanwhile lies on its old volume. With `y` it goes off, and runs on the new cluster after that.
+   A VM that wrote little is off for about two minutes, a busy one for longer. When something fails, it is started again where it was.
 4. "Delete the old disk files ...?": **Enter** keeps them. They are the way back.
 
-The old volume needs 20 GB free, and on top the memory of the VM and a twentieth of its size. Right before a VM goes off, the wizard
-looks once more whether the new server has the memory for it. Measured on real servers at 1 Gbps: 27 GB copied and compared in 10
-minutes, off for 40 seconds. Not measured yet: a VM of several TB, and a busy database.
+The old volume needs 20 GB free, and on top the memory of the VM and a twentieth of its size. Right before a VM goes off, the
+wizard looks once more at the memory of the new server and at the room of both volumes. Measured on real servers at 1 Gbps: 27 GB
+copied and compared in 10 minutes, off for 40 seconds. Not measured yet: a VM of several TB, and a busy database.
 
 ## How much fits into a night
 

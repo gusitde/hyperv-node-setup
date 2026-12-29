@@ -300,9 +300,10 @@ it names the VM and the commands that put it right. Do not start that VM by hand
 ## What is different for you in 2.9.0
 
 - **Option B of step 16: a VM is copied while it runs.** Up to now a VM was off for as long as its copy took: 47 minutes for
-  127 GB in our lab. In option B (task 16.5) it runs on while its disks are copied, and is off only for its last changes. Four
-  moves of Windows VMs with 23 and 27 GB on real servers: off for 36 to 62 seconds. You mark the VMs, they are copied one after the
-  other without a question, and then you say for each when it is cut over.
+  127 GB in our lab. In option B (task 16.5) it runs on while its disks are copied, and is off only for its last changes. Six
+  moves of Windows VMs with 23 and 27 GB on real servers, two of them in one run: off for 36 to 62 seconds. A VM that writes
+  a lot while it is copied is off for longer, and the question says for about how long. You mark the VMs, they are copied one
+  after the other without a question, and then you say for each when it is cut over.
 - **When something fails in a cut-over, the VM is started again where it was,** and the copy is taken away. That happened once in
   the lab, and the VM was back after 33 seconds.
 - **Option A, the move by copy, is as it was** (task 16.4). Answer `n` there, and option B is asked next.
