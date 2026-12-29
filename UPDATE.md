@@ -308,9 +308,10 @@ it names the VM and the commands that put it right. Do not start that VM by hand
 - **Option A, the move by copy, is as it was** (task 16.4). Answer `n` there, and option B is asked next.
 - **Step 16 refuses to run on a node of one of the two clusters.** A move from there went wrong at its end.
 
-What to know before you use option B: the old volume needs 20 GB free and the memory of the VM on top, for its changes are
-written there while it is copied. Until its cut-over the VM stands on checkpoints of the wizard, and no cluster starts it again
-when its server fails. Pause its backup for that time. The chapter on step 16 in the guide says the rest.
+What to know before you use option B: the old volume needs 20 GB free, and on top the memory of the VM and a twentieth of its
+size, for its changes are written there while it is copied. The copy ends by itself before that volume is full. Until its
+cut-over the VM stands on checkpoints of the wizard, and no cluster starts it again when its server fails. Pause its backup
+for that time. The chapter on step 16 in the guide says the rest.
 
 ## What is different for you in 2.8.1
 

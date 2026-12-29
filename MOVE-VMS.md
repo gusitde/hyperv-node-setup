@@ -50,7 +50,8 @@ flowchart LR
    new cluster after that. When something fails, it is started again where it was.
 4. "Delete the old disk files ...?": **Enter** keeps them. They are the way back.
 
-The old volume needs 20 GB free, and the memory of the VM on top. Measured on real servers at 1 Gbps: 27 GB copied and compared in 10
+The old volume needs 20 GB free, and on top the memory of the VM and a twentieth of its size. Right before a VM goes off, the wizard
+looks once more whether the new server has the memory for it. Measured on real servers at 1 Gbps: 27 GB copied and compared in 10
 minutes, off for 40 seconds. Not measured yet: a VM of several TB, and a busy database.
 
 ## How much fits into a night

@@ -70,11 +70,14 @@ In option A a VM is off for as long as its copy takes: 127 GB took 47 minutes in
 
 | What to know | |
 |--------------|---|
-| Room | the old volume needs 20 GB free, and the memory of the VM on top: its changes are written there meanwhile |
+| Room | the old volume needs 20 GB free, and on top the memory of the VM and a twentieth of its size: its changes are written there meanwhile. The wizard looks at that room before each file, and once a minute while one is copied. When it gets short, the copy of the VM ends before the volume is full, and the VM runs on |
+| Memory | right before a VM goes off, the wizard looks once more whether the new server has the memory for it, for other VMs of the run may have started there. Without it nothing happens to the VM, and its copy stays: free some memory, then answer `r` |
+| A VM that writes a lot | with more than 4 GB of changes in the last round the wizard says how long these take, and asks once more. With `n` the VM runs on and its copy stays: try again when it writes less |
 | Checkpoints | until it is cut over, the VM stands on checkpoints named `HyperV-Node copy 1`, `2` and so on. Nobody deletes or applies them, and no backup makes one of its own. With a checkpoint of somebody else the cut-over stops before the VM goes off |
 | A short fault of the network | the file is copied again by itself, ten times at most |
-| A cut-over that fails | the VM is started again where it was, the copy is taken away, and the checkpoints are deleted. You are asked whether it goes back under the care of its old cluster |
-| A `n` at the cut-over | you are asked once more whether the copy is thrown away. Enter keeps it, and the question comes again |
+| A cut-over that fails | before the VM went off: it runs on, its copy stays, and you can try again. After that: the VM is started again where it was, the copy is taken away, and the checkpoints are deleted. You are asked whether it goes back under the care of its old cluster |
+| Somebody starts the VM at its old place during its cut-over | the cut-over ends, the copy is taken away, and the VM runs on where it was started |
+| A `n` at the cut-over, or Enter after a fault | you are asked once more whether the copy is thrown away. Enter keeps it, and the question comes again |
 | The window was closed | the VM runs on, on these checkpoints. Choose the step again: task 16.5 offers to delete them. Then delete the half copy that the scan names, and begin again |
 | A VM that is off | it is copied as it is, as in option A |
 
